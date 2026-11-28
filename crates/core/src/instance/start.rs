@@ -217,10 +217,14 @@ async fn run_start_inner(
 
     match poll_health(inner, instance, &ctx, &identity, deadline).await {
         Ok(()) => {
-            if engine == EngineKey::Rustfs {
+            // Defence in depth: verify the real binary bound loopback only, not
+            // just the flags we asked for. RustFS and MongoDB both reuse the
+            // same `/proc/net/tcp{,6}` guard.
+            if matches!(engine, EngineKey::Rustfs | EngineKey::Mongodb) {
                 let pid = identity.pid();
+                let label = engine.display_name();
                 if let Err(err) = blocking(move || {
-                    crate::engine::rustfs_sockets::verify_process_loopback_only(pid)
+                    crate::engine::rustfs_sockets::verify_process_loopback_only_labelled(pid, label)
                 })
                 .await
                 {

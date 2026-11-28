@@ -105,6 +105,13 @@ fn decode_ipv6_hex(hex: &str) -> Option<Ipv6Addr> {
 
 /// Verifies that every listening socket is strictly on `127.0.0.1` or `::1`.
 pub fn check_sockets_loopback(sockets: &[ListeningSocket]) -> Result<()> {
+    check_sockets_loopback_labelled(sockets, "RustFS")
+}
+
+/// [`check_sockets_loopback`] with the engine name that appears in the error.
+///
+/// MongoDB reuses this guard after ready; only the label differs.
+pub fn check_sockets_loopback_labelled(sockets: &[ListeningSocket], engine_label: &str) -> Result<()> {
     for sock in sockets {
         let is_loopback = matches!(
             sock.addr,
@@ -116,7 +123,7 @@ pub fn check_sockets_loopback(sockets: &[ListeningSocket]) -> Result<()> {
         if !is_loopback {
             return Err(DblError::Engine {
                 reason: format!(
-                    "RustFS opened a non-loopback listening socket on {} (only 127.0.0.1 or ::1 is permitted)",
+                    "{engine_label} opened a non-loopback listening socket on {} (only 127.0.0.1 or ::1 is permitted)",
                     sock.display_addr()
                 ),
             });
@@ -128,6 +135,12 @@ pub fn check_sockets_loopback(sockets: &[ListeningSocket]) -> Result<()> {
 /// Reads all listening TCP sockets owned by `pid` on Linux and rejects any non-loopback bind.
 #[cfg(target_os = "linux")]
 pub fn verify_process_loopback_only(pid: u32) -> Result<()> {
+    verify_process_loopback_only_labelled(pid, "RustFS")
+}
+
+/// [`verify_process_loopback_only`] with the engine name that appears in the error.
+#[cfg(target_os = "linux")]
+pub fn verify_process_loopback_only_labelled(pid: u32, engine_label: &str) -> Result<()> {
     let fd_dir = format!("/proc/{pid}/fd");
     let entries = std::fs::read_dir(&fd_dir).map_err(|source| DblError::Io { source })?;
     let mut inodes = HashSet::new();
@@ -148,11 +161,11 @@ pub fn verify_process_loopback_only(pid: u32) -> Result<()> {
         sockets.extend(parse_proc_net_tcp(&tcp6, true, &inodes));
     }
 
-    if let Err(err) = check_sockets_loopback(&sockets) {
+    if let Err(err) = check_sockets_loopback_labelled(&sockets, engine_label) {
         tracing::error!(
             pid,
             error = %err,
-            "RustFS defence-in-depth check failed: non-loopback listening socket detected"
+            "defence-in-depth check failed: non-loopback listening socket detected"
         );
         return Err(err);
     }
@@ -162,6 +175,12 @@ pub fn verify_process_loopback_only(pid: u32) -> Result<()> {
 /// No-op on non-Linux platforms (Linux `/proc/net/tcp{,6}` guard only).
 #[cfg(not(target_os = "linux"))]
 pub fn verify_process_loopback_only(_pid: u32) -> Result<()> {
+    Ok(())
+}
+
+/// No-op on non-Linux platforms (Linux `/proc/net/tcp{,6}` guard only).
+#[cfg(not(target_os = "linux"))]
+pub fn verify_process_loopback_only_labelled(_pid: u32, _engine_label: &str) -> Result<()> {
     Ok(())
 }
 
@@ -254,5 +273,21 @@ mod tests {
         let inodes: HashSet<u64> = [80001].into_iter().collect();
         let socks = parse_proc_net_tcp(&tcp, false, &inodes);
         assert!(socks.is_empty());
+    }
+
+    #[test]
+    fn the_wildcard_error_names_the_engine_it_is_given() {
+        // MongoDB reuses this guard; the message must name the wrong engine, not
+        // always RustFS, so an operator is not misled.
+        let tcp = format!(
+            "{TCP_HEADER}   0: 00000000:69A5 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 60001 1 0000000000000000 100 0 0 10 0\n"
+        );
+        let inodes: HashSet<u64> = [60001].into_iter().collect();
+        let socks = parse_proc_net_tcp(&tcp, false, &inodes);
+        let err = check_sockets_loopback_labelled(&socks, "MongoDB")
+            .expect_err("0.0.0.0:27045 must be rejected");
+        let msg = err.to_string();
+        assert!(msg.contains("MongoDB"), "{msg}");
+        assert!(msg.contains("0.0.0.0:27045"), "{msg}");
     }
 }

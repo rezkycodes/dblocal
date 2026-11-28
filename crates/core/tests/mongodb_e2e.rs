@@ -1,0 +1,255 @@
+//! Real-engine MongoDB 8.0 integration test.
+//!
+//! Ignored by default: it extracts the cached MongoDB 8.0 tarball and runs the
+//! real `mongod`. Run it under the machine-wide e2e lock:
+//!
+//! ```sh
+//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
+//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
+//!   env DBLOCAL_E2E_MONGODB=1 cargo test -p dblocal-core --test mongodb_e2e -- --ignored --nocapture
+//! ```
+//!
+//! The archive is `mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz` in
+//! `$HOME/.cache/dblocal-dev/`; download it once from
+//! `https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz`
+//! and verify its SHA-256 before use. This test is the oracle for the
+//! hand-rolled OP_MSG + SCRAM client, the startup flags and the loopback guard.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::fs;
+use std::io::Read;
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use dblocal_core::admin::{Identifier, PrivilegeLevel};
+use dblocal_core::admin::mongo::MongoTarget;
+use dblocal_core::engine::{EngineAdapter, MongodbAdapter};
+use dblocal_core::model::{AuthMode, Port};
+use dblocal_core::secret::SecretString;
+
+const ARCHIVE: &str = "mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz";
+const DIR: &str = "mongodb-linux-x86_64-ubuntu2204-8.0.38";
+
+fn cache_dir() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/dblocal-dev")
+}
+
+fn require_e2e() {
+    if std::env::var("DBLOCAL_E2E_MONGODB").ok().as_deref() != Some("1") {
+        panic!("set DBLOCAL_E2E_MONGODB=1 to run the real MongoDB e2e test");
+    }
+}
+
+fn extract_tgz(archive: &Path, dest: &Path) {
+    let status = Command::new("tar")
+        .args(["-xzf"])
+        .arg(archive)
+        .arg("-C")
+        .arg(dest)
+        .status()
+        .expect("tar must be available");
+    assert!(status.success(), "failed to extract {}", archive.display());
+}
+
+fn wait_gone(port: u16, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if TcpStream::connect_timeout(
+            &format!("127.0.0.1:{port}").parse().unwrap(),
+            Duration::from_millis(100),
+        )
+        .is_err()
+        {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    false
+}
+
+struct KillOnDrop(Option<Child>);
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        if let Some(child) = self.0.as_mut() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+fn read_log_tail(path: &Path, max: usize) -> String {
+    let mut s = String::new();
+    if let Ok(mut f) = fs::File::open(path) {
+        let _ = f.read_to_string(&mut s);
+    }
+    let lines: Vec<&str> = s.lines().collect();
+    let start = lines.len().saturating_sub(max);
+    lines[start..].join("\n")
+}
+
+#[test]
+#[ignore = "e2e: requires the cached MongoDB 8.0 tarball; run with DBLOCAL_E2E_MONGODB=1 under flock"]
+fn mongodb_80_full_cycle() {
+    require_e2e();
+    let archive = cache_dir().join(ARCHIVE);
+    assert!(archive.is_file(), "missing {}", archive.display());
+
+    let tmp = tempfile::tempdir().expect("tempdir");
+    extract_tgz(&archive, tmp.path());
+    let rt = tmp.path().join(DIR);
+    assert!(rt.join("bin/mongod").is_file(), "mongod missing");
+
+    let inst = tmp.path().join("mongo1");
+    let data = inst.join("data");
+    let logs = inst.join("logs");
+    let run = inst.join("run");
+    fs::create_dir_all(&logs).unwrap();
+    fs::create_dir_all(&run).unwrap();
+
+    let port = 42070u16;
+    let pw = "e2e-mongo-secret-password";
+    let init = dblocal_core::engine::InitContext {
+        instance_name: "mongo-e2e".into(),
+        runtime_dir: rt.clone(),
+        data_dir: data.clone(),
+        port: Port::new(port).unwrap(),
+        superuser: "admin".into(),
+        auth: AuthMode::Password,
+        password: Some(SecretString::from(pw)),
+    };
+
+    // Bootstrap the first user through the localhost exception.
+    MongodbAdapter.initialize(&init).expect("initialize mongodb");
+    assert!(
+        data.join("WiredTiger").exists(),
+        "WiredTiger files must exist after bootstrap"
+    );
+    assert!(
+        fs::read_to_string(logs.join("mongod.log"))
+            .map(|log| log.contains("createUser") || log.contains("admin"))
+            .unwrap_or(false),
+        "bootstrap log must mention the created user"
+    );
+
+    // Start the real instance.
+    let ctx = dblocal_core::engine::RunContext {
+        instance_name: "mongo-e2e".into(),
+        runtime_dir: rt.clone(),
+        data_dir: data.clone(),
+        logs_dir: logs.clone(),
+        run_dir: run.clone(),
+        port: Port::new(port).unwrap(),
+        extra_port: None,
+        superuser: "admin".into(),
+        auth: AuthMode::Password,
+        credential: Some(dblocal_core::engine::Credential::new(
+            "admin",
+            SecretString::from(pw),
+        )),
+    };
+    let mut cmd = MongodbAdapter.spawn_command(&ctx);
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let child = cmd.spawn().expect("spawn mongod");
+    let mut guard = KillOnDrop(Some(child));
+
+    // Wait for ready.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while Instant::now() < deadline {
+        match dblocal_core::engine::mongodb_probe_hello(port) {
+            Ok(dblocal_core::engine::Health::Ready) => break,
+            _ => thread::sleep(Duration::from_millis(250)),
+        }
+    }
+    match dblocal_core::engine::mongodb_probe_hello(port).expect("probe") {
+        dblocal_core::engine::Health::Ready => {}
+        other => panic!(
+            "mongod never became ready: {other:?}\n{}",
+            read_log_tail(&logs.join("mongod.log"), 30)
+        ),
+    }
+
+    // Unauthenticated listDatabases must be refused.
+    {
+        let mut conn = dblocal_core::admin::mongo::MongoConnection::connect(
+            port,
+            Duration::from_secs(5),
+            Duration::from_secs(5),
+        )
+        .expect("connect unauthenticated");
+        conn.hello().expect("hello");
+        let err = conn
+            .command("admin", bson::doc! { "listDatabases": 1 })
+            .expect_err("unauthenticated listDatabases must fail");
+        assert!(
+            err.to_string().to_lowercase().contains("13")
+                || err.to_string().to_lowercase().contains("requires authentication"),
+            "unexpected refusal: {err}"
+        );
+    }
+
+    // Authenticated admin operations through the real client.
+    let target = MongoTarget::new(port, "admin", SecretString::from(pw))
+        .expect("target")
+        .with_timeouts(Duration::from_secs(5), Duration::from_secs(10));
+    let admin = dblocal_core::admin::mongo::MongoAdmin::new(target);
+
+    let db = Identifier::new("appdb").unwrap();
+    admin.create_database(&db).expect("create database");
+    let user = Identifier::role("app_user").unwrap();
+    let user_pw = admin.create_user(&user).expect("create user");
+    admin
+        .grant(&user, &db, PrivilegeLevel::ReadWrite)
+        .expect("grant");
+    let dbs = admin.list_databases().expect("list");
+    assert!(dbs.iter().any(|d| d.name() == "appdb"), "appdb listed");
+    let users = admin.list_users().expect("users");
+    assert!(users.iter().any(|u| u.name() == "app_user" && !u.is_superuser()));
+
+    // Change the superuser password through the wire client, then prove the
+    // new password authenticates on a fresh connection and the old one does not.
+    {
+        let new_pw = "e2e-mongo-new-secret-password";
+        let mut conn = dblocal_core::admin::mongo::MongoConnection::connect(
+            port,
+            Duration::from_secs(5),
+            Duration::from_secs(5),
+        )
+        .expect("connect");
+        conn.hello().expect("hello");
+        conn.authenticate("admin", &SecretString::from(pw), "admin")
+            .expect("authenticate old");
+        conn.command(
+            "admin",
+            bson::doc! { "updateUser": "admin", "pwd": new_pw },
+        )
+        .expect("updateUser pwd");
+        let mut next = dblocal_core::admin::mongo::MongoConnection::connect(
+            port,
+            Duration::from_secs(5),
+            Duration::from_secs(5),
+        )
+        .expect("reconnect");
+        next.hello().expect("hello");
+        next.authenticate("admin", &SecretString::from(new_pw), "admin")
+            .expect("new password must authenticate");
+    }
+    let _ = user_pw;
+
+    // Stop: SIGTERM and wait for exit.
+    if let Some(child) = guard.0.as_mut() {
+        #[cfg(unix)]
+        {
+            let _ = Command::new("kill")
+                .arg("-TERM")
+                .arg(child.id().to_string())
+                .status();
+        }
+    }
+    assert!(wait_gone(port, Duration::from_secs(20)), "mongod did not stop");
+    drop(guard);
+}

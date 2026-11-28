@@ -464,6 +464,12 @@ fn map_wire(err: WireError) -> AdminError {
     }
 }
 
+/// Test-only access to [`map_wire`] for the fake-server tests in [`super::tests`].
+#[cfg(test)]
+pub(crate) fn map_wire_err_for_test(err: WireError) -> AdminError {
+    map_wire(err)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
