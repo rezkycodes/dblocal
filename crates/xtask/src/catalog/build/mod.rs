@@ -126,7 +126,7 @@ pub fn run_with_compat(output: &Path, compat_v2_output: Option<&Path>) -> Result
 }
 
 /// Engines published exclusively in schema v3 (excluded from derived v2).
-const V3_ONLY_ENGINES: &[&str] = &["redis", "rustfs"];
+const V3_ONLY_ENGINES: &[&str] = &["redis", "rustfs", "mongodb"];
 
 /// Derives a schema-2 compatible catalog from a schema-3 catalog.
 ///
