@@ -351,6 +351,9 @@ pub enum DbCommand {
         instance: String,
         /// Database name.
         name: String,
+        /// Initial collection (MongoDB only; other engines ignore it).
+        #[arg(long)]
+        collection: Option<String>,
     },
     /// Drop a database. Requires the name to be confirmed again (F-DBU-01 AC3).
     Drop {

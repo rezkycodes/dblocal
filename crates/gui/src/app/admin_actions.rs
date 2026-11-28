@@ -97,6 +97,11 @@ impl Workspace {
         self.db_name_input.read(cx).value().to_string()
     }
 
+    /// The initial-collection field's value.
+    fn collection_text(&self, cx: &App) -> String {
+        self.collection_input.read(cx).value().to_string()
+    }
+
     /// Creates a database from the visible tab's field (`F-DBU-01` AC2/AC4).
     pub(crate) fn create_database(&mut self, id: &InstanceId, cx: &mut Context<Self>) {
         let raw = self.db_name_text(cx);
@@ -111,14 +116,31 @@ impl Workspace {
                 return;
             }
         };
+        // Only MongoDB materialises a database by writing its first collection.
+        // The other engines ignore the value, so it is only read/passed for
+        // MongoDB and the collection field is hidden for them.
+        let is_mongodb = self
+            .instance(id)
+            .is_some_and(|view| view.engine == dblocal_core::model::EngineKey::Mongodb);
+        let collection = if is_mongodb {
+            let raw = self.collection_text(cx);
+            raw.trim().to_owned()
+        } else {
+            String::new()
+        };
         let input = self.db_name_input.clone();
+        let collection_input = self.collection_input.clone();
         let service = self.service.clone();
         let iid = id.clone();
         let created = name.clone();
         self.admin.entry(id).begin(AdminAction::CreateDatabase);
         self.admin.entry(id).error = None;
         self.bg(cx, move || {
-            let result = service.create_database(&iid, &name);
+            let result = if is_mongodb {
+                service.create_database_with_collection(&iid, &name, &collection)
+            } else {
+                service.create_database(&iid, &name)
+            };
             move |this: &mut Workspace, cx: &mut Context<Workspace>| {
                 let admin = this.admin.entry(&iid);
                 admin.end(AdminAction::CreateDatabase);
@@ -127,6 +149,9 @@ impl Workspace {
                         // F6: the field is cleared on success, so the next click
                         // does not hit "already exists" with the old name.
                         this.clear_input(&input, cx);
+                        if is_mongodb {
+                            this.clear_input(&collection_input, cx);
+                        }
                         this.toast = Some(SharedString::from(strings::databases_created(&created)));
                     }
                     Err(err) => {
@@ -428,6 +453,11 @@ impl Workspace {
     /// The database-name input entity, for the view.
     pub(crate) fn db_name_input_entity(&self) -> Entity<InputState> {
         self.db_name_input.clone()
+    }
+
+    /// The initial-collection input entity, for the view (MongoDB only).
+    pub(crate) fn collection_input_entity(&self) -> Entity<InputState> {
+        self.collection_input.clone()
     }
 
     /// The new-user name input entity, for the view.

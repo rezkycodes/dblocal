@@ -930,6 +930,15 @@ impl DblService for LocalService {
         admin_ops::create_database(&self.inner, id, name)
     }
 
+    fn create_database_with_collection(
+        &self,
+        id: &InstanceId,
+        name: &str,
+        collection: &str,
+    ) -> crate::service::ServiceResult<()> {
+        admin_ops::create_database_with_collection(&self.inner, id, name, collection)
+    }
+
     fn drop_database(
         &self,
         id: &InstanceId,

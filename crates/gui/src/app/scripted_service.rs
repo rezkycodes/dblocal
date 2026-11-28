@@ -477,6 +477,14 @@ impl DblService for ScriptedService {
         }
     }
     fn create_database(&self, id: &InstanceId, name: &str) -> ServiceResult<()> {
+        self.create_database_with_collection(id, name, dblocal_core::admin::mongo::ops::DEFAULT_COLLECTION)
+    }
+    fn create_database_with_collection(
+        &self,
+        id: &InstanceId,
+        name: &str,
+        _collection: &str,
+    ) -> ServiceResult<()> {
         self.bump(|counts| counts.create_database += 1);
         self.mutations
             .lock()

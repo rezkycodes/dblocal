@@ -543,6 +543,8 @@ pub const UI_DATABASES_ENCODING: &str = "UTF8 · C.UTF-8";
 pub const UI_DATABASES_CREATE: &str = "Create database";
 /// Databases tab: the name field placeholder.
 pub const UI_DATABASES_NAME_PLACEHOLDER: &str = "database_name";
+/// Databases tab: the initial-collection field placeholder (MongoDB only).
+pub const UI_DATABASES_COLLECTION_PLACEHOLDER: &str = "collection (MongoDB)";
 /// Databases tab: delete action.
 pub const UI_DATABASES_DELETE: &str = "Delete database (type the name to confirm)";
 /// Databases tab: validation failure for a bad name (F-DBU-01 AC4).

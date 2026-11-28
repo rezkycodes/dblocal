@@ -778,6 +778,15 @@ impl DblService for MockService {
         super::admin::create_database(&self.inner, id, name)
     }
 
+    fn create_database_with_collection(
+        &self,
+        id: &InstanceId,
+        name: &str,
+        _collection: &str,
+    ) -> crate::service::ServiceResult<()> {
+        super::admin::create_database(&self.inner, id, name)
+    }
+
     fn drop_database(
         &self,
         id: &InstanceId,

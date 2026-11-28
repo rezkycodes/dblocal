@@ -18,6 +18,20 @@ pub trait AdminExecutor: Send + Sync {
     fn list_users(&self) -> AdminResult<Vec<UserInfo>>;
     /// Creates a database.
     fn create_database(&self, db: &Identifier) -> AdminResult<()>;
+    /// Creates a database with an initial collection.
+    ///
+    /// Only a document engine has collections; every other engine ignores
+    /// `collection` and creates the database as [`Self::create_database`] would.
+    /// MongoDB materialises a database on its first write, so the collection is
+    /// what actually creates it.
+    fn create_database_with_collection(
+        &self,
+        db: &Identifier,
+        collection: &str,
+    ) -> AdminResult<()> {
+        let _ = collection;
+        self.create_database(db)
+    }
     /// Drops a database, forcing only when `force`.
     fn drop_database(&self, db: &Identifier, force: bool) -> AdminResult<()>;
     /// Creates a login role and returns its password once.

@@ -132,6 +132,9 @@ impl Workspace {
         let loading = admin.is_none_or(|admin| admin.pending());
         let mono = theme.mono_font_family.clone();
         let id_create = view.id.clone();
+        // MongoDB creates a database by writing its first collection, so its
+        // create row also offers a collection field (default `main`).
+        let is_mongodb = view.engine == dblocal_core::model::EngineKey::Mongodb;
 
         let mut table = v_flex()
             .rounded(px(8.))
@@ -160,6 +163,13 @@ impl Workspace {
                             .w(px(200.))
                             .child(Input::new(&self.db_name_input_entity()).small()),
                     )
+                    .when(is_mongodb, |row| {
+                        row.child(
+                            div()
+                                .w(px(160.))
+                                .child(Input::new(&self.collection_input_entity()).small()),
+                        )
+                    })
                     .child(
                         Button::new(SharedString::from(row_part_id(
                             "databases-create",

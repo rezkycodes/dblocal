@@ -76,6 +76,7 @@ fn db_create_then_drop_round_trips() {
             command: DbCommand::Create {
                 instance: "app".into(),
                 name: "shop_db".into(),
+                collection: None,
             },
         },
         false,
@@ -107,6 +108,7 @@ fn db_create_rejects_an_invalid_name() {
             command: DbCommand::Create {
                 instance: "app".into(),
                 name: "bad name".into(),
+                collection: None,
             },
         },
         false,

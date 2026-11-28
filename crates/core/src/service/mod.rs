@@ -341,7 +341,20 @@ pub trait DblService: Send + Sync + 'static {
 
     /// Creates a database with UTF-8 encoding (`F-DBU-01` AC2).
     fn create_database(&self, id: &InstanceId, name: &str) -> ServiceResult<()> {
-        let _ = (id, name);
+        self.create_database_with_collection(id, name, crate::admin::mongo::ops::DEFAULT_COLLECTION)
+    }
+
+    /// Creates a database with an initial collection (`F-DBU-01`).
+    ///
+    /// MongoDB only materialises a database on its first write, so creating one
+    /// takes an initial collection; every other engine ignores it.
+    fn create_database_with_collection(
+        &self,
+        id: &InstanceId,
+        name: &str,
+        collection: &str,
+    ) -> ServiceResult<()> {
+        let _ = (id, name, collection);
         not_implemented()
     }
 

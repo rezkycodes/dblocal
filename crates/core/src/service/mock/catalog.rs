@@ -172,7 +172,7 @@ mod tests {
             &nothing_installed(),
         );
         assert!(view.banner.is_none());
-        assert_eq!(view.engines.len(), 6);
+        assert_eq!(view.engines.len(), EngineKey::ALL.len());
     }
 
     #[test]

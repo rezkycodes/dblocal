@@ -283,6 +283,13 @@ impl AdminExecutor for MongoAdmin {
     fn create_database(&self, db: &Identifier) -> AdminResult<()> {
         MongoAdmin::create_database(self, db)
     }
+    fn create_database_with_collection(
+        &self,
+        db: &Identifier,
+        collection: &str,
+    ) -> AdminResult<()> {
+        MongoAdmin::create_database_with_collection(self, db, collection)
+    }
     fn drop_database(&self, db: &Identifier, force: bool) -> AdminResult<()> {
         MongoAdmin::drop_database(self, db, force)
     }

@@ -150,14 +150,22 @@ pub fn run_with_mock() -> dblocal_core::Result<()> {
 fn databases_tab_inputs(
     window: &mut Window,
     cx: &mut Context<Workspace>,
-) -> (Entity<InputState>, Entity<InputState>) {
+) -> (Entity<InputState>, Entity<InputState>, Entity<InputState>) {
     let db = cx.new(|cx| {
         InputState::new(window, cx).placeholder(strings::UI_DATABASES_NAME_PLACEHOLDER.to_owned())
+    });
+    let collection = cx.new(|cx| {
+        let mut state =
+            InputState::new(window, cx).placeholder(strings::UI_DATABASES_COLLECTION_PLACEHOLDER.to_owned());
+        // A MongoDB database is created by writing its first collection; `main`
+        // is the default the CLI and service share.
+        state.set_value(dblocal_core::admin::mongo::ops::DEFAULT_COLLECTION.to_owned(), window, cx);
+        state
     });
     let user = cx.new(|cx| {
         InputState::new(window, cx).placeholder(strings::UI_DATABASES_USER_NAME.to_owned())
     });
-    (db, user)
+    (db, collection, user)
 }
 
 /// One stable focus handle per engine-group header, for every `EngineKey::ALL`.
@@ -249,6 +257,12 @@ pub struct Workspace {
     /// reached by the tab bar, a preview, a keyboard action or a restored inner
     /// tab, and every one of those paths needs a field that exists.
     db_name_input: Entity<InputState>,
+    /// The initial-collection field of the Databases tab's create row.
+    ///
+    /// Only MongoDB needs it (a MongoDB database is created by writing its first
+    /// collection); every other engine ignores the value. It pre-fills `main`,
+    /// the same default the CLI and the service use.
+    collection_input: Entity<InputState>,
     /// The new-user name field; created once, as `db_name_input` is.
     user_name_input: Entity<InputState>,
     /// The database a new user is granted on.
@@ -344,6 +358,7 @@ struct Parts {
     command_state: Entity<CommandState>,
     filter_input: Entity<InputState>,
     db_name_input: Entity<InputState>,
+    collection_input: Entity<InputState>,
     user_name_input: Entity<InputState>,
     focus_handle: FocusHandle,
     dock_focus: HashMap<EngineKey, FocusHandle>,
@@ -373,7 +388,7 @@ impl Workspace {
         let filter_input = cx
             .new(|cx| InputState::new(window, cx).placeholder(strings::UI_DOCK_FILTER.to_owned()));
         cx.observe(&filter_input, |_, _, cx| cx.notify()).detach();
-        let (db_name_input, user_name_input) = databases_tab_inputs(window, cx);
+        let (db_name_input, collection_input, user_name_input) = databases_tab_inputs(window, cx);
         let dock_focus = dock_focus_handles(cx);
         let delete_focus = cx.focus_handle();
         let delete_mode_focus = [cx.focus_handle(), cx.focus_handle()];
@@ -383,6 +398,8 @@ impl Workspace {
             command_state,
             filter_input,
             db_name_input,
+
+            collection_input,
             user_name_input,
             focus_handle,
             dock_focus,
@@ -433,7 +450,7 @@ impl Workspace {
         let filter_input = cx
             .new(|cx| InputState::new(window, cx).placeholder(strings::UI_DOCK_FILTER.to_owned()));
         cx.observe(&filter_input, |_, _, cx| cx.notify()).detach();
-        let (db_name_input, user_name_input) = databases_tab_inputs(window, cx);
+        let (db_name_input, collection_input, user_name_input) = databases_tab_inputs(window, cx);
         let dock_focus = dock_focus_handles(cx);
         let delete_focus = cx.focus_handle();
         let delete_mode_focus = [cx.focus_handle(), cx.focus_handle()];
@@ -443,6 +460,8 @@ impl Workspace {
             command_state,
             filter_input,
             db_name_input,
+
+            collection_input,
             user_name_input,
             focus_handle,
             dock_focus,
@@ -518,6 +537,7 @@ impl Workspace {
             config_restart_after_stop: None,
             config_restart_stop_op: None,
             db_name_input: parts.db_name_input,
+            collection_input: parts.collection_input,
             user_name_input: parts.user_name_input,
             user_db_choice: None,
             user_level: PrivilegeLevel::ReadOnly,

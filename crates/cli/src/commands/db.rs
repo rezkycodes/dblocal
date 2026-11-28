@@ -13,7 +13,11 @@ use crate::output;
 pub fn dispatch(ctx: &mut Ctx<'_>, command: &DbCommand) -> u8 {
     match command {
         DbCommand::List { instance, json } => list(ctx, instance, *json),
-        DbCommand::Create { instance, name } => create(ctx, instance, name),
+        DbCommand::Create {
+            instance,
+            name,
+            collection,
+        } => create(ctx, instance, name, collection.as_deref()),
         DbCommand::Drop {
             instance,
             name,
@@ -40,12 +44,19 @@ fn list(ctx: &mut Ctx<'_>, instance: &str, json: bool) -> u8 {
     EXIT_OK
 }
 
-fn create(ctx: &mut Ctx<'_>, instance: &str, name: &str) -> u8 {
+fn create(ctx: &mut Ctx<'_>, instance: &str, name: &str, collection: Option<&str>) -> u8 {
     let view = match find_instance(ctx, instance) {
         Ok(view) => view,
         Err(code) => return code,
     };
-    match ctx.service.create_database(&view.id, name) {
+    let result = match collection {
+        Some(collection) => {
+            ctx.service
+                .create_database_with_collection(&view.id, name, collection)
+        }
+        None => ctx.service.create_database(&view.id, name),
+    };
+    match result {
         Ok(()) => {
             output::stderr_line(ctx.err, messages::MSG_DB_CREATED);
             EXIT_OK

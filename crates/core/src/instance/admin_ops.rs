@@ -244,10 +244,23 @@ pub(crate) fn list_users(inner: &Inner, id: &InstanceId) -> ServiceResult<Vec<Us
 }
 
 pub(crate) fn create_database(inner: &Inner, id: &InstanceId, name: &str) -> ServiceResult<()> {
+    create_database_with_collection(inner, id, name, crate::admin::mongo::ops::DEFAULT_COLLECTION)
+}
+
+pub(crate) fn create_database_with_collection(
+    inner: &Inner,
+    id: &InstanceId,
+    name: &str,
+    collection: &str,
+) -> ServiceResult<()> {
     // F-DBU-01 AC4: reject an out-of-allowlist name *before* any statement is
     // sent, with the identifier error rather than a server error.
     let db = Identifier::new(name).map_err(UserFacingError::from)?;
-    with_admin(inner, id, |admin| admin.create_database(&db))?;
+    // The collection is validated inside the MongoDB executor; the other engines
+    // ignore it.
+    with_admin(inner, id, |admin| {
+        admin.create_database_with_collection(&db, collection)
+    })?;
     announce(inner, id);
     Ok(())
 }
