@@ -306,23 +306,25 @@ mod tests {
     fn tolerant_parser_skips_unknown_engine_and_unknown_format_keeping_known_entries() {
         let mut document = sample_document();
         // Add an unknown engine version and two artifacts belonging to it.
+        // The engine name must be one DBLocal does not know; `mongodb` is a real
+        // engine now, so the "unknown" example uses a name with no key.
         document.versions.push(crate::catalog::dto::CatalogVersion {
-            engine: "mongodb".to_owned(),
-            version: "8.0.1".to_owned(),
-            major_line: "8".to_owned(),
+            engine: "cassandra".to_owned(),
+            version: "5.0.1".to_owned(),
+            major_line: "5".to_owned(),
             release_date: None,
             eol: false,
-            line: Some("8.0".to_owned()),
+            line: Some("5.0".to_owned()),
             status: None,
-            license: Some("SSPLv1".to_owned()),
+            license: Some("Apache-2.0".to_owned()),
         });
         document.artifacts.push(CatalogArtifact {
-            id: "mongodb-8.0.1-linux-x86_64".to_owned(),
-            engine: "mongodb".to_owned(),
-            version: "8.0.1".to_owned(),
+            id: "cassandra-5.0.1-linux-x86_64".to_owned(),
+            engine: "cassandra".to_owned(),
+            version: "5.0.1".to_owned(),
             os: "linux".to_owned(),
             arch: "x86_64".to_owned(),
-            url: "https://example.test/mongodb-8.0.1.tgz".to_owned(),
+            url: "https://example.test/cassandra-5.0.1.tgz".to_owned(),
             sha256: crate::catalog::dto::tests::sha(),
             size_bytes: 100,
             format: "tar.gz".to_owned(),

@@ -22,6 +22,7 @@
 pub mod error;
 pub mod executor;
 pub mod messages;
+pub mod mongo;
 pub mod mysql;
 pub mod postgres;
 pub mod reset;

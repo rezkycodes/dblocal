@@ -357,6 +357,12 @@ fn tableplus_url(target: &OpenTarget) -> ClientResult<String> {
                 engine: target.engine.as_str(),
             });
         }
+        EngineKey::Mongodb => {
+            return Err(ClientError::UnsupportedClient {
+                client: ClientKind::TablePlus.as_str(),
+                engine: target.engine.as_str(),
+            });
+        }
     };
     Ok(url)
 }
@@ -368,6 +374,12 @@ fn plan_dbeaver(client: &DetectedClient, target: &OpenTarget) -> ClientResult<La
         EngineKey::Mariadb => "maria",
         EngineKey::Valkey | EngineKey::Redis => "redis",
         EngineKey::Rustfs => {
+            return Err(ClientError::UnsupportedClient {
+                client: ClientKind::DBeaver.as_str(),
+                engine: target.engine.as_str(),
+            });
+        }
+        EngineKey::Mongodb => {
             return Err(ClientError::UnsupportedClient {
                 client: ClientKind::DBeaver.as_str(),
                 engine: target.engine.as_str(),
@@ -396,7 +408,7 @@ fn plan_dbeaver(client: &DetectedClient, target: &OpenTarget) -> ClientResult<La
 fn plan_dbdelve(client: &DetectedClient, target: &OpenTarget) -> ClientResult<LaunchPlan> {
     if matches!(
         target.engine,
-        EngineKey::Valkey | EngineKey::Redis | EngineKey::Rustfs
+        EngineKey::Valkey | EngineKey::Redis | EngineKey::Rustfs | EngineKey::Mongodb
     ) {
         return Err(ClientError::UnsupportedClient {
             client: ClientKind::DbDelve.as_str(),
@@ -426,6 +438,7 @@ fn passwordless_uri(target: &OpenTarget) -> ClientResult<String> {
             format!("redis://{user}@{host}:{}/{db}", target.port())
         }
         EngineKey::Rustfs => format!("http://{host}:{}", target.port()),
+        EngineKey::Mongodb => format!("mongodb://{user}@{host}:{}/?authSource=admin", target.port()),
     };
     Ok(url)
 }

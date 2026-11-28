@@ -334,11 +334,13 @@ fn created_with_runtime(engine: EngineKey) -> (Harness, InstanceId, PathBuf) {
                 } else {
                     "my.cnf"
                 }),
-            EngineKey::Mysql | EngineKey::Valkey | EngineKey::Redis | EngineKey::Rustfs => {
+            EngineKey::Mysql | EngineKey::Valkey | EngineKey::Redis | EngineKey::Rustfs
+            | EngineKey::Mongodb => {
                 harness.paths.run_dir(instance.name()).join(match engine {
                     EngineKey::Mysql => "my.cnf",
                     EngineKey::Valkey => "valkey.conf",
                     EngineKey::Rustfs => "rustfs.env",
+                    EngineKey::Mongodb => "mongod.conf",
                     _ => "redis.conf",
                 })
             }
@@ -352,6 +354,8 @@ fn seed_any(path: &std::path::Path, engine: EngineKey) {
         EngineKey::Mysql | EngineKey::Mariadb => "[mysqld]\nport=3307\nmax_connections=151\n",
         EngineKey::Valkey | EngineKey::Redis => "port 6379\nmaxmemory 0\n",
         EngineKey::Rustfs => "",
+        // MongoDB has no managed settings yet (empty settings list).
+        EngineKey::Mongodb => "",
     };
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).expect("parent");
@@ -390,6 +394,9 @@ fn bad_values(engine: EngineKey) -> Vec<(&'static str, &'static str)> {
             ("maxmemory", "12XB"),
         ],
         EngineKey::Rustfs => vec![],
+        // MongoDB settings are out of scope (empty settings list), so there is
+        // no managed key to feed a bad value to.
+        EngineKey::Mongodb => vec![],
     }
 }
 

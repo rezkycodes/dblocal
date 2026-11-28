@@ -8,6 +8,7 @@ pub(crate) mod admin_shutdown;
 pub mod glibc;
 pub mod layout;
 pub mod mariadb;
+mod mongodb;
 mod mysql;
 mod postgres;
 mod redis;
@@ -43,6 +44,10 @@ pub use postgres::{
 pub use redis::{
     RedisAdapter, prepare_run as prepare_redis_run, read_pidfile as read_redis_pidfile,
     sync_port as sync_redis_port,
+};
+pub use mongodb::{
+    MongodbAdapter, admin_target as mongodb_admin_target, cpu_supports_mongodb,
+    prepare_run as prepare_mongodb_run, probe_hello as mongodb_probe_hello,
 };
 pub use rustfs::{
     RustfsAdapter, generate_access_key as generate_rustfs_access_key,
@@ -279,6 +284,7 @@ pub fn adapter_for(engine: EngineKey) -> Box<dyn EngineAdapter> {
         EngineKey::Mariadb => Box::new(mariadb::MariaDbAdapter),
         EngineKey::Mysql => Box::new(mysql::MysqlAdapter),
         EngineKey::Rustfs => Box::new(rustfs::RustfsAdapter),
+        EngineKey::Mongodb => Box::new(mongodb::MongodbAdapter),
     }
 }
 

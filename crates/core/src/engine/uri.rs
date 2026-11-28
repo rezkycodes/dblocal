@@ -113,6 +113,12 @@ fn uri_with(
             SecretString::new(format!("mysql://{authority}@127.0.0.1:{port}/"))
         }
         EngineKey::Rustfs => SecretString::new(format!("http://127.0.0.1:{port}")),
+        EngineKey::Mongodb => {
+            let authority = userinfo(&user, password);
+            SecretString::new(format!(
+                "mongodb://{authority}@127.0.0.1:{port}/?authSource=admin"
+            ))
+        }
     }
 }
 
@@ -186,6 +192,15 @@ fn dotenv_with(
             let _ = writeln!(out, "AWS_ACCESS_KEY_ID={username}");
             if let Some(password) = password {
                 let _ = writeln!(out, "AWS_SECRET_ACCESS_KEY={}", password.expose());
+            }
+        }
+        EngineKey::Mongodb => {
+            let _ = writeln!(out, "MONGODB_URL={}", uri.expose());
+            let _ = writeln!(out, "DB_HOST=127.0.0.1");
+            let _ = writeln!(out, "DB_PORT={port}");
+            let _ = writeln!(out, "DB_USERNAME={username}");
+            if let Some(password) = password {
+                let _ = writeln!(out, "DB_PASSWORD={}", password.expose());
             }
         }
     }
@@ -419,6 +434,39 @@ mod tests {
             !no_pw.contains("REDIS_PASSWORD"),
             "no-password .env must not carry a password key: {no_pw}"
         );
+    }
+
+    #[test]
+    fn mongodb_uri_and_dotenv_carry_auth_source() {
+        let c = cred("admin", "p@ss:w/rd");
+        let uri = build_uri(EngineKey::Mongodb, 27017, &c);
+        let s = uri.expose();
+        assert!(
+            s.starts_with("mongodb://admin:"),
+            "MongoDB URI must carry the user: {s}"
+        );
+        assert!(s.ends_with("@127.0.0.1:27017/?authSource=admin"), "{s}");
+        assert!(!s.contains("p@ss"), "the password must be percent-encoded");
+        assert!(!format!("{uri:?}").contains("p@ss"));
+
+        let env = build_dotenv(EngineKey::Mongodb, 27017, &c)
+            .expose()
+            .to_owned();
+        assert!(env.contains("MONGODB_URL=mongodb://admin:"));
+        assert!(env.contains("DB_HOST=127.0.0.1\n"));
+        assert!(env.contains("DB_PORT=27017\n"));
+        assert!(env.contains("DB_USERNAME=admin\n"));
+        assert!(env.contains("DB_PASSWORD="));
+    }
+
+    #[test]
+    fn mongodb_uri_no_password_has_no_colon() {
+        let uri = render_no_password(EngineKey::Mongodb, 27017, "admin", UriFormat::Uri);
+        assert_eq!(
+            uri.expose(),
+            "mongodb://admin@127.0.0.1:27017/?authSource=admin"
+        );
+        assert!(!uri.expose().contains(":@"));
     }
 
     #[test]

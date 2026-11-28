@@ -318,6 +318,8 @@ pub(crate) fn sync_instance_port(paths: &DblPaths, instance: &Instance) -> Resul
             }
         }
         EngineKey::Rustfs => {}
+        // MongoDB carries the port on its command line, not a managed file.
+        EngineKey::Mongodb => {}
     }
     Ok(())
 }
@@ -403,6 +405,7 @@ pub(crate) fn log_file_for(paths: &DblPaths, instance: &Instance) -> PathBuf {
         EngineKey::Mysql => logs.join("mysql.log"),
         EngineKey::Mariadb => logs.join("mariadb.log"),
         EngineKey::Rustfs => logs.join("rustfs.log"),
+        EngineKey::Mongodb => logs.join("mongod.log"),
     }
 }
 

@@ -33,7 +33,9 @@ fn identity_source(engine: EngineKey) -> IdentitySource {
     match engine {
         EngineKey::Postgresql => IdentitySource::PostmasterPid,
         EngineKey::Valkey | EngineKey::Redis => IdentitySource::ValkeyPid,
-        EngineKey::Mysql | EngineKey::Mariadb | EngineKey::Rustfs => IdentitySource::Child,
+        EngineKey::Mysql | EngineKey::Mariadb | EngineKey::Rustfs | EngineKey::Mongodb => {
+            IdentitySource::Child
+        }
     }
 }
 
@@ -262,6 +264,7 @@ fn prepare(adapter: &dyn EngineAdapter, ctx: &RunContext) -> Result<()> {
         EngineKey::Mysql => crate::engine::mysql_prepare_run(ctx),
         EngineKey::Mariadb => crate::engine::prepare_mariadb_run(ctx),
         EngineKey::Rustfs => crate::engine::prepare_rustfs_run(ctx),
+        EngineKey::Mongodb => crate::engine::prepare_mongodb_run(ctx),
     }
 }
 
@@ -363,7 +366,7 @@ fn read_engine_pid(inner: &Inner, engine: EngineKey, instance: &Instance) -> Opt
                 .ok()
                 .map(|pid| pid.pid)
         }
-        EngineKey::Mysql | EngineKey::Mariadb | EngineKey::Rustfs => None,
+        EngineKey::Mysql | EngineKey::Mariadb | EngineKey::Rustfs | EngineKey::Mongodb => None,
     }
 }
 

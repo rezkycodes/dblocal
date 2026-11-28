@@ -22,6 +22,7 @@ fn target(engine: EngineKey) -> OpenTarget {
         EngineKey::Mariadb => ("root", "", 3307),
         EngineKey::Valkey | EngineKey::Redis => ("default", "0", 6379),
         EngineKey::Rustfs => ("DBLKEY", "", 9000),
+        EngineKey::Mongodb => ("admin", "admin", 27017),
     };
     OpenTarget::new(engine, "127.0.0.1", port, user, db, "my-app").unwrap()
 }

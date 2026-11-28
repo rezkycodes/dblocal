@@ -15,14 +15,18 @@ license = "GPL-3.0-only"
 
 [workspace.dependencies]
 anyhow = "1"
+base64 = "0.22"
+bson = { version = "3.1", default-features = false, features = ["compat-3-0-0"] }
 clap = { version = "4.6", features = ["derive"] }
 directories = "6"
 flate2 = "1.1"
+hmac = "0.13"
 jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 keyring = "4.2"
 liblzma = "0.4"
 mysql_async = "0.37"
 nix = { version = "0.32", features = ["signal", "process"] }
+pbkdf2 = "0.13"
 percent-encoding = "2"
 postgres-protocol = "0.6"
 rand = "0.10"

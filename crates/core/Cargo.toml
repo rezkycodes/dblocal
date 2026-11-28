@@ -10,12 +10,16 @@ default = []
 mock = []
 
 [dependencies]
+base64 = { workspace = true }
+bson = { workspace = true }
 directories = { workspace = true }
 flate2 = { workspace = true }
+hmac = { workspace = true }
 jiff = { workspace = true }
 keyring = { workspace = true }
 liblzma = { workspace = true }
 mysql_async = { workspace = true }
+pbkdf2 = { workspace = true }
 percent-encoding = { workspace = true }
 postgres-protocol = { workspace = true }
 rand = { workspace = true }

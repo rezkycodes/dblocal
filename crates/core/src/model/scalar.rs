@@ -21,6 +21,8 @@ pub enum Family {
     Redis,
     /// S3-compatible object storage, used by RustFS.
     ObjectStorage,
+    /// MongoDB wire protocol (OP_MSG), used by MongoDB Community Server.
+    Document,
 }
 
 impl Family {
@@ -31,11 +33,12 @@ impl Family {
             Self::Mysql => "mysql",
             Self::Redis => "redis",
             Self::ObjectStorage => "object-storage",
+            Self::Document => "document",
         }
     }
 }
 
-/// The six engines DBLocal can manage.
+/// The engines DBLocal can manage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum EngineKey {
@@ -51,17 +54,20 @@ pub enum EngineKey {
     Redis,
     /// RustFS (S3-compatible object storage).
     Rustfs,
+    /// MongoDB Community Server.
+    Mongodb,
 }
 
 impl EngineKey {
     /// Every engine, in catalog order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Postgresql,
         Self::Mysql,
         Self::Mariadb,
         Self::Valkey,
         Self::Redis,
         Self::Rustfs,
+        Self::Mongodb,
     ];
 
     /// Stable identifier used in paths, the catalog and SQLite.
@@ -73,6 +79,7 @@ impl EngineKey {
             Self::Valkey => "valkey",
             Self::Redis => "redis",
             Self::Rustfs => "rustfs",
+            Self::Mongodb => "mongodb",
         }
     }
 
@@ -85,6 +92,7 @@ impl EngineKey {
             Self::Valkey => consts::PORT_VALKEY,
             Self::Redis => consts::PORT_REDIS,
             Self::Rustfs => consts::PORT_RUSTFS,
+            Self::Mongodb => consts::PORT_MONGODB,
         }
     }
 
@@ -97,6 +105,7 @@ impl EngineKey {
             Self::Valkey => "Valkey",
             Self::Redis => "Redis",
             Self::Rustfs => "RustFS",
+            Self::Mongodb => "MongoDB",
         }
     }
 
@@ -107,6 +116,7 @@ impl EngineKey {
             Self::Mysql | Self::Mariadb => Family::Mysql,
             Self::Valkey | Self::Redis => Family::Redis,
             Self::Rustfs => Family::ObjectStorage,
+            Self::Mongodb => Family::Document,
         }
     }
 
@@ -118,6 +128,7 @@ impl EngineKey {
             Self::Valkey => consts::SUPERUSER_VALKEY,
             Self::Redis => consts::SUPERUSER_REDIS,
             Self::Rustfs => consts::SUPERUSER_RUSTFS,
+            Self::Mongodb => consts::SUPERUSER_MONGODB,
         }
     }
 }
@@ -139,6 +150,7 @@ impl FromStr for EngineKey {
             "valkey" => Ok(Self::Valkey),
             "redis" => Ok(Self::Redis),
             "rustfs" => Ok(Self::Rustfs),
+            "mongodb" => Ok(Self::Mongodb),
             other => Err(DblError::InvalidInput {
                 field: "engine",
                 reason: format!("unknown engine: {other}"),
@@ -359,6 +371,7 @@ mod tests {
         assert_eq!(EngineKey::Mysql.canonical_port(), 3306);
         assert_eq!(EngineKey::Mariadb.canonical_port(), 3307);
         assert_eq!(EngineKey::Valkey.canonical_port(), 6379);
+        assert_eq!(EngineKey::Mongodb.canonical_port(), 27017);
     }
 
     #[test]
@@ -367,6 +380,17 @@ mod tests {
         assert_eq!(EngineKey::Mysql.family(), Family::Mysql);
         assert_eq!(EngineKey::Mariadb.family(), Family::Mysql);
         assert_eq!(EngineKey::Valkey.family(), Family::Redis);
+        assert_eq!(EngineKey::Mongodb.family(), Family::Document);
+        assert_eq!(Family::Document.as_str(), "document");
+    }
+
+    #[test]
+    fn mongodb_scalar_shape() {
+        assert_eq!("mongodb".parse::<EngineKey>().ok(), Some(EngineKey::Mongodb));
+        assert_eq!(EngineKey::Mongodb.as_str(), "mongodb");
+        assert_eq!(EngineKey::Mongodb.display_name(), "MongoDB");
+        assert_eq!(EngineKey::Mongodb.default_superuser(), "admin");
+        assert!(EngineKey::ALL.contains(&EngineKey::Mongodb));
     }
 
     #[test]

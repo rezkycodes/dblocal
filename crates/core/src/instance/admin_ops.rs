@@ -72,6 +72,7 @@ pub fn default_admin_factory(paths: crate::paths::DblPaths) -> AdminFactory {
         EngineKey::Postgresql => pg(instance, password),
         EngineKey::Mysql => mysql_admin(&paths, instance, password, "mysql"),
         EngineKey::Mariadb => mysql_admin(&paths, instance, password, "mariadb"),
+        EngineKey::Mongodb => mongodb_admin(instance, password),
         // Valkey and Redis have no named databases or login roles; the engine gate rejects
         // them before this factory is called, but returning Unsupported here keeps
         // the factory total rather than panicking.
@@ -79,6 +80,21 @@ pub fn default_admin_factory(paths: crate::paths::DblPaths) -> AdminFactory {
             Err(UserFacingError::from(AdminError::Unsupported))
         }
     })
+}
+
+/// Builds a [`crate::admin::mongo::MongoAdmin`] executor for a MongoDB instance
+/// over loopback.
+fn mongodb_admin(
+    instance: &Instance,
+    password: SecretString,
+) -> ServiceResult<Box<dyn AdminExecutor>> {
+    let target = crate::admin::mongo::MongoTarget::new(
+        instance.port().get(),
+        instance.superuser(),
+        password,
+    )
+    .map_err(UserFacingError::from)?;
+    Ok(Box::new(crate::admin::mongo::MongoAdmin::new(target)))
 }
 
 /// Builds a [`MysqlAdmin`] for a MySQL/MariaDB instance over its unix socket, or

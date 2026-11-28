@@ -49,13 +49,23 @@ pub const REDIS_REQUIRED_LIBS: &[RequiredLib] = &[
 ///
 /// On non-Linux platforms this is a no-op (Redis is Linux-only).
 pub fn check_redis_libs() -> Result<()> {
+    check_engine_libs("Redis", REDIS_REQUIRED_LIBS)
+}
+
+/// Checks that every shared library an engine needs is reachable on Linux.
+///
+/// Generic over the engine's [`RequiredLib`] table so MongoDB (and any future
+/// engine) reuses the same loader-directory search and the same plain-English
+/// package hints. Non-Linux platforms are a no-op.
+pub fn check_engine_libs(engine_name: &str, required: &[RequiredLib]) -> Result<()> {
     #[cfg(target_os = "linux")]
     {
         let dirs = linux_library_search_dirs();
-        check_libraries_in_dirs("Redis", REDIS_REQUIRED_LIBS, &dirs)
+        check_libraries_in_dirs(engine_name, required, &dirs)
     }
     #[cfg(not(target_os = "linux"))]
     {
+        let _ = (engine_name, required);
         Ok(())
     }
 }

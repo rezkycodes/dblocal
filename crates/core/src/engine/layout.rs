@@ -30,13 +30,20 @@ pub fn expected_binaries_for(engine: EngineKey, windows: bool) -> Vec<String> {
         // catalog sets no `strip_prefix`, so there is no `bin/` to look in.
         return vec![format!("rustfs{suffix}")];
     }
+    if engine == EngineKey::Mongodb {
+        // The MongoDB archive unpacks a single versioned root directory
+        // (`mongodb-linux-x86_64-ubuntu2204-<v>/`); the catalog sets a
+        // `strip_prefix` so the runtime root is the archive root and only
+        // `bin/mongod` is required. `mongos` and the tools are not kept.
+        return vec![format!("bin/mongod{suffix}")];
+    }
     let bases: &[&str] = match engine {
         EngineKey::Postgresql => &["postgres", "initdb", "pg_ctl"],
         EngineKey::Valkey => &["valkey-server"],
         EngineKey::Redis => &["redis-check-rdb", "redis-cli"],
         EngineKey::Mysql => &["mysqld"],
         EngineKey::Mariadb => &["mariadbd", "mysqld"],
-        EngineKey::Rustfs => unreachable!("handled above"),
+        EngineKey::Rustfs | EngineKey::Mongodb => unreachable!("handled above"),
     };
     bases
         .iter()
@@ -66,13 +73,14 @@ mod tests {
 
     use super::*;
 
-    const ENGINES: [EngineKey; 6] = [
+    const ENGINES: [EngineKey; 7] = [
         EngineKey::Postgresql,
         EngineKey::Valkey,
         EngineKey::Redis,
         EngineKey::Mysql,
         EngineKey::Mariadb,
         EngineKey::Rustfs,
+        EngineKey::Mongodb,
     ];
 
     /// Writes every expected binary for `engine` under `root`.
@@ -109,6 +117,11 @@ mod tests {
                     assert_eq!(
                         name, "rustfs",
                         "the RustFS zip has no `bin/`: the binary is at the root"
+                    );
+                } else if engine == EngineKey::Mongodb {
+                    assert_eq!(
+                        name, "bin/mongod",
+                        "MongoDB's strip_prefix makes the runtime root the archive root"
                     );
                 } else {
                     assert!(
@@ -200,6 +213,9 @@ mod tests {
                 EngineKey::Mysql => &["mysqld"],
                 EngineKey::Mariadb => &["mariadbd", "mysqld"],
                 EngineKey::Rustfs => return vec![crate::engine::uri::exe_name("rustfs")],
+                EngineKey::Mongodb => {
+                    return vec![format!("bin/{}", crate::engine::uri::exe_name("mongod"))];
+                }
             };
             bases
                 .iter()

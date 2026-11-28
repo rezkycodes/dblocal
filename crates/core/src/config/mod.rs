@@ -43,6 +43,7 @@ pub fn config_file_name(engine: crate::model::EngineKey) -> &'static str {
         crate::model::EngineKey::Valkey => "valkey.conf",
         crate::model::EngineKey::Redis => "redis.conf",
         crate::model::EngineKey::Rustfs => "rustfs.env",
+        crate::model::EngineKey::Mongodb => "mongod.conf",
     }
 }
 
@@ -53,7 +54,8 @@ pub fn dialect_for(engine: crate::model::EngineKey) -> Dialect {
         crate::model::EngineKey::Mysql | crate::model::EngineKey::Mariadb => Dialect::Ini,
         crate::model::EngineKey::Valkey
         | crate::model::EngineKey::Redis
-        | crate::model::EngineKey::Rustfs => Dialect::Valkey,
+        | crate::model::EngineKey::Rustfs
+        | crate::model::EngineKey::Mongodb => Dialect::Valkey,
     }
 }
 

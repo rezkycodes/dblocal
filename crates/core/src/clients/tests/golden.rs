@@ -39,6 +39,9 @@ fn target(engine: EngineKey) -> OpenTarget {
         EngineKey::Rustfs => {
             OpenTarget::new(engine, "127.0.0.1", 9000, "DBLKEY", "", "my-app").unwrap()
         }
+        EngineKey::Mongodb => {
+            OpenTarget::new(engine, "127.0.0.1", 27017, "admin", "admin", "my-app").unwrap()
+        }
     }
 }
 

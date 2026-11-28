@@ -45,6 +45,11 @@ pub const DEFAULTS_PROVENANCE: &[(&str, &str, &str)] = &[
         "7.4.12",
         "`redis-server` (via `redis-check-rdb` arg0) then `CONFIG GET maxmemory maxmemory-policy appendonly save timeout`",
     ),
+    (
+        "mongodb",
+        "8.0.38",
+        "command-line-configured server; DBLocal manages no mongod settings yet",
+    ),
 ];
 
 /// Whether a setting needs a restart to take effect.
@@ -356,6 +361,9 @@ pub fn settings_for(engine: EngineKey) -> &'static [SettingSpec] {
         EngineKey::Mariadb => MARIADB_SETTINGS,
         EngineKey::Valkey | EngineKey::Redis => VALKEY_SETTINGS,
         EngineKey::Rustfs => &[],
+        // MongoDB is configured by mongod command-line flags, not a managed
+        // config file DBLocal edits yet (out of scope for this release).
+        EngineKey::Mongodb => &[],
     }
 }
 
@@ -368,6 +376,7 @@ pub fn readonly_keys(engine: EngineKey) -> &'static [&'static str] {
         EngineKey::Postgresql => &["port", "authentication method"],
         EngineKey::Mysql | EngineKey::Mariadb => &["port"],
         EngineKey::Valkey | EngineKey::Redis | EngineKey::Rustfs => &["port"],
+        EngineKey::Mongodb => &["port"],
     }
 }
 

@@ -16,6 +16,8 @@ pub const PORT_REDIS: u16 = 6379;
 pub const PORT_RUSTFS: u16 = 9000;
 /// Canonical RustFS web console port when enabled.
 pub const PORT_RUSTFS_CONSOLE: u16 = 9001;
+/// Canonical MongoDB port.
+pub const PORT_MONGODB: u16 = 27017;
 
 /// Lowest port an instance may use; anything below needs privileges.
 pub const MIN_PORT: u16 = 1024;
@@ -110,6 +112,8 @@ pub const SUPERUSER_VALKEY: &str = "default";
 pub const SUPERUSER_REDIS: &str = "default";
 /// Placeholder superuser name for RustFS (real instances generate a random access key).
 pub const SUPERUSER_RUSTFS: &str = "rustfs";
+/// Canonical superuser name for MongoDB (created through the localhost exception).
+pub const SUPERUSER_MONGODB: &str = "admin";
 
 /// Default database name used in connection URIs.
 pub const DEFAULT_DATABASE: &str = "postgres";
