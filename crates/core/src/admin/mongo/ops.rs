@@ -342,6 +342,20 @@ pub fn role_for(level: PrivilegeLevel) -> &'static str {
     }
 }
 
+/// Creates the first user through MongoDB's localhost exception.
+///
+/// Called exactly once per instance during initialisation, on an
+/// **unauthenticated** connection: while a data directory has no users, the
+/// server accepts the first `createUser` from loopback. Every later call needs
+/// authentication, which is why the bootstrap runs before the final start.
+pub fn create_first_user(
+    conn: &mut MongoConnection,
+    user: &str,
+    password: &SecretString,
+) -> AdminResult<()> {
+    create_superuser_on(conn, user, password)
+}
+
 /// A `{ role, db }` role document.
 fn role_doc(db: &str, role: &str) -> bson::Document {
     bson::doc! { "role": role, "db": db }

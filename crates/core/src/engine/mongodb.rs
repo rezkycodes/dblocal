@@ -24,6 +24,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use crate::admin::mongo::MongoTarget;
+use crate::consts;
 use crate::engine::shlib::{self, RequiredLib};
 use crate::engine::{AdminOps, Credential};
 use crate::engine::uri::{self, exe_name};
@@ -35,6 +36,8 @@ use crate::service::UriFormat;
 
 /// The `mongod` server executable base name.
 pub const SERVER_BIN: &str = "mongod";
+/// The loopback IPv4 address every mongod binds.
+pub const BIND: &str = "127.0.0.1";
 /// WiredTiger cache size, in GiB, the smallest mongod accepts.
 pub const WIREDTIGER_CACHE_GB: &str = "0.25";
 /// Database the superuser lives in and that admin commands target.
@@ -68,29 +71,20 @@ impl EngineAdapter for MongodbAdapter {
     }
 
     fn initialize(&self, ctx: &InitContext) -> Result<()> {
-        if ctx.auth != AuthMode::Password {
-            return Err(DblError::InvalidInput {
-                field: "auth",
-                reason: "MongoDB requires authentication and cannot run without a password"
-                    .to_owned(),
-            });
+        let password = validate_init(ctx)?;
+        // `initialize` bootstraps the first user, so it needs the log and run
+        // directories that a start would create; derive them from the data
+        // directory (they are siblings under the instance directory).
+        let logs_dir = sibling_dir(&ctx.data_dir, consts::DIR_LOGS);
+        let run_dir = sibling_dir(&ctx.data_dir, consts::DIR_RUN);
+        let outcome = bootstrap_first_user(ctx, password, &logs_dir, &run_dir);
+        if outcome.is_err() {
+            // A failed init must not leave a half-written data directory behind;
+            // create rolls the instance back, but a stale dbpath would make the
+            // next attempt fail with a WiredTiger mismatch.
+            let _ = std::fs::remove_dir_all(&ctx.data_dir);
         }
-        let password = ctx.password.as_ref().ok_or_else(|| DblError::InvalidInput {
-            field: "password",
-            reason: "MongoDB requires a non-empty superuser password".to_owned(),
-        })?;
-        if password.expose().trim().is_empty() {
-            return Err(DblError::InvalidInput {
-                field: "password",
-                reason: "MongoDB requires a non-empty superuser password".to_owned(),
-            });
-        }
-        for dir in [&ctx.data_dir] {
-            crate::fsutil::ensure_private_dir(dir).map_err(|source| DblError::Io { source })?;
-        }
-        // A fresh data directory needs to exist but stay empty: mongod creates
-        // the WiredTiger files itself on first start.
-        Ok(())
+        outcome
     }
 
     fn spawn_command(&self, ctx: &RunContext) -> Command {
@@ -181,6 +175,212 @@ pub fn binary_path(runtime_dir: &Path) -> PathBuf {
     runtime_dir.join("bin").join(exe_name(SERVER_BIN))
 }
 
+/// Sibling directory of `data_dir` with the given leaf name.
+///
+/// `initialize` receives only the data directory, and the instance's log and
+/// run directories sit beside it under `<instance>/`, so the bootstrap derives
+/// them the same way MySQL's adapter does.
+pub fn sibling_dir(data_dir: &Path, leaf: &str) -> PathBuf {
+    match data_dir.parent() {
+        Some(parent) => parent.join(leaf),
+        None => data_dir.join(leaf),
+    }
+}
+
+/// Validates an init request and returns the superuser password.
+///
+/// Split out of `initialize` so the refusal rules are unit-testable without
+/// spawning a real mongod (the bootstrap that follows is exercised only by the
+/// ignored e2e test and the real-run proof).
+pub fn validate_init(ctx: &InitContext) -> Result<&SecretString> {
+    if ctx.auth != AuthMode::Password {
+        return Err(DblError::InvalidInput {
+            field: "auth",
+            reason: "MongoDB requires authentication and cannot run without a password"
+                .to_owned(),
+        });
+    }
+    let password = ctx.password.as_ref().ok_or_else(|| DblError::InvalidInput {
+        field: "password",
+        reason: "MongoDB requires a non-empty superuser password".to_owned(),
+    })?;
+    if password.expose().trim().is_empty() {
+        return Err(DblError::InvalidInput {
+            field: "password",
+            reason: "MongoDB requires a non-empty superuser password".to_owned(),
+        });
+    }
+    Ok(password)
+}
+
+/// Bootstraps the first user through the localhost exception.
+///
+/// mongod only accepts a `createUser` without credentials while a data
+/// directory has no users, so this starts a **temporary** mongod with `--auth`
+/// on an unused loopback port, waits for it, creates the `admin` superuser over
+/// an unauthenticated loopback connection, then shuts it down cleanly and waits
+/// for the process to exit. The real instance's later starts all authenticate.
+///
+/// No password reaches the command line: `createUser` carries it inside the
+/// SCRAM message on the loopback socket only.
+fn bootstrap_first_user(
+    ctx: &InitContext,
+    password: &SecretString,
+    logs_dir: &Path,
+    run_dir: &Path,
+) -> Result<()> {
+    for dir in [&ctx.data_dir, logs_dir, run_dir] {
+        crate::fsutil::ensure_private_dir(dir).map_err(|source| DblError::Io { source })?;
+    }
+    let port = reserve_loopback_port()?;
+    let log = log_path(logs_dir);
+    let mut child = bootstrap_command(ctx, port, &log)
+        .spawn()
+        .map_err(|error| DblError::Engine {
+            reason: format!("failed to start mongod for first-user bootstrap: {error}"),
+        })?;
+    let result = wait_until_ready(&mut child, port, &log)
+        .and_then(|()| create_first_user_over_loopback(port, &ctx.superuser, password))
+        .and_then(|()| stop_bootstrap(&mut child, port));
+    if result.is_err() {
+        // Never leave the temporary process behind on any failure path.
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    result
+}
+
+/// Builds the temporary bootstrap `mongod` command.
+fn bootstrap_command(ctx: &InitContext, port: u16, log: &Path) -> Command {
+    let mut cmd = Command::new(binary_path(&ctx.runtime_dir));
+    cmd.arg("--bind_ip")
+        .arg(BIND)
+        .arg("--nounixsocket")
+        .arg("--port")
+        .arg(port.to_string())
+        .arg("--dbpath")
+        .arg(&ctx.data_dir)
+        .arg("--logpath")
+        .arg(log)
+        .arg("--logappend")
+        .arg("--auth")
+        .arg("--wiredTigerCacheSizeGB")
+        .arg(WIREDTIGER_CACHE_GB)
+        .arg("--setParameter")
+        .arg("diagnosticDataCollectionEnabled=false");
+    cmd.stdin(std::process::Stdio::null());
+    cmd
+}
+
+/// Waits for the bootstrap server to answer `hello`, bounded by the start timeout.
+fn wait_until_ready(child: &mut std::process::Child, port: u16, log: &Path) -> Result<()> {
+    let deadline = std::time::Instant::now() + Duration::from_secs(consts::START_TIMEOUT_SECS);
+    loop {
+        if let Some(status) = child.try_wait().map_err(io_engine)? {
+            let tail = read_log_tail(log, 40);
+            return Err(DblError::Engine {
+                reason: format!("mongod bootstrap exited early ({status})\n{tail}"),
+            });
+        }
+        if matches!(probe_hello(port)?, Health::Ready) {
+            return Ok(());
+        }
+        if std::time::Instant::now() >= deadline {
+            let tail = read_log_tail(log, 40);
+            return Err(DblError::Engine {
+                reason: format!("mongod bootstrap timed out on port {port}\n{tail}"),
+            });
+        }
+        std::thread::sleep(Duration::from_millis(consts::HEALTH_CHECK_POLL_MS));
+    }
+}
+
+/// Creates the first superuser on the running bootstrap server, unauthenticated.
+fn create_first_user_over_loopback(
+    port: u16,
+    superuser: &str,
+    password: &SecretString,
+) -> Result<()> {
+    let timeout = Duration::from_secs(consts::ADMIN_CONNECT_TIMEOUT_SECS);
+    let mut conn = crate::admin::mongo::MongoTarget::connect_unauthenticated(port, timeout, timeout)
+        .map_err(|error| DblError::Engine {
+            reason: format!("cannot open the bootstrap connection: {error}"),
+        })?;
+    crate::admin::mongo::create_first_user(&mut conn, superuser, password).map_err(|error| {
+        DblError::Engine {
+            reason: format!("cannot create the first MongoDB user: {error}"),
+        }
+    })
+}
+
+/// Gracefully stops the bootstrap server and waits for it to exit.
+fn stop_bootstrap(child: &mut std::process::Child, port: u16) -> Result<()> {
+    // A clean shutdown flushes WiredTiger; fall back to a kill if it does not
+    // exit inside the grace period so no orphan is left behind.
+    request_shutdown(port);
+    let deadline = std::time::Instant::now() + Duration::from_secs(consts::STOP_GRACE_SECS);
+    loop {
+        if child.try_wait().map_err(io_engine)?.is_some() {
+            return Ok(());
+        }
+        if std::time::Instant::now() >= deadline {
+            child.kill().map_err(io_engine)?;
+            child.wait().map_err(io_engine)?;
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(consts::HEALTH_CHECK_POLL_MS));
+    }
+}
+
+/// Sends an unauthenticated `shutdown`, ignoring the reply the server never sends.
+fn request_shutdown(port: u16) {
+    let timeout = Duration::from_secs(consts::ADMIN_CONNECT_TIMEOUT_SECS);
+    let Ok(mut conn) = crate::admin::mongo::MongoConnection::connect(port, timeout, timeout) else {
+        return;
+    };
+    // The server closes the socket as it exits; any result is acceptable here.
+    let _ = conn.command(ADMIN_DB, bson::doc! { "shutdown": 1, "force": true });
+}
+
+/// Reserves one unused loopback TCP port and releases it for mongod to bind.
+///
+/// Binding `:0` lets the kernel pick a free port in the ephemeral range, which
+/// is above the test floor the project requires and never a canonical engine
+/// port. The listener is dropped before mongod starts; the tiny window is
+/// covered by retrying `create` on a fresh port.
+fn reserve_loopback_port() -> Result<u16> {
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).map_err(|source| {
+        DblError::Engine {
+            reason: format!("cannot reserve a loopback port: {source}"),
+        }
+    })?;
+    let port = listener
+        .local_addr()
+        .map_err(|source| DblError::Engine {
+            reason: format!("cannot read the reserved port: {source}"),
+        })?
+        .port();
+    drop(listener);
+    Ok(port)
+}
+
+/// Maps an I/O error to an engine error.
+fn io_engine(source: std::io::Error) -> DblError {
+    DblError::Engine {
+        reason: format!("mongod bootstrap I/O failed: {source}"),
+    }
+}
+
+/// Reads the last `max_lines` lines of `path`, best-effort.
+fn read_log_tail(path: &Path, max_lines: usize) -> String {
+    let Ok(contents) = std::fs::read_to_string(path) else {
+        return String::new();
+    };
+    let lines: Vec<&str> = contents.lines().collect();
+    let start = lines.len().saturating_sub(max_lines);
+    lines[start..].join("\n")
+}
+
 /// The instance log file path inside `logs_dir`.
 pub fn log_path(logs_dir: &Path) -> PathBuf {
     logs_dir.join("mongod.log")
@@ -226,14 +426,6 @@ pub fn admin_target(ctx: &RunContext) -> Result<MongoTarget> {
         .map_err(|_| DblError::Engine {
             reason: "could not build the MongoDB admin target".to_owned(),
         })
-}
-
-/// Applies the initial WiredTiger data directory by ensuring it is empty.
-///
-/// mongod populates the directory itself; `initialize` only proves it exists and
-/// is private. This is kept separate so tests can call it without a command.
-pub fn ensure_data_dir(data_dir: &Path) -> Result<()> {
-    crate::fsutil::ensure_private_dir(data_dir).map_err(|source| DblError::Io { source })
 }
 
 #[cfg(test)]
@@ -318,20 +510,22 @@ mod tests {
             auth: AuthMode::Password,
             password: Some(SecretString::from("pw")),
         };
-        assert!(MongodbAdapter.initialize(&base).is_ok());
+        // The bootstrap itself needs a real mongod, so the pure validation half
+        // is what the unit suite exercises; `initialize` calls it first.
+        assert!(validate_init(&base).is_ok());
 
         let no_auth = InitContext {
             auth: AuthMode::None,
             password: None,
             ..base.clone()
         };
-        assert!(MongodbAdapter.initialize(&no_auth).is_err());
+        assert!(validate_init(&no_auth).is_err());
 
         let empty = InitContext {
             password: Some(SecretString::from("   ")),
             ..base
         };
-        assert!(MongodbAdapter.initialize(&empty).is_err());
+        assert!(validate_init(&empty).is_err());
     }
 
     #[test]

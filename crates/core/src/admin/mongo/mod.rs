@@ -16,5 +16,5 @@ pub mod ops;
 pub mod scram;
 pub mod wire;
 
-pub use ops::{MongoAdmin, MongoTarget};
+pub use ops::{MongoAdmin, MongoTarget, create_first_user};
 pub use wire::{MongoConnection, WireError};
