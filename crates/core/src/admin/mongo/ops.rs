@@ -195,11 +195,11 @@ impl MongoAdmin {
             return Err(AdminError::DatabaseExists);
         }
         let mut conn = self.target.connect()?;
-        conn.command(
-            db.as_str(),
-            bson::doc! { "createCollection": collection.as_str() },
-        )
-        .map_err(map_wire)?;
+        // `create` is the canonical command; `createCollection`, its legacy
+        // alias, was removed by MongoDB 9.0 (returns CommandNotFound), so use the
+        // spelling every supported version accepts.
+        conn.command(db.as_str(), bson::doc! { "create": collection.as_str() })
+            .map_err(map_wire)?;
         Ok(())
     }
 

@@ -155,7 +155,9 @@ fn handle(
     match command_name(command).as_deref() {
         Some("listDatabases") => list_databases(command),
         Some("usersInfo") => users_info(users),
-        Some("createCollection") => {
+        Some("create") => {
+            // The canonical collection-creation command (the client uses `create`,
+            // not the legacy `createCollection` MongoDB 9.0 removed).
             let _ = command;
             bson::doc! { "ok": 1.0 }
         }

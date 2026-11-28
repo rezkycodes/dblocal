@@ -32,7 +32,7 @@ pub const EXIT_ENGINE_FAILED: u8 = 4;
     name = "dblocal",
     version,
     about = "DBLocal — local database servers without containers",
-    long_about = "DBLocal manages PostgreSQL, MySQL, MariaDB and Valkey servers, plus \n\
+    long_about = "DBLocal manages PostgreSQL, MySQL, MariaDB, MongoDB and Valkey servers, plus \n\
                   Redis (Linux only) and RustFS object storage, on your local machine. \n\
                   Without arguments the GUI opens; with a subcommand it runs in CLI mode.",
     after_help = "Without arguments, the DBLocal window opens."
@@ -80,7 +80,7 @@ pub enum Command {
     },
     /// Create a new instance without prompting.
     Create {
-        /// Engine: postgresql, mysql, mariadb, valkey, redis or rustfs.
+        /// Engine: postgresql, mysql, mariadb, mongodb, valkey, redis or rustfs.
         #[arg(long)]
         engine: String,
         /// Engine version tag, e.g. 18.7.0.
@@ -289,7 +289,7 @@ pub enum RuntimeCommand {
     },
     /// Remove an unused runtime and the space it takes.
     Remove {
-        /// Engine: postgresql, mysql, mariadb, valkey, redis or rustfs.
+        /// Engine: postgresql, mysql, mariadb, mongodb, valkey, redis or rustfs.
         engine: String,
         /// Engine version tag, e.g. 18.7.0.
         version: String,
