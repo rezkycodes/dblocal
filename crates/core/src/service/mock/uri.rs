@@ -42,6 +42,12 @@ pub(crate) fn uri(
             AuthMode::None => format!("redis://127.0.0.1:{port}/0"),
         },
         EngineKey::Rustfs => format!("http://127.0.0.1:{port}"),
+        EngineKey::Mongodb => match auth {
+            AuthMode::Password => format!(
+                "mongodb://{encoded_user}:{encoded_pass}@127.0.0.1:{port}/?authSource=admin"
+            ),
+            AuthMode::None => format!("mongodb://{encoded_user}@127.0.0.1:{port}/?authSource=admin"),
+        },
     }
 }
 
@@ -83,6 +89,16 @@ pub(crate) fn dotenv(
             out.push_str(&format!("AWS_ACCESS_KEY_ID={user}\n"));
             if auth == AuthMode::Password {
                 out.push_str(&format!("AWS_SECRET_ACCESS_KEY={password}\n"));
+            }
+            return out;
+        }
+        EngineKey::Mongodb => {
+            out.push_str(&format!("MONGODB_URL={connection_uri}\n"));
+            out.push_str("DB_HOST=127.0.0.1\n");
+            out.push_str(&format!("DB_PORT={port}\n"));
+            out.push_str(&format!("DB_USERNAME={user}\n"));
+            if auth == AuthMode::Password {
+                out.push_str(&format!("DB_PASSWORD={}\n", uri::encode_userinfo(password)));
             }
             return out;
         }

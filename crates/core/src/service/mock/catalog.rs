@@ -92,6 +92,11 @@ fn rows(engine: EngineKey) -> Vec<VersionRow> {
             eol: false,
             size_bytes: 112_388_130,
         }],
+        EngineKey::Mongodb => vec![VersionRow {
+            version: "8.0.38",
+            eol: false,
+            size_bytes: 105_803_472,
+        }],
     }
 }
 
@@ -107,6 +112,7 @@ pub(crate) fn unavailable_reason(engine: EngineKey, os: Os, arch: Arch) -> Optio
         }
         EngineKey::Redis if os != Os::Linux => Some(strings::CATALOG_ENGINE_UNAVAILABLE_PLATFORM),
         EngineKey::Rustfs if os == Os::Macos => Some(strings::CATALOG_ENGINE_UNAVAILABLE_PLATFORM),
+        EngineKey::Mongodb if os == Os::Macos => Some(strings::CATALOG_ENGINE_UNAVAILABLE_PLATFORM),
         _ => None,
     }
 }
