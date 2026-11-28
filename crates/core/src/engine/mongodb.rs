@@ -25,6 +25,7 @@ use std::time::Duration;
 
 use crate::admin::mongo::MongoTarget;
 use crate::consts;
+#[cfg(target_os = "linux")]
 use crate::engine::shlib::{self, RequiredLib};
 use crate::engine::uri::{self, exe_name};
 use crate::engine::{AdminOps, Credential};
@@ -47,7 +48,9 @@ pub const ADMIN_DB: &str = "admin";
 ///
 /// Verified on `debian:12` and `ubuntu:22.04` minimal images (see the Phase B
 /// real-run proof): the `ubuntu2204` tarball needs `libcurl.so.4` and
-/// `libssl.so.3` (which depends on `libcrypto.so.3`).
+/// `libssl.so.3` (which depends on `libcrypto.so.3`). Linux-only, because the
+/// preflight only runs there.
+#[cfg(target_os = "linux")]
 pub const MONGODB_REQUIRED_LIBS: &[RequiredLib] = &[
     RequiredLib {
         soname: "libcurl.so.4",

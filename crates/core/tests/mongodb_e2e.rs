@@ -18,6 +18,7 @@
 
 use std::fs;
 use std::io::Read;
+#[cfg(unix)]
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -54,6 +55,7 @@ fn extract_tgz(archive: &Path, dest: &Path) {
     assert!(status.success(), "failed to extract {}", archive.display());
 }
 
+#[cfg(unix)]
 fn wait_gone(port: u16, timeout: Duration) -> bool {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
@@ -157,7 +159,7 @@ fn mongodb_80_full_cycle() {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     let child = cmd.spawn().expect("spawn mongod");
-    let mut guard = KillOnDrop(Some(child));
+    let guard = KillOnDrop(Some(child));
 
     // Wait for ready.
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -246,19 +248,21 @@ fn mongodb_80_full_cycle() {
     }
     let _ = user_pw;
 
-    // Stop: SIGTERM and wait for exit.
-    if let Some(child) = guard.0.as_mut() {
-        #[cfg(unix)]
-        {
+    // Stop: SIGTERM on Unix and wait for a clean exit. On Windows the harness
+    // `KillOnDrop` guard terminates the child, so no signal block is compiled
+    // there (the real Windows stop path is the adapter's, not this test's).
+    #[cfg(unix)]
+    {
+        if let Some(child) = guard.0.as_ref() {
             let _ = Command::new("kill")
                 .arg("-TERM")
                 .arg(child.id().to_string())
                 .status();
         }
+        assert!(
+            wait_gone(port, Duration::from_secs(20)),
+            "mongod did not stop"
+        );
     }
-    assert!(
-        wait_gone(port, Duration::from_secs(20)),
-        "mongod did not stop"
-    );
     drop(guard);
 }
