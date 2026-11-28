@@ -10,7 +10,7 @@ frozen so already-released clients never break:
   filter.
 - `engines-v2.json` (`schema_version: 2`) continues to be refreshed daily for
   released `v0.1.3` and `v0.1.4` clients, derived automatically from
-  `engines-v3.json` with every v3-only engine (`redis`, `rustfs`), `deb`
+  `engines-v3.json` with every v3-only engine (`redis`, `rustfs`, `mongodb`), `deb`
   artifact, and `license` field stripped. Empirically verified against an
   archived `v0.1.4` tree (`cargo xtask catalog validate`): a `v0.1.4` client
   rejects the entire file on either an unknown engine (`unknown engine "redis"`)
@@ -66,6 +66,15 @@ that fails validation is never published and never replaces a good cache.
   only, never `-latest`) from `https://github.com/rustfs/rustfs/releases`:
   Linux `x86_64` and `aarch64` static musl `.zip` builds (no shared-library
   preflight needed) and Windows `x86_64` `.zip`.
+- **MongoDB** 9.0.8, 8.0.38 and 7.0.48 (the latest patch of each LTS line,
+  `production_release` entries only) from `https://downloads.mongodb.org/full.json`:
+  the **`ubuntu2204`** `targeted` build (lowest glibc) on Linux `x86_64` and
+  `aarch64`, and the Windows `x86_64` `base` `.zip`. macOS is deferred, so no
+  `macos` artifact is emitted. The MongoDB Linux build dynamically links
+  `libcurl.so.4` and `libssl.so.3`, and its x86_64 binary needs a CPU with AVX;
+  the adapter preflights both. `full.json` carries the upstream SHA-256 but no
+  size, so the builder downloads each archive once to record the size and confirm
+  the published hash.
 
 ### Why some targets are absent (never faked)
 
@@ -131,6 +140,16 @@ change to `WAVE_ONE_VARIANTS` in `sources/valkey.rs` once the objects agree.
   listening sockets on Linux, uses random per-instance credentials, and relies
   on the daily catalog refresh workflow to pick up new patches promptly.
 
+- **MongoDB**: the builder fetches `https://downloads.mongodb.org/full.json`,
+  keeps only `production_release` entries, and offers the latest patch of each
+  LTS line (9.0, 8.0, 7.0, newest first). Rapid and development lines (8.2, 8.3,
+  7.1-7.3, 8.1) are never offered because they are not in the LTS list. Each
+  chosen version records the `ubuntu2204` `targeted` `x86_64` and `aarch64`
+  builds and the Windows `base` `.zip`; the SHA-256 comes from `full.json` and is
+  confirmed by downloading each archive once (reusing an unchanged verified entry
+  when `(engine, version, url)` and its hash match) because `full.json` has no
+  size field.
+
 ### RustFS 1.0.7 (`rustfs/rustfs` GitHub Releases, 2026-11-26)
 
 | Target | URL | Size | SHA-256 |
@@ -150,6 +169,42 @@ Note: `redis-tools` links `libssl.so.3`, `libcrypto.so.3`, and `libsystemd.so.0`
 (max glibc symbol `GLIBC_2.34`). DBLocal checks for those libraries before start
 and prints actionable Debian/Ubuntu (`libssl3`, `libsystemd0`) and Fedora
 (`openssl-libs`, `systemd-libs`) install instructions if any are missing.
+
+### MongoDB 9.0.8 / 8.0.38 / 7.0.48 (`downloads.mongodb.org/full.json`, 2026-11-28)
+
+Each version ships the `ubuntu2204` `targeted` build on Linux and the Windows
+`base` `.zip`. Sizes are measured from the downloaded archives; the SHA-256 is
+the upstream value from `full.json`, confirmed by hashing the download.
+
+**9.0.8**
+
+| Target | URL | Size | SHA-256 |
+|---|---|---|---|
+| `linux-aarch64` | `https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-9.0.8.tgz` | 145 504 771 bytes | `345a1ee1312828d6f2c9af6138c608eade9d32e1443092d16dad31c428840cf5` |
+| `linux-x86_64` | `https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-9.0.8.tgz` | 155 676 415 bytes | `fdc5b3cb7b8fa653b6199854eef4a987bc0f0b7a8c5d7dd38d41e3200a39748c` |
+| `windows-x86_64` | `https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-9.0.8.zip` | 992 283 654 bytes | `ee18c81847efebd869564e8ec42ca37b0cac7fe353c321969c5db16c3b7e4e8e` |
+
+**8.0.38**
+
+| Target | URL | Size | SHA-256 |
+|---|---|---|---|
+| `linux-aarch64` | `https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-8.0.38.tgz` | 99 533 414 bytes | `7748067ac32f03afd9b81297f0830f18b597d14a2212e180299f931d84a9fad7` |
+| `linux-x86_64` | `https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz` | 105 803 472 bytes | `760c1e5d34e694392c3f94cf417204ba7c24a157d0617f356ba74f93d5f09cd2` |
+| `windows-x86_64` | `https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.38.zip` | 809 171 598 bytes | `85147ae32f9bb9a2e5a0a3875b0ffcc4423ab7a49bc4f75cb4bbc9811883d3de` |
+
+**7.0.48**
+
+| Target | URL | Size | SHA-256 |
+|---|---|---|---|
+| `linux-aarch64` | `https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-7.0.48.tgz` | 82 217 589 bytes | `d29f05cc63488d0a646fb91b2745b4c20c9af63914a1fa4830434c21387bc23d` |
+| `linux-x86_64` | `https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-7.0.48.tgz` | 87 260 049 bytes | `0412c4e1fad0ae2bb6503ba79c5bdcbd71b09c8a71e04f9173f28d40d101916b` |
+| `windows-x86_64` | `https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-7.0.48.zip` | 636 894 850 bytes | `7f2e23e8bdd794fc89179d3e683726e75949020b3e690727a2faf1859df773ac` |
+
+Note: the MongoDB Linux binary links `libcurl.so.4` and `libssl.so.3`
+(Debian/Ubuntu `libcurl4`, `libssl3`; Fedora `libcurl`, `openssl-libs`), and its
+x86_64 build requires a CPU with **AVX**. DBLocal preflights both before start
+and refuses with a plain-English reason instead of a raw loader error or an
+illegal instruction.
 
 ### MySQL 8.4.11 Linux x86_64: recorded hash and cross-check (2026-11-22)
 

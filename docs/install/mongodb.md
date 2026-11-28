@@ -1,0 +1,94 @@
+# MongoDB on Linux and Windows
+
+DBLocal runs **MongoDB Community Server** as a native, detached process bound
+strictly to loopback. This note records what the engine needs from the host and
+why DBLocal starts it the way it does.
+
+## What you need first
+
+The Linux build is the MongoDB `ubuntu2204` `targeted` tarball, which dynamically
+links two libraries:
+
+| Library | Debian / Ubuntu | Fedora / RHEL |
+|---|---|---|
+| `libcurl.so.4` | `libcurl4` | `libcurl` |
+| `libssl.so.3` | `libssl3` | `openssl-libs` |
+
+If either is missing, DBLocal refuses to start with a plain-English message
+naming the package instead of a raw dynamic-loader error. Install it and try
+again:
+
+```sh
+# Debian / Ubuntu
+sudo apt install libcurl4 libssl3
+# Fedora
+sudo dnf install libcurl openssl-libs
+```
+
+Windows needs nothing extra: the `mongodb-windows-x86_64-<v>.zip` is
+self-contained.
+
+## AVX (x86_64 only)
+
+MongoDB's x86_64 binary uses **AVX** instructions and will abort at startup with
+an illegal instruction on a CPU without it. DBLocal checks
+`std::is_x86_feature_detected!("avx")` before offering the engine, so on such a
+CPU the MongoDB card is greyed with that reason rather than starting and dying.
+On aarch64 there is no simple feature gate (the build needs ARMv8.2-A); a start
+failure there shows its own message.
+
+## Licence
+
+MongoDB Community Server is licensed under the **Server Side Public License
+(SSPL)**. DBLocal does not redistribute it: it downloads the archive from
+`downloads.mongodb.org` on your request and verifies its SHA-256. Review the
+SSPL before you deploy MongoDB in a way the licence covers.
+
+## How DBLocal starts mongod, and why
+
+```
+mongod --bind_ip 127.0.0.1 --nounixsocket --port <port> --dbpath <data> \
+       --logpath <instance>/logs/mongod.log --logappend --auth \
+       --wiredTigerCacheSizeGB 0.25 \
+       --setParameter diagnosticDataCollectionEnabled=false
+```
+
+- `--bind_ip 127.0.0.1` — loopback IPv4 only. After ready, DBLocal also verifies
+  from `/proc/net/tcp{,6}` that the real process opened no non-loopback socket.
+- `--nounixsocket` — no stray `/tmp/mongodb-*.sock`.
+- `--auth` — authentication is on from the very first start.
+- `--wiredTigerCacheSizeGB 0.25` — the smallest cache the server accepts; the
+  default is half of RAM, far too much for a laptop.
+- `--setParameter diagnosticDataCollectionEnabled=false` — no Full-Time
+  Diagnostic Data Capture (FTDC) at idle.
+- No `--fork`: DBLocal supervises the detached process itself.
+
+## The first user
+
+A fresh data directory has no users, and MongoDB accepts the first `createUser`
+from loopback without credentials (the "localhost exception"). On create,
+DBLocal starts a temporary mongod with `--auth`, creates the `admin` superuser
+(role `root` on `admin`) over that loopback exception, shuts the temporary server
+down cleanly, and only then starts the real instance. The generated password
+never reaches the command line or a log line: it travels only inside the SCRAM
+exchange on the loopback socket and is stored in the OS keychain.
+
+## Connection URI
+
+```
+mongodb://admin:<percent-encoded password>@127.0.0.1:<port>/?authSource=admin
+```
+
+`dblocal uri <instance>` and the GUI's copy button print this form, and the
+`.env` block sets `MONGODB_URL`, `DB_HOST`, `DB_PORT`, `DB_USERNAME` and
+`DB_PASSWORD`.
+
+## Databases and users
+
+MongoDB creates a database lazily on its first write, so "create database" also
+asks for an initial collection (default `main`) and issues `createCollection`.
+Users are created in the `admin` authentication database; a managed user gets
+`read` or `readWrite` on the chosen database, and a superuser gets `root` on
+`admin`. The `admin`, `local` and `config` databases cannot be dropped from the
+UI. Editing `mongod` settings from DBLocal is not supported in this release;
+configure the server through the flags above.

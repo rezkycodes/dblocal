@@ -5,8 +5,10 @@
 > is published.
 
 DBLocal is a Rust desktop app (GPUI) that installs and runs **PostgreSQL, MySQL, MariaDB,
-Valkey, Redis and RustFS** servers **on your own machine**, several versions side by side, with no containers and no
+MongoDB, Valkey, Redis and RustFS** servers **on your own machine**, several versions side by side, with no containers and no
 `sudo`. Pick a version, press Create, get a working connection string you can paste into `.env`.
+
+> **MongoDB note:** MongoDB Community Server `9.0.8`, `8.0.38` and `7.0.48` (the latest patch of each LTS line) live under the **Database** tab, downloaded from `downloads.mongodb.org` on your request (the `ubuntu2204` build on Linux, which needs `libcurl4`/`libssl3`; the zip on Windows). It is licensed under the **SSPL** and DBLocal does not redistribute it. MongoDB's x86_64 build needs a CPU with **AVX**; a host without it shows the engine card greyed with that reason instead of a download that cannot start. Authentication is on from the first start (a password is always generated), so the "no auth" option is not offered.
 
 > **Redis note:** Redis `7.4.12` is available on **Linux only** (`x86_64` and `aarch64`, downloaded directly from Redis's official APT repository `packages.redis.io/deb`, requiring `libssl3`/`openssl-libs` and `libsystemd0`/`systemd-libs`). Redis 7.4 is dual-licensed **RSALv2 / SSPLv1**; DBLocal does not host or redistribute Redis binaries.
 
@@ -129,6 +131,7 @@ only; macOS is not in the first release.
 | PostgreSQL | ✅ | ✅ | ✅ | ✅ |
 | MySQL | ✅ | — | ✅ | ✅ |
 | MariaDB | ✅ | — | ✅ | — |
+| MongoDB | ✅ | ✅ | ✅ | — |
 | Valkey | ✅ | ✅ | **not available yet** | — |
 | Redis | ✅ | ✅ | — | — |
 | RustFS | ✅ | ✅ | ✅ | — |
