@@ -143,8 +143,7 @@ fn handle(
     if command.contains_key("hello") || command.contains_key("isMaster") {
         return bson::doc! { "ok": 1.0, "maxWireVersion": 21, "isWritablePrimary": true };
     }
-    if let Some(start) = command.get_i32("saslStart").ok() {
-        let _ = start;
+    if command.contains_key("saslStart") {
         return sasl_start(command, users, pending);
     }
     if command.contains_key("saslContinue") {
@@ -346,16 +345,15 @@ fn sasl_continue(
     };
     // Server reconstructs AuthMessage and checks the client proof.
     let client_final_without_proof = payload.split(",p=").next().unwrap_or_default().to_owned();
+    let server_first = format!(
+        "r={},s={},i={}",
+        state.server_nonce,
+        B64.encode(&state.salt),
+        state.iterations
+    );
     let auth_message = format!(
         "{},{},{}",
-        state.client_first_bare,
-        format!(
-            "r={},s={},i={}",
-            state.server_nonce,
-            B64.encode(&state.salt),
-            state.iterations
-        ),
-        client_final_without_proof,
+        state.client_first_bare, server_first, client_final_without_proof,
     );
     let salted = salted_password(&password, &state.salt, state.iterations);
     let client_key = hmac(&salted, b"Client Key");

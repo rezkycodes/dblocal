@@ -138,7 +138,7 @@ impl ScramClient {
 
         let salted_password = salted_password(self.password.expose(), &salt, iterations);
         let client_key = hmac(&salted_password, b"Client Key")?;
-        let stored_key = Sha256::digest(&client_key);
+        let stored_key = Sha256::digest(client_key);
         let auth_message = format!(
             "{},{},c=biws,r={}",
             self.client_first_bare, server_first, combined_nonce
