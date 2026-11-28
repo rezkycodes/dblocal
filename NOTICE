@@ -3,8 +3,8 @@
 ## Simple Icons
 
 The service icon SVG files under `crates/gui/assets/icons/` (`postgresql.svg`,
-`mysql.svg`, `mariadb.svg`, `redis.svg`, `rustfs.svg`) are copied from
-[Simple Icons](https://github.com/simple-icons/simple-icons) v16.38.1
+`mysql.svg`, `mariadb.svg`, `redis.svg`, `rustfs.svg`, `mongodb.svg`) are copied
+from [Simple Icons](https://github.com/simple-icons/simple-icons) v16.38.1
 (`https://www.npmjs.com/package/simple-icons/v/16.38.1`), which is dedicated to
 the public domain under **CC0 1.0 Universal (CC0-1.0)**.
 
@@ -22,6 +22,10 @@ local database and storage services managed by DBLocal:
 - **Valkey** and the Valkey logo are trademarks of LF Projects, LLC. (DBLocal
   displays a `VK` monogram badge for Valkey rather than the Valkey logo.)
 - **RustFS** is a trademark of the RustFS project (Apache-2.0).
+- **MongoDB** and the MongoDB leaf logo are registered trademarks of MongoDB,
+  Inc. MongoDB Community Server is licensed under the Server Side Public License
+  (SSPL); DBLocal does not redistribute it and downloads it from
+  `downloads.mongodb.org` only on the user's request.
 
 ## DBDelve
 
