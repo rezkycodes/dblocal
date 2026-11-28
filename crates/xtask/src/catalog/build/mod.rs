@@ -23,6 +23,8 @@ pub struct BuildSelection {
     pub redis: Vec<TrackedVersion>,
     /// Whether to resolve the latest stable RustFS release `>= 1.0.6`.
     pub rustfs: bool,
+    /// Whether to resolve the latest patch of each MongoDB LTS line from full.json.
+    pub mongodb: bool,
     /// MariaDB releases to include, as `(api_url, tracked)`.
     pub mariadb: Vec<(String, TrackedVersion)>,
     /// MySQL builds to download and hash, as `(build, tracked)`.
@@ -55,6 +57,7 @@ impl BuildSelection {
             valkey,
             redis,
             rustfs: true,
+            mongodb: true,
             mariadb,
             mysql,
         }
@@ -89,6 +92,7 @@ impl BuildSelection {
             valkey: pick(EngineKey::Valkey, valkey)?,
             redis: Vec::new(),
             rustfs: false,
+            mongodb: false,
             mariadb: mariadb_tracked
                 .into_iter()
                 .map(|tracked| (mariadb_api_url(tracked.version), tracked))
@@ -324,6 +328,18 @@ pub fn build_with_existing(
         artifacts.extend(a);
     }
 
+    if selection.mongodb {
+        let full_text = source
+            .get_text(sources::MONGODB_FULL_JSON)
+            .map_err(|err| err.to_string())?;
+        let full: sources::MongodbFull = serde_json::from_str(&full_text)
+            .map_err(|err| format!("MongoDB full.json: {err}"))?;
+        let (v, a) = sources::mongodb_from_full(&full, source, existing)
+            .map_err(|err| err.to_string())?;
+        versions.extend(v);
+        artifacts.extend(a);
+    }
+
     for (api_url, tracked) in &selection.mariadb {
         let release = sources::mariadb_release_from_api(source, api_url, tracked.version)
             .map_err(|err| err.to_string())?;
@@ -472,6 +488,7 @@ mod tests {
             valkey: vec![valkey],
             redis: Vec::new(),
             rustfs: false,
+            mongodb: false,
             mariadb: vec![
                 (
                     sources::mariadb_api_url("11.8.10"),
@@ -705,6 +722,7 @@ mod tests {
             valkey: Vec::new(),
             redis: Vec::new(),
             rustfs: false,
+            mongodb: false,
             mariadb: Vec::new(),
             mysql: Vec::new(),
         };
@@ -811,6 +829,7 @@ mod tests {
             valkey: Vec::new(),
             redis: Vec::new(),
             rustfs: false,
+            mongodb: false,
             mariadb: vec![(sources::mariadb_api_url("11.8.10"), mariadb)],
             mysql: mysql_builds_for(&tracked)
                 .into_iter()

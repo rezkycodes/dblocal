@@ -7,6 +7,7 @@
 
 mod helpers;
 mod mariadb;
+mod mongodb;
 mod mysql;
 mod postgresql;
 mod redis;
@@ -18,6 +19,7 @@ pub use helpers::{assemble, require_https};
 pub use mariadb::{mariadb_from_api, mariadb_release_from_api};
 #[cfg(test)]
 pub use mysql::md5_hex as mysql_md5_hex;
+pub use mongodb::{MONGODB_FULL_JSON, MongodbFull, mongodb_from_full};
 pub use mysql::{MysqlBuild, mysql_artifact, mysql_builds_for, mysql_target_optional};
 pub use postgresql::{GithubRelease, postgresql_from_releases};
 pub use redis::redis_from_apt;

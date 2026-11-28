@@ -22,7 +22,7 @@ pub fn validate_any_schema(document: &CatalogDocument) -> Result<(), String> {
 }
 
 /// Engines that must never appear in a schema-2 catalog.
-const V3_ONLY_ENGINES: &[&str] = &["redis", "rustfs"];
+const V3_ONLY_ENGINES: &[&str] = &["redis", "rustfs", "mongodb"];
 
 fn validate_compat_v2(document: &CatalogDocument) -> Result<(), String> {
     for version in &document.versions {

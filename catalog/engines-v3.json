@@ -49,6 +49,33 @@
       "status": "lts"
     },
     {
+      "engine": "mongodb",
+      "version": "9.0.8",
+      "major_line": "9",
+      "eol": false,
+      "line": "9.0",
+      "status": "lts",
+      "license": "SSPL-1.0"
+    },
+    {
+      "engine": "mongodb",
+      "version": "8.0.38",
+      "major_line": "8",
+      "eol": false,
+      "line": "8.0",
+      "status": "lts",
+      "license": "SSPL-1.0"
+    },
+    {
+      "engine": "mongodb",
+      "version": "7.0.48",
+      "major_line": "7",
+      "eol": false,
+      "line": "7.0",
+      "status": "lts",
+      "license": "SSPL-1.0"
+    },
+    {
       "engine": "mysql",
       "version": "26.10.0",
       "major_line": "26",
@@ -325,6 +352,114 @@
       "size_bytes": 94138206,
       "format": "zip",
       "strip_prefix": "mariadb-10.11.20-winx64"
+    },
+    {
+      "id": "mongodb-9.0.8-linux-aarch64",
+      "engine": "mongodb",
+      "version": "9.0.8",
+      "os": "linux",
+      "arch": "aarch64",
+      "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-9.0.8.tgz",
+      "sha256": "345a1ee1312828d6f2c9af6138c608eade9d32e1443092d16dad31c428840cf5",
+      "size_bytes": 145504771,
+      "format": "tar.gz",
+      "strip_prefix": "mongodb-linux-aarch64-ubuntu2204-9.0.8"
+    },
+    {
+      "id": "mongodb-9.0.8-linux-x86_64",
+      "engine": "mongodb",
+      "version": "9.0.8",
+      "os": "linux",
+      "arch": "x86_64",
+      "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-9.0.8.tgz",
+      "sha256": "fdc5b3cb7b8fa653b6199854eef4a987bc0f0b7a8c5d7dd38d41e3200a39748c",
+      "size_bytes": 155676415,
+      "format": "tar.gz",
+      "strip_prefix": "mongodb-linux-x86_64-ubuntu2204-9.0.8"
+    },
+    {
+      "id": "mongodb-9.0.8-windows-x86_64",
+      "engine": "mongodb",
+      "version": "9.0.8",
+      "os": "windows",
+      "arch": "x86_64",
+      "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-9.0.8.zip",
+      "sha256": "ee18c81847efebd869564e8ec42ca37b0cac7fe353c321969c5db16c3b7e4e8e",
+      "size_bytes": 992283654,
+      "format": "zip",
+      "strip_prefix": "mongodb-win32-x86_64-windows-9.0.8"
+    },
+    {
+      "id": "mongodb-8.0.38-linux-aarch64",
+      "engine": "mongodb",
+      "version": "8.0.38",
+      "os": "linux",
+      "arch": "aarch64",
+      "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-8.0.38.tgz",
+      "sha256": "7748067ac32f03afd9b81297f0830f18b597d14a2212e180299f931d84a9fad7",
+      "size_bytes": 99533414,
+      "format": "tar.gz",
+      "strip_prefix": "mongodb-linux-aarch64-ubuntu2204-8.0.38"
+    },
+    {
+      "id": "mongodb-8.0.38-linux-x86_64",
+      "engine": "mongodb",
+      "version": "8.0.38",
+      "os": "linux",
+      "arch": "x86_64",
+      "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz",
+      "sha256": "760c1e5d34e694392c3f94cf417204ba7c24a157d0617f356ba74f93d5f09cd2",
+      "size_bytes": 105803472,
+      "format": "tar.gz",
+      "strip_prefix": "mongodb-linux-x86_64-ubuntu2204-8.0.38"
+    },
+    {
+      "id": "mongodb-8.0.38-windows-x86_64",
+      "engine": "mongodb",
+      "version": "8.0.38",
+      "os": "windows",
+      "arch": "x86_64",
+      "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.38.zip",
+      "sha256": "85147ae32f9bb9a2e5a0a3875b0ffcc4423ab7a49bc4f75cb4bbc9811883d3de",
+      "size_bytes": 809171598,
+      "format": "zip",
+      "strip_prefix": "mongodb-win32-x86_64-windows-8.0.38"
+    },
+    {
+      "id": "mongodb-7.0.48-linux-aarch64",
+      "engine": "mongodb",
+      "version": "7.0.48",
+      "os": "linux",
+      "arch": "aarch64",
+      "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-7.0.48.tgz",
+      "sha256": "d29f05cc63488d0a646fb91b2745b4c20c9af63914a1fa4830434c21387bc23d",
+      "size_bytes": 82217589,
+      "format": "tar.gz",
+      "strip_prefix": "mongodb-linux-aarch64-ubuntu2204-7.0.48"
+    },
+    {
+      "id": "mongodb-7.0.48-linux-x86_64",
+      "engine": "mongodb",
+      "version": "7.0.48",
+      "os": "linux",
+      "arch": "x86_64",
+      "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-7.0.48.tgz",
+      "sha256": "0412c4e1fad0ae2bb6503ba79c5bdcbd71b09c8a71e04f9173f28d40d101916b",
+      "size_bytes": 87260049,
+      "format": "tar.gz",
+      "strip_prefix": "mongodb-linux-x86_64-ubuntu2204-7.0.48"
+    },
+    {
+      "id": "mongodb-7.0.48-windows-x86_64",
+      "engine": "mongodb",
+      "version": "7.0.48",
+      "os": "windows",
+      "arch": "x86_64",
+      "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-7.0.48.zip",
+      "sha256": "7f2e23e8bdd794fc89179d3e683726e75949020b3e690727a2faf1859df773ac",
+      "size_bytes": 636894850,
+      "format": "zip",
+      "strip_prefix": "mongodb-win32-x86_64-windows-7.0.48"
     },
     {
       "id": "mysql-26.10.0-linux-x86_64",
