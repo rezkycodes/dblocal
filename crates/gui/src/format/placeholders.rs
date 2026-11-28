@@ -45,7 +45,12 @@ impl EngineCategory {
     /// Engines shown under this category tab, in display order.
     pub const fn engines(self) -> &'static [EngineKey] {
         match self {
-            Self::Database => &[EngineKey::Postgresql, EngineKey::Mysql, EngineKey::Mariadb],
+            Self::Database => &[
+                EngineKey::Postgresql,
+                EngineKey::Mysql,
+                EngineKey::Mariadb,
+                EngineKey::Mongodb,
+            ],
             Self::CacheAndQueue => &[EngineKey::Valkey, EngineKey::Redis],
             Self::Storage => &[EngineKey::Rustfs],
         }
@@ -54,7 +59,10 @@ impl EngineCategory {
     /// Category tab an engine belongs to.
     pub const fn for_engine(engine: EngineKey) -> Self {
         match engine {
-            EngineKey::Postgresql | EngineKey::Mysql | EngineKey::Mariadb => Self::Database,
+            EngineKey::Postgresql
+            | EngineKey::Mysql
+            | EngineKey::Mariadb
+            | EngineKey::Mongodb => Self::Database,
             EngineKey::Valkey | EngineKey::Redis => Self::CacheAndQueue,
             EngineKey::Rustfs => Self::Storage,
             _ => Self::Database,
@@ -63,12 +71,13 @@ impl EngineCategory {
 }
 
 /// The engine order the create dialog draws. The catalog and the dock keep the domain order.
-pub const CREATE_ENGINE_ORDER: [EngineKey; 6] = [
+pub const CREATE_ENGINE_ORDER: [EngineKey; 7] = [
     EngineKey::Postgresql,
-    EngineKey::Valkey,
-    EngineKey::Redis,
     EngineKey::Mysql,
     EngineKey::Mariadb,
+    EngineKey::Mongodb,
+    EngineKey::Valkey,
+    EngineKey::Redis,
     EngineKey::Rustfs,
 ];
 

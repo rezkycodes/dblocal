@@ -145,8 +145,10 @@ fn the_tab_renders_every_engine_from_the_view(cx: &mut TestAppContext) {
             data: Loadable::Ready(view),
             ..Default::default()
         };
-        if engine == EngineKey::Rustfs {
-            // RustFS is configured via environment variables and CLI flags, not a config file.
+        if engine == EngineKey::Rustfs || engine == EngineKey::Mongodb {
+            // RustFS is configured via environment variables and CLI flags, not a
+            // config file; MongoDB is configured by mongod command-line flags, and
+            // editing its settings is out of scope for this release.
             assert!(config.editable().is_empty());
             continue;
         }

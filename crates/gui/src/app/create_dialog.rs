@@ -596,9 +596,35 @@ fn render_engine_options(
                 .pl(px(24.)),
             )
             .into_any_element()
+    } else if form.engine == dblocal_core::model::EngineKey::Mongodb {
+        // MongoDB always authenticates from the first start, so the no-password
+        // option is not offered; instead the SSPL licence note appears here,
+        // where the engine is chosen.
+        render_license_note(theme).into_any_element()
     } else {
         render_no_password(form, theme, cx).into_any_element()
     }
+}
+
+/// The one-line licence note shown where MongoDB is offered, with its SSPL link.
+fn render_license_note(theme: &Theme) -> impl IntoElement {
+    v_flex()
+        .gap_1()
+        .p(px(12.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.background)
+        .child(
+            Label::new(strings::UI_MONGODB_LICENSE_NOTE)
+                .text_xs()
+                .text_color(theme.muted_foreground),
+        )
+        .child(
+            Label::new(strings::URL_MONGODB_SSPL)
+                .text_xs()
+                .text_color(theme.primary),
+        )
 }
 
 /// The no-password option and its warning border (`F-CRD-03` AC1).

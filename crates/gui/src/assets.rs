@@ -15,6 +15,7 @@ const ICON_MYSQL: &[u8] = include_bytes!("../assets/icons/mysql.svg");
 const ICON_MARIADB: &[u8] = include_bytes!("../assets/icons/mariadb.svg");
 const ICON_REDIS: &[u8] = include_bytes!("../assets/icons/redis.svg");
 const ICON_RUSTFS: &[u8] = include_bytes!("../assets/icons/rustfs.svg");
+const ICON_MONGODB: &[u8] = include_bytes!("../assets/icons/mongodb.svg");
 const ICON_PHP: &[u8] = include_bytes!("../assets/icons/php.svg");
 const ICON_NODE: &[u8] = include_bytes!("../assets/icons/node.svg");
 const ICON_COMPOSER: &[u8] = include_bytes!("../assets/icons/composer.svg");
@@ -31,6 +32,7 @@ impl AssetSource for DblocalAssets {
             "icons/services/mariadb.svg" => Some(ICON_MARIADB),
             "icons/services/redis.svg" => Some(ICON_REDIS),
             "icons/services/rustfs.svg" => Some(ICON_RUSTFS),
+            "icons/services/mongodb.svg" => Some(ICON_MONGODB),
             "icons/toolchains/php.svg" => Some(ICON_PHP),
             "icons/toolchains/node.svg" => Some(ICON_NODE),
             "icons/toolchains/composer.svg" => Some(ICON_COMPOSER),
@@ -50,6 +52,7 @@ impl AssetSource for DblocalAssets {
                 SharedString::from("icons/services/mariadb.svg"),
                 SharedString::from("icons/services/redis.svg"),
                 SharedString::from("icons/services/rustfs.svg"),
+                SharedString::from("icons/services/mongodb.svg"),
             ]);
         }
         if path == "icons/toolchains" {
@@ -71,6 +74,7 @@ pub const fn service_icon_path(engine: EngineKey) -> Option<&'static str> {
         EngineKey::Mariadb => Some("icons/services/mariadb.svg"),
         EngineKey::Redis => Some("icons/services/redis.svg"),
         EngineKey::Rustfs => Some("icons/services/rustfs.svg"),
+        EngineKey::Mongodb => Some("icons/services/mongodb.svg"),
         // Valkey keeps its VK letter badge.
         _ => None,
     }
@@ -90,6 +94,8 @@ pub fn service_brand_colour(engine: EngineKey, is_dark: bool) -> Hsla {
         (EngineKey::Redis, true) => 0xFF6B61,
         (EngineKey::Rustfs, false) => 0x0196D0,
         (EngineKey::Rustfs, true) => 0x38BDF8,
+        (EngineKey::Mongodb, false) => 0x47A248,
+        (EngineKey::Mongodb, true) => 0x7BD65C,
         (_, false) => 0x6E56CF,
         (_, true) => 0xA78BFA,
     };

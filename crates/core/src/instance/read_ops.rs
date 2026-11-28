@@ -39,12 +39,19 @@ pub(crate) fn catalog(inner: &Inner) -> Result<CatalogView> {
             .into_iter()
             .map(|runtime| (runtime.engine(), runtime.version().to_owned())),
     );
-    Ok(crate::catalog::build_catalog_view(
+    let view = crate::catalog::build_catalog_view(
         state.snapshot(),
         inner.os,
         inner.arch,
         &installed,
         inner.host_glibc,
+    );
+    // AVX is a runtime property of this CPU, not of the artifact, so it is
+    // applied after the pure platform view: a host without AVX greys MongoDB
+    // with a reason instead of offering a download that cannot start.
+    Ok(crate::catalog::apply_host_capabilities(
+        view,
+        crate::catalog::HostCapabilities::detect(),
     ))
 }
 

@@ -896,13 +896,15 @@ fn create_dialog_engine_order_matches_the_prototype() {
         .into_iter()
         .map(|entry| entry.engine)
         .collect();
+    // The fixture omits MongoDB, Valkey's siblings and RustFS, so only the
+    // present engines appear, in the new dialog order (Database first).
     assert_eq!(
         ordered,
         vec![
             EngineKey::Postgresql,
-            EngineKey::Valkey,
             EngineKey::Mysql,
             EngineKey::Mariadb,
+            EngineKey::Valkey,
         ]
     );
 }

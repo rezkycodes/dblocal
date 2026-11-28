@@ -47,6 +47,53 @@ pub enum VersionFilter {
 /// another worker this wave; see the W1-B report.
 pub const UNAVAILABLE_ON_PLATFORM: &str = "Not available on this platform";
 
+/// Reason shown when a CPU lacks the instruction set MongoDB's x86_64 build
+/// requires (AVX). The engine is otherwise available here; only this host cannot
+/// run it, so the card is greyed with this sentence, like Redis on Windows.
+pub const UNAVAILABLE_NO_AVX: &str =
+    "This CPU does not support AVX, which MongoDB's x86_64 build requires";
+
+/// Host CPU capabilities the catalog view needs but the pure builder does not.
+///
+/// Passed in so tests inject either value; production fills it from the real
+/// [`crate::engine::cpu_supports_mongodb`] probe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostCapabilities {
+    /// Whether this x86_64 CPU has AVX (always true off x86_64).
+    pub x86_avx: bool,
+}
+
+impl HostCapabilities {
+    /// The capabilities of the running host.
+    pub fn detect() -> Self {
+        Self {
+            x86_avx: crate::engine::cpu_supports_mongodb(),
+        }
+    }
+
+    /// Capabilities for a host that can run everything this build knows about.
+    pub const fn full() -> Self {
+        Self { x86_avx: true }
+    }
+}
+
+/// Greys the MongoDB card (with a reason) when this host cannot run it.
+///
+/// The catalog builder is pure and platform-agnostic; AVX is a property of the
+/// running CPU, not of the artifact, so it is applied here, after the snapshot
+/// view is built, rather than baked into the committed catalog.
+pub fn apply_host_capabilities(mut view: CatalogView, host: HostCapabilities) -> CatalogView {
+    if !host.x86_avx {
+        for entry in &mut view.engines {
+            if entry.engine == EngineKey::Mongodb {
+                entry.available = false;
+                entry.unavailable_reason = Some(UNAVAILABLE_NO_AVX.to_owned());
+            }
+        }
+    }
+    view
+}
+
 /// Versions already installed locally, as `(engine, version)` pairs.
 ///
 /// Install state lives in the store, which the catalog does not depend on, so
