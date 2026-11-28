@@ -334,16 +334,17 @@ fn created_with_runtime(engine: EngineKey) -> (Harness, InstanceId, PathBuf) {
                 } else {
                     "my.cnf"
                 }),
-            EngineKey::Mysql | EngineKey::Valkey | EngineKey::Redis | EngineKey::Rustfs
-            | EngineKey::Mongodb => {
-                harness.paths.run_dir(instance.name()).join(match engine {
-                    EngineKey::Mysql => "my.cnf",
-                    EngineKey::Valkey => "valkey.conf",
-                    EngineKey::Rustfs => "rustfs.env",
-                    EngineKey::Mongodb => "mongod.conf",
-                    _ => "redis.conf",
-                })
-            }
+            EngineKey::Mysql
+            | EngineKey::Valkey
+            | EngineKey::Redis
+            | EngineKey::Rustfs
+            | EngineKey::Mongodb => harness.paths.run_dir(instance.name()).join(match engine {
+                EngineKey::Mysql => "my.cnf",
+                EngineKey::Valkey => "valkey.conf",
+                EngineKey::Rustfs => "rustfs.env",
+                EngineKey::Mongodb => "mongod.conf",
+                _ => "redis.conf",
+            }),
         };
     (harness, id, path)
 }

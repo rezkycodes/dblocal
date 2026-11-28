@@ -91,8 +91,7 @@ impl ScramClient {
     pub fn new(username: &str, password: &SecretString) -> Self {
         let client_nonce = generate_nonce();
         let username = escape_username(username);
-        let client_first_bare =
-            format!("n={username},r={client_nonce}");
+        let client_first_bare = format!("n={username},r={client_nonce}");
         Self {
             password: password.clone(),
             client_nonce,
@@ -120,9 +119,7 @@ impl ScramClient {
     /// integer.
     pub fn handle_server_first(&mut self, server_first: &str) -> Result<String, ScramError> {
         let attrs = ParsedScram::parse(server_first)?;
-        let combined_nonce = attrs
-            .get("r")
-            .ok_or(ScramError::MalformedServerMessage)?;
+        let combined_nonce = attrs.get("r").ok_or(ScramError::MalformedServerMessage)?;
         if !combined_nonce.starts_with(&self.client_nonce) {
             return Err(ScramError::NonceMismatch);
         }
@@ -200,10 +197,7 @@ impl<'a> ParsedScram<'a> {
     }
 
     fn get(&self, key: &str) -> Option<&'a str> {
-        self.pairs
-            .iter()
-            .find(|(k, _)| *k == key)
-            .map(|(_, v)| *v)
+        self.pairs.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
     }
 }
 
@@ -261,8 +255,7 @@ fn escape_username(username: &str) -> String {
 /// satisfies that and is uniform from the OS CSPRNG via `rand`.
 fn generate_nonce() -> String {
     use rand::RngExt as _;
-    const ALPHABET: &[u8] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     let mut rng = rand::rng();
     let mut out = String::with_capacity(24);
     for _ in 0..24 {
@@ -308,7 +301,9 @@ mod tests {
         );
 
         let server_final = "v=6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=";
-        client.handle_server_final(server_final).expect("server verifies");
+        client
+            .handle_server_final(server_final)
+            .expect("server verifies");
     }
 
     #[test]

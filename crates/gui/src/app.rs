@@ -155,11 +155,15 @@ fn databases_tab_inputs(
         InputState::new(window, cx).placeholder(strings::UI_DATABASES_NAME_PLACEHOLDER.to_owned())
     });
     let collection = cx.new(|cx| {
-        let mut state =
-            InputState::new(window, cx).placeholder(strings::UI_DATABASES_COLLECTION_PLACEHOLDER.to_owned());
+        let mut state = InputState::new(window, cx)
+            .placeholder(strings::UI_DATABASES_COLLECTION_PLACEHOLDER.to_owned());
         // A MongoDB database is created by writing its first collection; `main`
         // is the default the CLI and service share.
-        state.set_value(dblocal_core::admin::mongo::ops::DEFAULT_COLLECTION.to_owned(), window, cx);
+        state.set_value(
+            dblocal_core::admin::mongo::ops::DEFAULT_COLLECTION.to_owned(),
+            window,
+            cx,
+        );
         state
     });
     let user = cx.new(|cx| {

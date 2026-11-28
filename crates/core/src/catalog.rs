@@ -28,7 +28,7 @@ pub use load::{
 pub use select::select_artifact;
 pub use validate::{validate_document, validate_document_tolerant};
 pub use view::{
-    HostCapabilities, InstalledVersions, MAX_PATCHES_PER_LINE, MajorLineGroup,
-    UNAVAILABLE_NO_AVX, UNAVAILABLE_ON_PLATFORM, VersionFilter, apply_host_capabilities, banner_for,
+    HostCapabilities, InstalledVersions, MAX_PATCHES_PER_LINE, MajorLineGroup, UNAVAILABLE_NO_AVX,
+    UNAVAILABLE_ON_PLATFORM, VersionFilter, apply_host_capabilities, banner_for,
     build_catalog_view, filter_versions, major_line_groups,
 };

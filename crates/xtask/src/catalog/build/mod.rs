@@ -332,10 +332,10 @@ pub fn build_with_existing(
         let full_text = source
             .get_text(sources::MONGODB_FULL_JSON)
             .map_err(|err| err.to_string())?;
-        let full: sources::MongodbFull = serde_json::from_str(&full_text)
-            .map_err(|err| format!("MongoDB full.json: {err}"))?;
-        let (v, a) = sources::mongodb_from_full(&full, source, existing)
-            .map_err(|err| err.to_string())?;
+        let full: sources::MongodbFull =
+            serde_json::from_str(&full_text).map_err(|err| format!("MongoDB full.json: {err}"))?;
+        let (v, a) =
+            sources::mongodb_from_full(&full, source, existing).map_err(|err| err.to_string())?;
         versions.extend(v);
         artifacts.extend(a);
     }

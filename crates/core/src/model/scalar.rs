@@ -386,7 +386,10 @@ mod tests {
 
     #[test]
     fn mongodb_scalar_shape() {
-        assert_eq!("mongodb".parse::<EngineKey>().ok(), Some(EngineKey::Mongodb));
+        assert_eq!(
+            "mongodb".parse::<EngineKey>().ok(),
+            Some(EngineKey::Mongodb)
+        );
         assert_eq!(EngineKey::Mongodb.as_str(), "mongodb");
         assert_eq!(EngineKey::Mongodb.display_name(), "MongoDB");
         assert_eq!(EngineKey::Mongodb.default_superuser(), "admin");

@@ -50,10 +50,9 @@ fn create(ctx: &mut Ctx<'_>, instance: &str, name: &str, collection: Option<&str
         Err(code) => return code,
     };
     let result = match collection {
-        Some(collection) => {
-            ctx.service
-                .create_database_with_collection(&view.id, name, collection)
-        }
+        Some(collection) => ctx
+            .service
+            .create_database_with_collection(&view.id, name, collection),
         None => ctx.service.create_database(&view.id, name),
     };
     match result {

@@ -46,7 +46,9 @@ pub(crate) fn uri(
             AuthMode::Password => format!(
                 "mongodb://{encoded_user}:{encoded_pass}@127.0.0.1:{port}/?authSource=admin"
             ),
-            AuthMode::None => format!("mongodb://{encoded_user}@127.0.0.1:{port}/?authSource=admin"),
+            AuthMode::None => {
+                format!("mongodb://{encoded_user}@127.0.0.1:{port}/?authSource=admin")
+            }
         },
     }
 }

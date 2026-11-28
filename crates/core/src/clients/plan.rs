@@ -438,7 +438,10 @@ fn passwordless_uri(target: &OpenTarget) -> ClientResult<String> {
             format!("redis://{user}@{host}:{}/{db}", target.port())
         }
         EngineKey::Rustfs => format!("http://{host}:{}", target.port()),
-        EngineKey::Mongodb => format!("mongodb://{user}@{host}:{}/?authSource=admin", target.port()),
+        EngineKey::Mongodb => format!(
+            "mongodb://{user}@{host}:{}/?authSource=admin",
+            target.port()
+        ),
     };
     Ok(url)
 }

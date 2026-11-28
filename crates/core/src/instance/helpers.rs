@@ -567,9 +567,7 @@ pub(crate) fn validate_spec_boundary(spec: &crate::model::InstanceSpec) -> Resul
     if spec.engine() == EngineKey::Mongodb && spec.auth() == AuthMode::None {
         return Err(DblError::InvalidInput {
             field: "auth",
-            reason:
-                "MongoDB requires authentication and cannot run without a password"
-                    .to_owned(),
+            reason: "MongoDB requires authentication and cannot run without a password".to_owned(),
         });
     }
     if let (Some(port), Some(extra)) = (spec.port(), spec.extra_port())

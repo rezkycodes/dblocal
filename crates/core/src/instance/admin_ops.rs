@@ -244,7 +244,12 @@ pub(crate) fn list_users(inner: &Inner, id: &InstanceId) -> ServiceResult<Vec<Us
 }
 
 pub(crate) fn create_database(inner: &Inner, id: &InstanceId, name: &str) -> ServiceResult<()> {
-    create_database_with_collection(inner, id, name, crate::admin::mongo::ops::DEFAULT_COLLECTION)
+    create_database_with_collection(
+        inner,
+        id,
+        name,
+        crate::admin::mongo::ops::DEFAULT_COLLECTION,
+    )
 }
 
 pub(crate) fn create_database_with_collection(

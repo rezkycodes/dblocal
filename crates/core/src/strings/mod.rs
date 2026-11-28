@@ -619,8 +619,7 @@ pub const UI_CREATE_NO_PASSWORD_WARNING: &str = "Other processes and users on th
 /// One-line licence note shown where MongoDB is offered (it is SSPL, and
 /// DBLocal downloads it from mongodb.com on the user's request rather than
 /// redistributing it).
-pub const UI_MONGODB_LICENSE_NOTE: &str =
-    "MongoDB Community Server is licensed under the SSPL; DBLocal downloads it from mongodb.com on your request.";
+pub const UI_MONGODB_LICENSE_NOTE: &str = "MongoDB Community Server is licensed under the SSPL; DBLocal downloads it from mongodb.com on your request.";
 /// Public licence URL the note links to.
 pub const URL_MONGODB_SSPL: &str = "https://www.mongodb.com/licensing/server-side-public-license";
 

@@ -173,7 +173,10 @@ pub fn mongodb_from_full(
             .iter()
             .find(|release| release.version == choice.version && release.production_release)
             .ok_or_else(|| {
-                SourceError::new(format!("MongoDB {} vanished between select and build", choice.version))
+                SourceError::new(format!(
+                    "MongoDB {} vanished between select and build",
+                    choice.version
+                ))
             })?;
 
         for spec in artifact_specs(&choice.version) {
@@ -445,16 +448,17 @@ mod tests {
             bytes,
             calls: AtomicUsize::new(0),
         };
-        let (versions, artifacts) =
-            mongodb_from_full(&full, &source, None).expect("build");
+        let (versions, artifacts) = mongodb_from_full(&full, &source, None).expect("build");
         assert_eq!(versions.len(), 3);
         // 3 versions × 3 targets.
         assert_eq!(artifacts.len(), 9);
-        assert_eq!(source.calls.load(Ordering::SeqCst), 9, "one download per archive");
-        let v80: Vec<&CatalogArtifact> = artifacts
-            .iter()
-            .filter(|a| a.version == "8.0.38")
-            .collect();
+        assert_eq!(
+            source.calls.load(Ordering::SeqCst),
+            9,
+            "one download per archive"
+        );
+        let v80: Vec<&CatalogArtifact> =
+            artifacts.iter().filter(|a| a.version == "8.0.38").collect();
         assert_eq!(v80.len(), 3);
         let linux = v80
             .iter()

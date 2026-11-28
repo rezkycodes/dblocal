@@ -46,10 +46,13 @@ pub struct FakeServer {
 impl FakeServer {
     /// Starts a server with one superuser `admin`/`password`.
     pub fn start() -> Self {
-        Self::start_with(vec![("admin".to_owned(), FakeUser {
-            password: "password".to_owned(),
-            roles: vec![("root".to_owned(), "admin".to_owned())],
-        })])
+        Self::start_with(vec![(
+            "admin".to_owned(),
+            FakeUser {
+                password: "password".to_owned(),
+                roles: vec![("root".to_owned(), "admin".to_owned())],
+            },
+        )])
     }
 
     /// Starts a server seeded with `users`.
@@ -110,9 +113,7 @@ fn serve(mut stream: TcpStream, users: &Arc<Mutex<HashMap<String, FakeUser>>>) {
     let mut authenticated = false;
     loop {
         let reply = match read_op_msg(&mut stream) {
-            Ok(Some(command)) => {
-                handle(&command, users, &mut pending, &mut authenticated)
-            }
+            Ok(Some(command)) => handle(&command, users, &mut pending, &mut authenticated),
             Ok(None) => return,
             Err(_) => return,
         };
@@ -166,7 +167,9 @@ fn handle(
         Some("updateUser") => update_user(command, users),
         Some("dropUser") => drop_user(command, users),
         Some("shutdown") => bson::doc! { "ok": 1.0 },
-        other => bson::doc! { "ok": 0.0, "code": 59, "errmsg": format!("no such command: {other:?}") },
+        other => {
+            bson::doc! { "ok": 0.0, "code": 59, "errmsg": format!("no such command: {other:?}") }
+        }
     }
 }
 
@@ -231,13 +234,7 @@ fn create_user(command: &Document, users: &Arc<Mutex<HashMap<String, FakeUser>>>
     if store.contains_key(name) {
         return bson::doc! { "ok": 0.0, "code": 51003, "errmsg": "User already exists" };
     }
-    store.insert(
-        name.to_owned(),
-        FakeUser {
-            password,
-            roles,
-        },
-    );
+    store.insert(name.to_owned(), FakeUser { password, roles });
     bson::doc! { "ok": 1.0 }
 }
 
@@ -306,10 +303,7 @@ fn sasl_start(
     let salt = b"0123456789abcdef".to_vec();
     let iterations = 4096u32;
     let server_nonce = format!("{client_nonce}SRVNONCE");
-    let server_first = format!(
-        "r={server_nonce},s={},i={iterations}",
-        B64.encode(&salt)
-    );
+    let server_first = format!("r={server_nonce},s={},i={iterations}", B64.encode(&salt));
     *pending = Some(Pending {
         user,
         server_nonce,
@@ -336,7 +330,8 @@ fn sasl_continue(
         return bson::doc! { "ok": 0.0, "code": 17, "errmsg": "no conversation" };
     };
     // A third empty continue just acknowledges the server-final.
-    let empty = matches!(command.get("payload"), Some(Bson::Binary(binary)) if binary.bytes.is_empty());
+    let empty =
+        matches!(command.get("payload"), Some(Bson::Binary(binary)) if binary.bytes.is_empty());
     if empty {
         *authenticated = true;
         return bson::doc! { "conversationId": 1, "done": true, "payload": Bson::Binary(bson::Binary { subtype: bson::spec::BinarySubtype::Generic, bytes: Vec::new() }), "ok": 1.0 };
@@ -354,7 +349,12 @@ fn sasl_continue(
     let auth_message = format!(
         "{},{},{}",
         state.client_first_bare,
-        format!("r={},s={},i={}", state.server_nonce, B64.encode(&state.salt), state.iterations),
+        format!(
+            "r={},s={},i={}",
+            state.server_nonce,
+            B64.encode(&state.salt),
+            state.iterations
+        ),
         client_final_without_proof,
     );
     let salted = salted_password(&password, &state.salt, state.iterations);
@@ -362,10 +362,7 @@ fn sasl_continue(
     let stored_key = Sha256::digest(client_key);
     let client_signature = hmac(&stored_key, auth_message.as_bytes());
     // Extract the client proof the client sent.
-    let proof_b64 = payload
-        .rsplit(",p=")
-        .next()
-        .unwrap_or_default();
+    let proof_b64 = payload.rsplit(",p=").next().unwrap_or_default();
     let Ok(proof) = B64.decode(proof_b64) else {
         return bson::doc! { "ok": 0.0, "code": 18, "errmsg": "Authentication failed" };
     };
@@ -451,7 +448,10 @@ fn write_op_msg(stream: &mut TcpStream, doc: &Document) -> std::io::Result<()> {
 use crate::admin::{AdminError, Identifier, PrivilegeLevel};
 use crate::secret::SecretString;
 
-use super::{MongoAdmin, MongoTarget, ops::{SYSTEM_DATABASES, role_for}};
+use super::{
+    MongoAdmin, MongoTarget,
+    ops::{SYSTEM_DATABASES, role_for},
+};
 
 fn target(port: u16) -> MongoTarget {
     MongoTarget::new(port, "admin", SecretString::from("password"))
@@ -493,7 +493,10 @@ fn a_wrong_password_fails_authentication() {
         .expect_err("wrong password must fail");
     // The server rejects a bad proof with `{ok: 0, code: 18}` (AuthenticationFailed),
     // which the client surfaces as a command error the service maps to AuthFailed.
-    assert_eq!(super::ops::map_wire_err_for_test(err), AdminError::AuthFailed);
+    assert_eq!(
+        super::ops::map_wire_err_for_test(err),
+        AdminError::AuthFailed
+    );
 }
 
 #[test]
@@ -518,7 +521,10 @@ fn create_grant_and_drop_user_round_trips() {
         .grant(&user, &db, PrivilegeLevel::ReadWrite)
         .expect("grant");
     let users = admin.list_users().expect("users");
-    let app = users.iter().find(|u| u.name() == "app_user").expect("app present");
+    let app = users
+        .iter()
+        .find(|u| u.name() == "app_user")
+        .expect("app present");
     assert!(!app.is_superuser());
     let admin_user = users.iter().find(|u| u.name() == "admin").expect("admin");
     assert!(admin_user.is_superuser());
@@ -542,7 +548,10 @@ fn drop_database_refuses_a_system_database() {
     let admin = MongoAdmin::new(target(server.port()));
     for name in SYSTEM_DATABASES {
         let db = Identifier::new(name).expect("identifier");
-        assert_eq!(admin.drop_database(&db, false), Err(AdminError::SystemSchema));
+        assert_eq!(
+            admin.drop_database(&db, false),
+            Err(AdminError::SystemSchema)
+        );
     }
 }
 
@@ -551,4 +560,3 @@ fn role_for_covers_the_two_managed_levels() {
     assert_eq!(role_for(PrivilegeLevel::ReadOnly), "read");
     assert_eq!(role_for(PrivilegeLevel::ReadWrite), "readWrite");
 }
-

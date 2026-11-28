@@ -101,7 +101,11 @@ impl MongoConnection {
     /// Only the loopback literal is ever dialled: the caller passes a port, and
     /// the address is fixed here, so a hostile instance row cannot redirect the
     /// connection off-host.
-    pub fn connect(port: u16, connect_timeout: Duration, io_timeout: Duration) -> Result<Self, WireError> {
+    pub fn connect(
+        port: u16,
+        connect_timeout: Duration,
+        io_timeout: Duration,
+    ) -> Result<Self, WireError> {
         let addr = SocketAddr::from(([127, 0, 0, 1], port));
         let stream = TcpStream::connect_timeout(&addr, connect_timeout)?;
         stream.set_read_timeout(Some(io_timeout))?;

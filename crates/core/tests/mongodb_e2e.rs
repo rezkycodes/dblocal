@@ -24,8 +24,8 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dblocal_core::admin::{Identifier, PrivilegeLevel};
 use dblocal_core::admin::mongo::MongoTarget;
+use dblocal_core::admin::{Identifier, PrivilegeLevel};
 use dblocal_core::engine::{EngineAdapter, MongodbAdapter};
 use dblocal_core::model::{AuthMode, Port};
 use dblocal_core::secret::SecretString;
@@ -122,7 +122,9 @@ fn mongodb_80_full_cycle() {
     };
 
     // Bootstrap the first user through the localhost exception.
-    MongodbAdapter.initialize(&init).expect("initialize mongodb");
+    MongodbAdapter
+        .initialize(&init)
+        .expect("initialize mongodb");
     assert!(
         data.join("WiredTiger").exists(),
         "WiredTiger files must exist after bootstrap"
@@ -187,7 +189,10 @@ fn mongodb_80_full_cycle() {
             .expect_err("unauthenticated listDatabases must fail");
         assert!(
             err.to_string().to_lowercase().contains("13")
-                || err.to_string().to_lowercase().contains("requires authentication"),
+                || err
+                    .to_string()
+                    .to_lowercase()
+                    .contains("requires authentication"),
             "unexpected refusal: {err}"
         );
     }
@@ -208,7 +213,11 @@ fn mongodb_80_full_cycle() {
     let dbs = admin.list_databases().expect("list");
     assert!(dbs.iter().any(|d| d.name() == "appdb"), "appdb listed");
     let users = admin.list_users().expect("users");
-    assert!(users.iter().any(|u| u.name() == "app_user" && !u.is_superuser()));
+    assert!(
+        users
+            .iter()
+            .any(|u| u.name() == "app_user" && !u.is_superuser())
+    );
 
     // Change the superuser password through the wire client, then prove the
     // new password authenticates on a fresh connection and the old one does not.
@@ -223,11 +232,8 @@ fn mongodb_80_full_cycle() {
         conn.hello().expect("hello");
         conn.authenticate("admin", &SecretString::from(pw), "admin")
             .expect("authenticate old");
-        conn.command(
-            "admin",
-            bson::doc! { "updateUser": "admin", "pwd": new_pw },
-        )
-        .expect("updateUser pwd");
+        conn.command("admin", bson::doc! { "updateUser": "admin", "pwd": new_pw })
+            .expect("updateUser pwd");
         let mut next = dblocal_core::admin::mongo::MongoConnection::connect(
             port,
             Duration::from_secs(5),
@@ -250,6 +256,9 @@ fn mongodb_80_full_cycle() {
                 .status();
         }
     }
-    assert!(wait_gone(port, Duration::from_secs(20)), "mongod did not stop");
+    assert!(
+        wait_gone(port, Duration::from_secs(20)),
+        "mongod did not stop"
+    );
     drop(guard);
 }

@@ -59,10 +59,9 @@ impl EngineCategory {
     /// Category tab an engine belongs to.
     pub const fn for_engine(engine: EngineKey) -> Self {
         match engine {
-            EngineKey::Postgresql
-            | EngineKey::Mysql
-            | EngineKey::Mariadb
-            | EngineKey::Mongodb => Self::Database,
+            EngineKey::Postgresql | EngineKey::Mysql | EngineKey::Mariadb | EngineKey::Mongodb => {
+                Self::Database
+            }
             EngineKey::Valkey | EngineKey::Redis => Self::CacheAndQueue,
             EngineKey::Rustfs => Self::Storage,
             _ => Self::Database,

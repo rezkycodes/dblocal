@@ -25,6 +25,10 @@ pub use mariadb::{
     log_error_path as mariadb_log_path, prepare_run as prepare_mariadb_run,
     sync_port as sync_mariadb_port,
 };
+pub use mongodb::{
+    MongodbAdapter, admin_target as mongodb_admin_target, cpu_supports_mongodb,
+    prepare_run as prepare_mongodb_run, probe_hello as mongodb_probe_hello,
+};
 pub use mysql::{
     Handshake as MysqlHandshake, MysqlAdapter,
     configured_socket_path as mysql_configured_socket_path, log_path as mysql_log_path,
@@ -44,10 +48,6 @@ pub use postgres::{
 pub use redis::{
     RedisAdapter, prepare_run as prepare_redis_run, read_pidfile as read_redis_pidfile,
     sync_port as sync_redis_port,
-};
-pub use mongodb::{
-    MongodbAdapter, admin_target as mongodb_admin_target, cpu_supports_mongodb,
-    prepare_run as prepare_mongodb_run, probe_hello as mongodb_probe_hello,
 };
 pub use rustfs::{
     RustfsAdapter, generate_access_key as generate_rustfs_access_key,

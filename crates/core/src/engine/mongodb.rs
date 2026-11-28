@@ -26,8 +26,8 @@ use std::time::Duration;
 use crate::admin::mongo::MongoTarget;
 use crate::consts;
 use crate::engine::shlib::{self, RequiredLib};
-use crate::engine::{AdminOps, Credential};
 use crate::engine::uri::{self, exe_name};
+use crate::engine::{AdminOps, Credential};
 use crate::engine::{EngineAdapter, Health, InitContext, RunContext};
 use crate::error::{DblError, Result};
 use crate::model::{AuthMode, EngineKey, StartFailure};
@@ -196,14 +196,16 @@ pub fn validate_init(ctx: &InitContext) -> Result<&SecretString> {
     if ctx.auth != AuthMode::Password {
         return Err(DblError::InvalidInput {
             field: "auth",
-            reason: "MongoDB requires authentication and cannot run without a password"
-                .to_owned(),
+            reason: "MongoDB requires authentication and cannot run without a password".to_owned(),
         });
     }
-    let password = ctx.password.as_ref().ok_or_else(|| DblError::InvalidInput {
-        field: "password",
-        reason: "MongoDB requires a non-empty superuser password".to_owned(),
-    })?;
+    let password = ctx
+        .password
+        .as_ref()
+        .ok_or_else(|| DblError::InvalidInput {
+            field: "password",
+            reason: "MongoDB requires a non-empty superuser password".to_owned(),
+        })?;
     if password.expose().trim().is_empty() {
         return Err(DblError::InvalidInput {
             field: "password",
@@ -302,10 +304,12 @@ fn create_first_user_over_loopback(
     password: &SecretString,
 ) -> Result<()> {
     let timeout = Duration::from_secs(consts::ADMIN_CONNECT_TIMEOUT_SECS);
-    let mut conn = crate::admin::mongo::MongoTarget::connect_unauthenticated(port, timeout, timeout)
-        .map_err(|error| DblError::Engine {
-            reason: format!("cannot open the bootstrap connection: {error}"),
-        })?;
+    let mut conn = crate::admin::mongo::MongoTarget::connect_unauthenticated(
+        port, timeout, timeout,
+    )
+    .map_err(|error| DblError::Engine {
+        reason: format!("cannot open the bootstrap connection: {error}"),
+    })?;
     crate::admin::mongo::create_first_user(&mut conn, superuser, password).map_err(|error| {
         DblError::Engine {
             reason: format!("cannot create the first MongoDB user: {error}"),
@@ -349,11 +353,12 @@ fn request_shutdown(port: u16) {
 /// port. The listener is dropped before mongod starts; the tiny window is
 /// covered by retrying `create` on a fresh port.
 fn reserve_loopback_port() -> Result<u16> {
-    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).map_err(|source| {
-        DblError::Engine {
-            reason: format!("cannot reserve a loopback port: {source}"),
-        }
-    })?;
+    let listener =
+        std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).map_err(|source| {
+            DblError::Engine {
+                reason: format!("cannot reserve a loopback port: {source}"),
+            }
+        })?;
     let port = listener
         .local_addr()
         .map_err(|source| DblError::Engine {
@@ -418,14 +423,21 @@ pub fn probe_hello(port: u16) -> Result<Health> {
 
 /// Builds an admin target for a running instance from its stored credential.
 pub fn admin_target(ctx: &RunContext) -> Result<MongoTarget> {
-    let credential = ctx.credential.as_ref().ok_or_else(|| DblError::InvalidInput {
-        field: "credential",
-        reason: "MongoDB admin operations need the superuser credential".to_owned(),
-    })?;
-    MongoTarget::new(ctx.port.get(), credential.username.clone(), credential.password.clone())
-        .map_err(|_| DblError::Engine {
-            reason: "could not build the MongoDB admin target".to_owned(),
-        })
+    let credential = ctx
+        .credential
+        .as_ref()
+        .ok_or_else(|| DblError::InvalidInput {
+            field: "credential",
+            reason: "MongoDB admin operations need the superuser credential".to_owned(),
+        })?;
+    MongoTarget::new(
+        ctx.port.get(),
+        credential.username.clone(),
+        credential.password.clone(),
+    )
+    .map_err(|_| DblError::Engine {
+        reason: "could not build the MongoDB admin target".to_owned(),
+    })
 }
 
 #[cfg(test)]
@@ -494,8 +506,14 @@ mod tests {
             .collect();
         let dbpath = ctx.data_dir.display().to_string();
         let logpath = log_path(&ctx.logs_dir).display().to_string();
-        assert!(args.windows(2).any(|w| w[0] == "--dbpath" && w[1] == dbpath));
-        assert!(args.windows(2).any(|w| w[0] == "--logpath" && w[1] == logpath));
+        assert!(
+            args.windows(2)
+                .any(|w| w[0] == "--dbpath" && w[1] == dbpath)
+        );
+        assert!(
+            args.windows(2)
+                .any(|w| w[0] == "--logpath" && w[1] == logpath)
+        );
     }
 
     #[test]
@@ -561,7 +579,8 @@ mod tests {
     #[test]
     fn diagnose_maps_bind_and_permission_errors() {
         assert_eq!(
-            MongodbAdapter.diagnose_start_failure("Failed to bind: Address already in use", Some(1)),
+            MongodbAdapter
+                .diagnose_start_failure("Failed to bind: Address already in use", Some(1)),
             StartFailure::PortInUse
         );
         assert_eq!(

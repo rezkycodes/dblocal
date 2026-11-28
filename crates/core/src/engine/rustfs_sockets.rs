@@ -111,7 +111,10 @@ pub fn check_sockets_loopback(sockets: &[ListeningSocket]) -> Result<()> {
 /// [`check_sockets_loopback`] with the engine name that appears in the error.
 ///
 /// MongoDB reuses this guard after ready; only the label differs.
-pub fn check_sockets_loopback_labelled(sockets: &[ListeningSocket], engine_label: &str) -> Result<()> {
+pub fn check_sockets_loopback_labelled(
+    sockets: &[ListeningSocket],
+    engine_label: &str,
+) -> Result<()> {
     for sock in sockets {
         let is_loopback = matches!(
             sock.addr,

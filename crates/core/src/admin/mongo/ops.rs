@@ -52,7 +52,11 @@ pub struct MongoTarget {
 
 impl MongoTarget {
     /// Creates a target for `127.0.0.1:<port>`, authenticating as `superuser`.
-    pub fn new(port: u16, superuser: impl Into<String>, password: SecretString) -> AdminResult<Self> {
+    pub fn new(
+        port: u16,
+        superuser: impl Into<String>,
+        password: SecretString,
+    ) -> AdminResult<Self> {
         if port == 0 {
             return Err(AdminError::InvalidTarget(
                 crate::admin::error::TargetProblem::ZeroPort,
@@ -142,7 +146,10 @@ impl MongoAdmin {
     pub fn list_databases(&self) -> AdminResult<Vec<DatabaseInfo>> {
         let mut conn = self.target.connect()?;
         let reply = conn
-            .command(AUTH_DB, bson::doc! { "listDatabases": 1, "nameOnly": false })
+            .command(
+                AUTH_DB,
+                bson::doc! { "listDatabases": 1, "nameOnly": false },
+            )
             .map_err(map_wire)?;
         databases_from_reply(&reply)
     }
@@ -152,10 +159,7 @@ impl MongoAdmin {
     pub fn list_users(&self) -> AdminResult<Vec<UserInfo>> {
         let mut conn = self.target.connect()?;
         let reply = conn
-            .command(
-                AUTH_DB,
-                bson::doc! { "usersInfo": { "forAllDBs": true } },
-            )
+            .command(AUTH_DB, bson::doc! { "usersInfo": { "forAllDBs": true } })
             .map_err(map_wire)?;
         users_from_reply(&reply)
     }
@@ -232,7 +236,12 @@ impl MongoAdmin {
     }
 
     /// Replaces `user`'s roles with `level` on `db`.
-    pub fn grant(&self, user: &Identifier, db: &Identifier, level: PrivilegeLevel) -> AdminResult<()> {
+    pub fn grant(
+        &self,
+        user: &Identifier,
+        db: &Identifier,
+        level: PrivilegeLevel,
+    ) -> AdminResult<()> {
         let mut conn = self.target.connect()?;
         conn.command(
             AUTH_DB,
@@ -314,8 +323,9 @@ impl PasswordEngine for MongoAdmin {
     fn apply(&self, connect_as: &SecretString, target: &SecretString) -> AdminResult<()> {
         // Connect with the current password and set the new one. `updateUser`
         // targets the admin database so the superuser's own document changes.
-        let user = Identifier::role(&self.target.superuser)
-            .map_err(|_| AdminError::InvalidTarget(crate::admin::error::TargetProblem::EmptySuperuser))?;
+        let user = Identifier::role(&self.target.superuser).map_err(|_| {
+            AdminError::InvalidTarget(crate::admin::error::TargetProblem::EmptySuperuser)
+        })?;
         let connector = MongoAdmin::new(self.target.with_password(connect_as.clone()));
         let mut conn = connector.target.connect()?;
         conn.command(
@@ -412,7 +422,9 @@ fn databases_from_reply(reply: &bson::Document) -> AdminResult<Vec<DatabaseInfo>
     let mut out = Vec::with_capacity(databases.len());
     for entry in databases {
         let doc = entry.as_document().ok_or(AdminError::QueryFailed(None))?;
-        let name = doc.get_str("name").map_err(|_| AdminError::QueryFailed(None))?;
+        let name = doc
+            .get_str("name")
+            .map_err(|_| AdminError::QueryFailed(None))?;
         let size = doc
             .get_f64("sizeOnDisk")
             .map(|value| value as i64)
@@ -431,7 +443,9 @@ fn users_from_reply(reply: &bson::Document) -> AdminResult<Vec<UserInfo>> {
     let mut out = Vec::with_capacity(users.len());
     for entry in users {
         let doc = entry.as_document().ok_or(AdminError::QueryFailed(None))?;
-        let name = doc.get_str("user").map_err(|_| AdminError::QueryFailed(None))?;
+        let name = doc
+            .get_str("user")
+            .map_err(|_| AdminError::QueryFailed(None))?;
         let is_superuser = doc.get_array("roles").is_ok_and(|roles| {
             roles.iter().any(|role| {
                 role.as_document().is_some_and(|role| {
@@ -537,23 +551,38 @@ mod tests {
     #[test]
     fn command_errors_map_to_typed_admin_errors() {
         assert_eq!(
-            map_wire(WireError::Command { code: Some(13), message: None }),
+            map_wire(WireError::Command {
+                code: Some(13),
+                message: None
+            }),
             AdminError::InsufficientPrivilege
         );
         assert_eq!(
-            map_wire(WireError::Command { code: Some(18), message: None }),
+            map_wire(WireError::Command {
+                code: Some(18),
+                message: None
+            }),
             AdminError::AuthFailed
         );
         assert_eq!(
-            map_wire(WireError::Command { code: Some(48), message: None }),
+            map_wire(WireError::Command {
+                code: Some(48),
+                message: None
+            }),
             AdminError::DatabaseExists
         );
         assert_eq!(
-            map_wire(WireError::Command { code: Some(51003), message: None }),
+            map_wire(WireError::Command {
+                code: Some(51003),
+                message: None
+            }),
             AdminError::UserExists
         );
         assert_eq!(
-            map_wire(WireError::Command { code: Some(11), message: None }),
+            map_wire(WireError::Command {
+                code: Some(11),
+                message: None
+            }),
             AdminError::UserNotFound
         );
     }
