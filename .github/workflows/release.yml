@@ -291,7 +291,11 @@ jobs:
     # Secrets and variables > Actions > Variables), so a macOS build can never
     # fail the release. The `release` job below states explicitly which jobs it
     # requires, because GitHub skips a job whose `needs` was skipped.
-    if: ${{ vars.ENABLE_MACOS == 'true' }}
+    #
+    # `release-dry/macos-trial` is a throwaway trial branch: it turns the
+    # macOS legs on without the repository variable. It never publishes
+    # anything, because the `release` job needs a `v*` tag.
+    if: ${{ vars.ENABLE_MACOS == 'true' || github.ref == 'refs/heads/release-dry/macos-trial' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -309,11 +313,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Rust toolchain
+      # gpui-pre-macos 0.3.12 calls Option::map_or_default, which is unstable
+      # until Rust 1.98.0 (E0658 on the repo-wide 1.95.0 pin). This job — and
+      # only this job — compiles on 1.98.0; Linux and Windows keep 1.95.0.
+      - name: Install Rust 1.98.0 for the macOS gpui stack
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # refs/heads/stable
         with:
-          toolchain: stable
+          toolchain: 1.98.0
           targets: ${{ matrix.rust_target }}
+
+      # rust-toolchain.toml is a rustup directory override, so without this the
+      # 1.95.0 pin would still win and rebuild the E0658 above.
+      # RUSTUP_TOOLCHAIN outranks a directory override; $GITHUB_ENV only reaches
+      # later steps, so the proof below runs in the same step.
+      - name: Select Rust 1.98.0 over rust-toolchain.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RUSTUP_TOOLCHAIN=1.98.0" >> "$GITHUB_ENV"
+          RUSTUP_TOOLCHAIN=1.98.0 rustc --version
+          RUSTUP_TOOLCHAIN=1.98.0 cargo --version
 
       - name: Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -341,11 +360,84 @@ jobs:
           path: dist/arch/dblocal-${{ matrix.arch }}
           if-no-files-found: error
 
+  # Real engines, real network, throwaway HOME. Deliberately a separate job so a
+  # smoke failure is a red job that stays visible, while the .dmg job below does
+  # not depend on it and still uploads its artifact.
+  smoke-macos:
+    name: smoke (macos-aarch64)
+    # Runs when the arm64 leg had a chance to produce its artifact, even if the
+    # Intel leg failed the matrix job as a whole.
+    if: >-
+      ${{ !cancelled()
+          && (vars.ENABLE_MACOS == 'true' || github.ref == 'refs/heads/release-dry/macos-trial')
+          && needs.build-macos-arch.result != 'skipped'
+          && needs.build-macos-arch.result != 'cancelled' }}
+    runs-on: macos-15
+    needs: build-macos-arch
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the arm64 binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-bin-aarch64
+          path: dist/arch
+
+      - name: Install Rust 1.98.0 (unit tests below)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # refs/heads/stable
+        with:
+          toolchain: 1.98.0
+          targets: aarch64-apple-darwin
+
+      - name: Select Rust 1.98.0 over rust-toolchain.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RUSTUP_TOOLCHAIN=1.98.0" >> "$GITHUB_ENV"
+          RUSTUP_TOOLCHAIN=1.98.0 rustc --version
+
+      # Hard gate: this is the one step that proves the app can actually create,
+      # run and remove real engines on Apple Silicon.
+      - name: "Smoke test: version, PostgreSQL 18, MySQL 8.4, lifecycle"
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x dist/arch/dblocal-aarch64
+          bash packaging/macos/smoke-test.sh dist/arch/dblocal-aarch64
+
+      - name: Launch the .app briefly
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x dist/arch/dblocal-aarch64
+          bash packaging/macos/app-launch-check.sh dist/arch/dblocal-aarch64
+
+      # Information only: pre-existing unit-test failures must not look like a
+      # regression introduced by this trial, but they must still be listed.
+      - name: Unit tests, dblocal-core (information only)
+        continue-on-error: true
+        shell: bash
+        env:
+          RUST_TARGET: aarch64-apple-darwin
+        run: bash packaging/macos/core-tests.sh
+
+
   build-macos-universal:
     name: build (macos-universal dmg)
     # macOS is DEFERRED for the first release (Linux + Windows only); see
     # docs/dev/macos-deferred.md. Same gate as build-macos-arch above.
-    if: ${{ vars.ENABLE_MACOS == 'true' }}
+    #
+    # This job must still run when `build-macos-arch` failed as a whole because
+    # ONE matrix leg failed: an arm64 build with a failed Intel leg should still
+    # produce a usable arm64 .dmg. The artifacts are downloaded with
+    # `continue-on-error` and a guard step below fails only when the arm64
+    # binary is missing too.
+    if: >-
+      ${{ !cancelled()
+          && (vars.ENABLE_MACOS == 'true' || github.ref == 'refs/heads/release-dry/macos-trial')
+          && needs.build-macos-arch.result != 'skipped'
+          && needs.build-macos-arch.result != 'cancelled' }}
     runs-on: macos-15
     needs: build-macos-arch
     env:
@@ -366,11 +458,26 @@ jobs:
           name: macos-bin-aarch64
           path: dist/arch
 
-      - name: Download x86_64 binary
+      # Optional: the Intel leg may have failed on this branch. A missing
+      # x86_64 binary turns the artifact into an arm64-only one instead of
+      # failing the job.
+      - name: Download x86_64 binary (optional)
+        id: x86_64
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: macos-bin-x86_64
           path: dist/arch
+
+      - name: Require the arm64 binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/arch/dblocal-aarch64 || {
+            echo "::error::dist/arch/dblocal-aarch64 is missing; cannot build any macOS artifact."
+            exit 1
+          }
+          ls -lh dist/arch
 
       - name: Create universal binary, .tar.gz and .dmg
         id: dmg
@@ -378,17 +485,31 @@ jobs:
         run: |
           set -euo pipefail
           version="${RELEASE_VERSION}"
-          mkdir -p dist/macos-universal
 
-          lipo -create \
-            dist/arch/dblocal-aarch64 \
-            dist/arch/dblocal-x86_64 \
-            -output dist/macos-universal/dblocal
+          # Intel leg is optional on the trial branch: if it failed, ship an
+          # arm64-only .dmg rather than nothing. See the `x86_64` flag below.
+          have_x86_64=true
+          if [ ! -f dist/arch/dblocal-x86_64 ]; then
+            have_x86_64=false
+            echo "::warning title=arm64-only build::dist/arch/dblocal-x86_64 is missing (Intel leg failed or was skipped); building an arm64-only macOS artifact."
+          fi
+
+          mkdir -p dist/macos-universal
+          if [ "$have_x86_64" = "true" ]; then
+            lipo -create \
+              dist/arch/dblocal-aarch64 \
+              dist/arch/dblocal-x86_64 \
+              -output dist/macos-universal/dblocal
+            suffix="macos-universal"
+          else
+            cp dist/arch/dblocal-aarch64 dist/macos-universal/dblocal
+            suffix="macos-arm64"
+          fi
           chmod +x dist/macos-universal/dblocal
           lipo -info dist/macos-universal/dblocal
 
           # Portable tarball for curl-based installs (used by packaging/install.sh).
-          tarball="dist/macos-universal/dblocal-${version}-macos-universal.tar.gz"
+          tarball="dist/macos-universal/dblocal-${version}-${suffix}.tar.gz"
           tar -C dist/macos-universal -czf "$tarball" dblocal
 
           # Minimal .app bundle so the .dmg is mountable and usable. Icon and
@@ -414,10 +535,23 @@ jobs:
           </plist>
           PLIST
 
-          dmg="dist/macos-universal/dblocal-${version}-macos-universal.dmg"
+          # Unsigned trial path: ad-hoc sign the whole bundle here, before the
+          # .dmg and tarball are created, so the downloaded artifact carries a
+          # coherent bundle signature instead of only the linker's per-binary
+          # ad-hoc signature (that shape is what macOS reports as "damaged").
+          # The Developer ID step below re-signs with the real identity and
+          # rebuilds the .dmg when Apple secrets are present.
+          echo "== ad-hoc signing the whole bundle"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+
+          dmg="dist/macos-universal/dblocal-${version}-${suffix}.dmg"
           hdiutil create -volname "DBLocal" -srcfolder "$app" -ov -format UDZO "$dmg"
-          echo "dmg=${dmg}" >> "$GITHUB_OUTPUT"
-          echo "app=${app}" >> "$GITHUB_OUTPUT"
+          {
+            echo "dmg=${dmg}"
+            echo "app=${app}"
+            echo "suffix=${suffix}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Sign and notarize .app/.dmg (if Apple secrets present)
         shell: bash
@@ -479,9 +613,11 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-macos-universal
+          # Matches both `-macos-universal` (both legs built) and `-macos-arm64`
+          # (Intel leg failed on the trial branch).
           path: |
-            dist/macos-universal/dblocal-*-macos-universal.dmg
-            dist/macos-universal/dblocal-*-macos-universal.tar.gz
+            dist/macos-universal/dblocal-*.dmg
+            dist/macos-universal/dblocal-*.tar.gz
           if-no-files-found: error
 
   build-windows:
