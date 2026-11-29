@@ -35,11 +35,6 @@ pub(super) fn render(
         .gap_3()
         .p(px(20.))
         .child(
-            Label::new(format!("{} — {title}", strings::UI_RUNTIME_REMOVE_TITLE))
-                .text_sm()
-                .font_weight(gpui_kit::FontWeight::SEMIBOLD),
-        )
-        .child(
             Label::new(strings::UI_RUNTIME_REMOVE_BODY)
                 .text_xs()
                 .text_color(theme.muted_foreground),
@@ -97,7 +92,7 @@ pub(super) fn render(
                     .border_b_1()
                     .border_color(theme.border)
                     .child(
-                        Label::new(strings::UI_RUNTIME_REMOVE_TITLE)
+                        Label::new(strings::runtime_remove_title(&title))
                             .text_sm()
                             .font_weight(gpui_kit::FontWeight::SEMIBOLD),
                     ),
@@ -117,4 +112,22 @@ pub(super) fn target_runtime(workspace: &Workspace) -> Option<Runtime> {
         .iter()
         .find(|runtime| runtime.id() == id)
         .cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use dblocal_core::strings;
+
+    /// The dialog has one title, naming the runtime, and the explanatory line
+    /// says something else: what goes, what blocks it, that it comes back.
+    #[test]
+    fn the_title_and_the_explanation_are_different_texts() {
+        let title = strings::runtime_remove_title("MongoDB 8.0.36");
+        assert_eq!(title, "Remove MongoDB 8.0.36");
+        let body = strings::UI_RUNTIME_REMOVE_BODY;
+        assert_ne!(title, body);
+        assert!(!body.contains("Remove MongoDB"), "{body}");
+        assert!(body.contains("cannot be removed"), "{body}");
+        assert!(body.contains("downloaded again"), "{body}");
+    }
 }

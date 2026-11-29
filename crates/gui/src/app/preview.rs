@@ -812,13 +812,15 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut workspace = Self::preview(service, window, cx);
+        // Built on the MongoDB Overview so the page behind the modal is a MongoDB
+        // one, as it is when the user opens the dialog from the dock there.
+        let mut workspace = Self::preview_mongodb_overview(service, window, cx);
         let unused = dblocal_core::model::Runtime::new(
-            "mongodb-8.0.38-x86_64",
+            "mongodb-8.0.36-x86_64",
             dblocal_core::model::EngineKey::Mongodb,
-            "8.0.38",
+            "8.0.36",
             dblocal_core::platform::Arch::X86_64,
-            std::path::PathBuf::from("/runtimes/mongodb/8.0.38/x86_64"),
+            std::path::PathBuf::from("/runtimes/mongodb/8.0.36/x86_64"),
             245 * 1024 * 1024,
             std::time::SystemTime::UNIX_EPOCH,
             dblocal_core::model::RuntimeState::Installed,
