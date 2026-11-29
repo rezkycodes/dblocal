@@ -13,7 +13,7 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
-use crate::error::{DblError, Result};
+use crate::error::{DblError, MissingLibraries, Result};
 
 /// One shared library required by an engine binary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +49,7 @@ pub const REDIS_REQUIRED_LIBS: &[RequiredLib] = &[
 ///
 /// On non-Linux platforms this is a no-op (Redis is Linux-only).
 pub fn check_redis_libs() -> Result<()> {
-    check_engine_libs("Redis", REDIS_REQUIRED_LIBS)
+    check_engine_libs("Redis", REDIS_REQUIRED_LIBS, None)
 }
 
 /// Checks that every shared library an engine needs is reachable on Linux.
@@ -57,15 +57,19 @@ pub fn check_redis_libs() -> Result<()> {
 /// Generic over the engine's [`RequiredLib`] table so MongoDB (and any future
 /// engine) reuses the same loader-directory search and the same plain-English
 /// package hints. Non-Linux platforms are a no-op.
-pub fn check_engine_libs(engine_name: &str, required: &[RequiredLib]) -> Result<()> {
+pub fn check_engine_libs(
+    engine_name: &'static str,
+    required: &[RequiredLib],
+    doc: Option<&'static str>,
+) -> Result<()> {
     #[cfg(target_os = "linux")]
     {
         let dirs = linux_library_search_dirs();
-        check_libraries_in_dirs(engine_name, required, &dirs)
+        check_libraries_in_dirs(engine_name, required, &dirs, doc)
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = (engine_name, required);
+        let _ = (engine_name, required, doc);
         Ok(())
     }
 }
@@ -73,9 +77,10 @@ pub fn check_engine_libs(engine_name: &str, required: &[RequiredLib]) -> Result<
 /// Verifies every library in `required` exists as a readable file (following
 /// symlinks) in at least one directory in `search_dirs`.
 pub fn check_libraries_in_dirs(
-    engine_name: &str,
+    engine_name: &'static str,
     required: &[RequiredLib],
     search_dirs: &[PathBuf],
+    doc: Option<&'static str>,
 ) -> Result<()> {
     let missing: Vec<&RequiredLib> = required
         .iter()
@@ -85,22 +90,106 @@ pub fn check_libraries_in_dirs(
     if missing.is_empty() {
         return Ok(());
     }
+    Err(missing_libraries_error(
+        engine_name,
+        &missing,
+        doc,
+        String::new(),
+    ))
+}
 
-    let names: Vec<&str> = missing.iter().map(|lib| lib.soname).collect();
-    let debian_pkgs: BTreeSet<&str> = missing.iter().map(|lib| lib.debian_package).collect();
-    let fedora_pkgs: BTreeSet<&str> = missing.iter().map(|lib| lib.fedora_package).collect();
+/// Builds the error for `missing` libraries with de-duplicated package lists.
+fn missing_libraries_error(
+    engine_name: &'static str,
+    missing: &[&RequiredLib],
+    doc: Option<&'static str>,
+    detail: String,
+) -> DblError {
+    let libraries = missing.iter().map(|lib| lib.soname.to_owned()).collect();
+    let debian: BTreeSet<&str> = missing.iter().map(|lib| lib.debian_package).collect();
+    let fedora: BTreeSet<&str> = missing.iter().map(|lib| lib.fedora_package).collect();
+    DblError::EngineLibraryMissing(Box::new(MissingLibraries {
+        engine: engine_name,
+        libraries,
+        debian_packages: debian.into_iter().map(str::to_owned).collect(),
+        fedora_packages: fedora.into_iter().map(str::to_owned).collect(),
+        doc,
+        detail,
+    }))
+}
 
-    let deb_list = debian_pkgs.into_iter().collect::<Vec<_>>().join(" ");
-    let fed_list = fedora_pkgs.into_iter().collect::<Vec<_>>().join(" ");
+/// Longest soname accepted from loader output.
+const MAX_SONAME_LEN: usize = 64;
+/// Longest loader line kept for the log.
+const MAX_LOADER_LINE_LEN: usize = 300;
+/// Marker the glibc dynamic loader prints for a missing library.
+const LOADER_MARKER: &str = "error while loading shared libraries: ";
+/// Suffix that ends the missing library name in that line.
+const LOADER_MISSING_SUFFIX: &str = ": cannot open shared object file";
 
-    Err(DblError::Engine {
-        reason: format!(
-            "{engine_name} cannot start because required system libraries are missing: {}. \
-             Install them first — Debian/Ubuntu: `sudo apt install {deb_list}`; \
-             Fedora: `sudo dnf install {fed_list}`.",
-            names.join(", ")
-        ),
+/// Finds the glibc loader's "cannot open shared object file" line in `output`.
+///
+/// Returns the library name and the original line. The name is accepted only if
+/// it is a plain soname (`[A-Za-z0-9._+-]`, bounded), so arbitrary process
+/// output can never reach a user-facing message. Reads text only; nothing is
+/// executed.
+pub fn parse_loader_failure(output: &str) -> Option<(String, String)> {
+    output.lines().find_map(|line| {
+        let after = line.split_once(LOADER_MARKER)?.1;
+        let soname = after.split_once(LOADER_MISSING_SUFFIX)?.0.trim();
+        let valid = !soname.is_empty()
+            && soname.len() <= MAX_SONAME_LEN
+            && soname
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'));
+        valid.then(|| {
+            let original: String = line.trim().chars().take(MAX_LOADER_LINE_LEN).collect();
+            (soname.to_owned(), original)
+        })
     })
+}
+
+/// Turns an engine's start or init output into a missing-library error.
+///
+/// `None` when the output holds no loader failure, so a port conflict or any
+/// other failure keeps its usual message. Packages come from `required`: the
+/// loader reports one library at a time, and installing the whole set avoids a
+/// second failure on the next one.
+pub fn loader_failure_error(
+    engine_name: &'static str,
+    required: &[RequiredLib],
+    doc: Option<&'static str>,
+    output: &str,
+) -> Option<DblError> {
+    let (soname, line) = parse_loader_failure(output)?;
+    let all: Vec<&RequiredLib> = required.iter().collect();
+    let DblError::EngineLibraryMissing(mut missing) =
+        missing_libraries_error(engine_name, &all, doc, String::new())
+    else {
+        return None;
+    };
+    missing.libraries = vec![soname];
+    missing.detail = line;
+    Some(DblError::EngineLibraryMissing(missing))
+}
+
+/// The log-side text of [`DblError::EngineLibraryMissing`]: developer wording
+/// plus the original loader line.
+pub fn library_missing_log_text(missing: &MissingLibraries) -> String {
+    let mut text = format!(
+        "{} cannot start because required system libraries are missing: {}. \
+         Install them first — Debian/Ubuntu: `sudo apt install {}`; \
+         Fedora: `sudo dnf install {}`.",
+        missing.engine,
+        missing.libraries.join(", "),
+        missing.debian_packages.join(" "),
+        missing.fedora_packages.join(" "),
+    );
+    if !missing.detail.is_empty() {
+        text.push_str(" Loader output: ");
+        text.push_str(&missing.detail);
+    }
+    text
 }
 
 fn library_exists_in(soname: &str, dirs: &[PathBuf]) -> bool {
@@ -238,17 +327,26 @@ mod tests {
         for lib in REDIS_REQUIRED_LIBS {
             fs::write(dir.path().join(lib.soname), b"ELF").expect("write");
         }
-        check_libraries_in_dirs("Redis", REDIS_REQUIRED_LIBS, &[dir.path().to_path_buf()])
-            .expect("all present");
+        check_libraries_in_dirs(
+            "Redis",
+            REDIS_REQUIRED_LIBS,
+            &[dir.path().to_path_buf()],
+            None,
+        )
+        .expect("all present");
     }
 
     #[test]
     fn fails_with_clear_debian_and_fedora_hints_when_libssl_missing() {
         let dir = tempdir().expect("tempdir");
         fs::write(dir.path().join("libsystemd.so.0"), b"ELF").expect("write");
-        let err =
-            check_libraries_in_dirs("Redis", REDIS_REQUIRED_LIBS, &[dir.path().to_path_buf()])
-                .unwrap_err();
+        let err = check_libraries_in_dirs(
+            "Redis",
+            REDIS_REQUIRED_LIBS,
+            &[dir.path().to_path_buf()],
+            None,
+        )
+        .unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("libssl.so.3"), "{msg}");
         assert!(msg.contains("libcrypto.so.3"), "{msg}");
@@ -260,9 +358,13 @@ mod tests {
     #[test]
     fn deduplicates_packages_and_lists_all_missing_libraries() {
         let dir = tempdir().expect("tempdir");
-        let err =
-            check_libraries_in_dirs("Redis", REDIS_REQUIRED_LIBS, &[dir.path().to_path_buf()])
-                .unwrap_err();
+        let err = check_libraries_in_dirs(
+            "Redis",
+            REDIS_REQUIRED_LIBS,
+            &[dir.path().to_path_buf()],
+            None,
+        )
+        .unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("libssl.so.3"), "{msg}");
         assert!(msg.contains("libcrypto.so.3"), "{msg}");
@@ -288,9 +390,13 @@ mod tests {
         .expect("symlink");
         fs::write(dir.path().join("libcrypto.so.3"), b"ELF").expect("write");
         fs::write(dir.path().join("libsystemd.so.0"), b"ELF").expect("write");
-        let err =
-            check_libraries_in_dirs("Redis", REDIS_REQUIRED_LIBS, &[dir.path().to_path_buf()])
-                .unwrap_err();
+        let err = check_libraries_in_dirs(
+            "Redis",
+            REDIS_REQUIRED_LIBS,
+            &[dir.path().to_path_buf()],
+            None,
+        )
+        .unwrap_err();
         assert!(err.to_string().contains("libssl.so.3"));
     }
 
@@ -310,6 +416,36 @@ mod tests {
                 PathBuf::from("/usr/local/lib"),
             ]
         );
+    }
+
+    #[test]
+    fn parses_the_glibc_loader_line() {
+        let out = "x\n/a/bin/mongod: error while loading shared libraries: libcurl.so.4: \
+                   cannot open shared object file: No such file or directory\ny";
+        let (soname, line) = parse_loader_failure(out).expect("parsed");
+        assert_eq!(soname, "libcurl.so.4");
+        assert!(line.starts_with("/a/bin/mongod: error while"));
+    }
+
+    #[test]
+    fn ignores_output_without_a_loader_failure() {
+        assert!(parse_loader_failure("Address already in use").is_none());
+        assert!(parse_loader_failure("").is_none());
+        let bad = "error while loading shared libraries: ../../x: cannot open shared object file";
+        assert!(parse_loader_failure(bad).is_none());
+    }
+
+    #[test]
+    fn a_preflight_failure_carries_the_doc_pointer() {
+        let dir = tempdir().expect("tempdir");
+        let err = check_libraries_in_dirs(
+            "Redis",
+            REDIS_REQUIRED_LIBS,
+            &[dir.path().to_path_buf()],
+            Some("docs/x.md"),
+        )
+        .unwrap_err();
+        assert!(err.user_message().contains("See docs/x.md."));
     }
 
     #[cfg(target_os = "linux")]

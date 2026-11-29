@@ -26,6 +26,8 @@ use crate::service::Terminator;
 pub enum FailAt {
     None,
     Initialize,
+    /// `initialize` fails the way a mongod that cannot load libcurl does.
+    InitializeLoader,
     Health,
     Shutdown,
 }
@@ -78,6 +80,17 @@ impl EngineAdapter for ScriptedAdapter {
             return Err(crate::DblError::Engine {
                 reason: "initdb failed on purpose".to_owned(),
             });
+        }
+        if self.fail_at() == FailAt::InitializeLoader {
+            let line = "mongod: error while loading shared libraries: libcurl.so.4: \
+                        cannot open shared object file: No such file or directory";
+            return Err(
+                crate::engine::mongodb_loader_failure(line).unwrap_or_else(|| {
+                    crate::DblError::Engine {
+                        reason: line.to_owned(),
+                    }
+                }),
+            );
         }
         // Really write a data directory so rollback has something to remove.
         std::fs::create_dir_all(&ctx.data_dir)?;

@@ -51,6 +51,28 @@ pub const ERR_UNSAFE_RUNTIME_PATH: &str = "This engine runtime points outside it
 pub const ERR_RUNTIME_REMOVAL: &str =
     "Could not remove the engine runtime. Close any program that uses its files, then try again.";
 
+/// [`crate::DblError::EngineLibraryMissing`]: the engine needs a system library
+/// the host does not have. Names the library and the packages to install.
+pub fn engine_library_missing(
+    engine: &str,
+    libraries: &str,
+    debian_packages: &str,
+    fedora_packages: &str,
+    doc: Option<&str>,
+) -> String {
+    let mut text = format!(
+        "{engine} cannot start because the system library {libraries} is missing. \
+         Debian/Ubuntu: sudo apt install {debian_packages}. \
+         Fedora: sudo dnf install {fedora_packages}."
+    );
+    if let Some(doc) = doc {
+        text.push_str(" See ");
+        text.push_str(doc);
+        text.push('.');
+    }
+    text
+}
+
 // --- Catalog status banner ---------------------------------------------------
 
 /// Shown when the cached catalog is older than its TTL.

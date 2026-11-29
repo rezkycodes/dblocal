@@ -398,9 +398,12 @@ async fn fail_with_tail(
     diagnosis: StartFailure,
     tail: Vec<String>,
 ) -> OpResult<()> {
-    let identity = load(inner, id)
-        .ok()
-        .and_then(|current| identity_of(&current));
+    let current = load(inner, id).ok();
+    let err = match &current {
+        Some(instance) => super::helpers::refine_engine_error(instance.engine(), err, &tail),
+        None => err,
+    };
+    let identity = current.as_ref().and_then(identity_of);
     let terminated = terminate_verified(
         inner,
         identity,

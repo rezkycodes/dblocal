@@ -14,9 +14,11 @@ links two libraries:
 | `libcurl.so.4` | `libcurl4` | `libcurl` |
 | `libssl.so.3` | `libssl3` | `openssl-libs` |
 
-If either is missing, DBLocal refuses to start with a plain-English message
-naming the package instead of a raw dynamic-loader error. Install it and try
-again:
+If either is missing, `dblocal create` and every start stop with a plain-English
+message (`[DBL-4001] MongoDB cannot start because the system library
+libcurl.so.4 is missing. ...`) that names the library and the packages, instead
+of a raw dynamic-loader error. The loader's own line stays in the log. Install
+the packages and try again:
 
 ```sh
 # Debian / Ubuntu

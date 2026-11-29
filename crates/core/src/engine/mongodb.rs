@@ -41,6 +41,11 @@ pub const SERVER_BIN: &str = "mongod";
 pub const BIND: &str = "127.0.0.1";
 /// WiredTiger cache size, in GiB, the smallest mongod accepts.
 pub const WIREDTIGER_CACHE_GB: &str = "0.25";
+/// Doc page named in the missing-library message.
+pub const INSTALL_DOC: &str = "docs/install/mongodb.md";
+/// File (inside the instance log directory) that keeps the bootstrap mongod's
+/// stderr, so a loader failure is parsed and also stays on disk.
+const BOOTSTRAP_STDERR_FILE: &str = "mongod-bootstrap.stderr";
 /// Database the superuser lives in and that admin commands target.
 pub const ADMIN_DB: &str = "admin";
 
@@ -75,6 +80,11 @@ impl EngineAdapter for MongodbAdapter {
 
     fn initialize(&self, ctx: &InitContext) -> Result<()> {
         let password = validate_init(ctx)?;
+        // Same check a start runs, before any directory is touched or mongod is
+        // executed, so a host without libcurl4/libssl3 gets the install hint
+        // instead of the loader's raw line.
+        #[cfg(target_os = "linux")]
+        shlib::check_engine_libs("MongoDB", MONGODB_REQUIRED_LIBS, Some(INSTALL_DOC))?;
         // `initialize` bootstraps the first user, so it needs the log and run
         // directories that a start would create; derive them from the data
         // directory (they are siblings under the instance directory).
@@ -160,7 +170,7 @@ impl EngineAdapter for MongodbAdapter {
 /// Runs the Linux shared-library preflight and ensures private directories.
 pub fn prepare_run(ctx: &RunContext) -> Result<()> {
     #[cfg(target_os = "linux")]
-    shlib::check_engine_libs("MongoDB", MONGODB_REQUIRED_LIBS)?;
+    shlib::check_engine_libs("MongoDB", MONGODB_REQUIRED_LIBS, Some(INSTALL_DOC))?;
     for dir in [&ctx.data_dir, &ctx.logs_dir, &ctx.run_dir] {
         crate::fsutil::ensure_private_dir(dir).map_err(|source| DblError::Io { source })?;
     }
@@ -239,12 +249,13 @@ fn bootstrap_first_user(
     }
     let port = reserve_loopback_port()?;
     let log = log_path(logs_dir);
-    let mut child = bootstrap_command(ctx, port, &log)
-        .spawn()
-        .map_err(|error| DblError::Engine {
-            reason: format!("failed to start mongod for first-user bootstrap: {error}"),
-        })?;
-    let result = wait_until_ready(&mut child, port, &log)
+    let stderr_path = logs_dir.join(BOOTSTRAP_STDERR_FILE);
+    let mut command = bootstrap_command(ctx, port, &log);
+    command.stderr(bootstrap_stderr(&stderr_path));
+    let mut child = command.spawn().map_err(|error| DblError::Engine {
+        reason: format!("failed to start mongod for first-user bootstrap: {error}"),
+    })?;
+    let result = wait_until_ready(&mut child, port, &log, &stderr_path)
         .and_then(|()| create_first_user_over_loopback(port, &ctx.superuser, password))
         .and_then(|()| stop_bootstrap(&mut child, port));
     if result.is_err() {
@@ -278,20 +289,25 @@ fn bootstrap_command(ctx: &InitContext, port: u16, log: &Path) -> Command {
 }
 
 /// Waits for the bootstrap server to answer `hello`, bounded by the start timeout.
-fn wait_until_ready(child: &mut std::process::Child, port: u16, log: &Path) -> Result<()> {
+fn wait_until_ready(
+    child: &mut std::process::Child,
+    port: u16,
+    log: &Path,
+    stderr_path: &Path,
+) -> Result<()> {
     let deadline = std::time::Instant::now() + Duration::from_secs(consts::START_TIMEOUT_SECS);
     loop {
         if let Some(status) = child.try_wait().map_err(io_engine)? {
-            let tail = read_log_tail(log, 40);
-            return Err(DblError::Engine {
+            let tail = combined_tail(log, stderr_path);
+            return Err(loader_failure(&tail).unwrap_or_else(|| DblError::Engine {
                 reason: format!("mongod bootstrap exited early ({status})\n{tail}"),
-            });
+            }));
         }
         if matches!(probe_hello(port)?, Health::Ready) {
             return Ok(());
         }
         if std::time::Instant::now() >= deadline {
-            let tail = read_log_tail(log, 40);
+            let tail = combined_tail(log, stderr_path);
             return Err(DblError::Engine {
                 reason: format!("mongod bootstrap timed out on port {port}\n{tail}"),
             });
@@ -376,6 +392,41 @@ fn reserve_loopback_port() -> Result<u16> {
 fn io_engine(source: std::io::Error) -> DblError {
     DblError::Engine {
         reason: format!("mongod bootstrap I/O failed: {source}"),
+    }
+}
+
+/// Opens the bootstrap stderr file, falling back to discarding it.
+fn bootstrap_stderr(path: &Path) -> std::process::Stdio {
+    std::fs::File::create(path)
+        .map(std::process::Stdio::from)
+        .unwrap_or_else(|_| std::process::Stdio::null())
+}
+
+/// The bootstrap's log tail followed by what mongod wrote to stderr.
+fn combined_tail(log: &Path, stderr_path: &Path) -> String {
+    let log_tail = read_log_tail(log, 40);
+    let stderr_tail = read_log_tail(stderr_path, 40);
+    [log_tail, stderr_tail]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Recognises the dynamic loader's missing-library line in mongod output.
+///
+/// Returns the install-hint error, or `None` for any other failure (a port in
+/// use, a permission problem, ...), which keep their own handling. Only reads
+/// text mongod already produced.
+pub fn loader_failure(output: &str) -> Option<DblError> {
+    #[cfg(target_os = "linux")]
+    {
+        shlib::loader_failure_error("MongoDB", MONGODB_REQUIRED_LIBS, Some(INSTALL_DOC), output)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = output;
+        None
     }
 }
 
@@ -595,3 +646,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "mongodb_loader_tests.rs"]
+mod loader_tests;

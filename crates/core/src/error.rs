@@ -45,6 +45,23 @@ pub const CODE_NOT_IMPLEMENTED: &str = "DBL-9001";
 /// Convenient result alias used across the crate.
 pub type Result<T, E = DblError> = std::result::Result<T, E>;
 
+/// What a [`DblError::EngineLibraryMissing`] knows about the missing libraries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingLibraries {
+    /// Display name of the engine, for example `MongoDB`.
+    pub engine: &'static str,
+    /// Missing sonames, for example `libcurl.so.4`.
+    pub libraries: Vec<String>,
+    /// Debian / Ubuntu packages to install.
+    pub debian_packages: Vec<String>,
+    /// Fedora / RHEL packages to install.
+    pub fedora_packages: Vec<String>,
+    /// Doc page that explains the requirement, if any.
+    pub doc: Option<&'static str>,
+    /// The original loader line, kept for the log. Empty for a preflight.
+    pub detail: String,
+}
+
 /// Every failure mode the core can report.
 ///
 /// Payloads carry diagnostic detail for logs only. [`DblError::user_message`]
@@ -138,6 +155,16 @@ pub enum DblError {
         reason: String,
     },
 
+    /// The engine binary could not load a system shared library.
+    ///
+    /// Shares [`CODE_ENGINE`] with [`DblError::Engine`]: it is an engine failure
+    /// whose friendly message names the missing library and the packages to
+    /// install. The payload is built from a fixed package table plus a sanitised
+    /// soname, so [`DblError::user_message`] stays safe to display. Boxed to keep
+    /// `DblError` small.
+    #[error("{}", crate::engine::shlib::library_missing_log_text(.0))]
+    EngineLibraryMissing(Box<MissingLibraries>),
+
     /// Credential storage failed.
     #[error("secret storage error: {reason}")]
     Secret {
@@ -206,7 +233,7 @@ impl DblError {
             Self::Io { .. } => CODE_IO,
             Self::Network { .. } => CODE_NETWORK,
             Self::Storage { .. } => CODE_STORAGE,
-            Self::Engine { .. } => CODE_ENGINE,
+            Self::Engine { .. } | Self::EngineLibraryMissing(_) => CODE_ENGINE,
             Self::Secret { .. } => CODE_SECRET,
             Self::Unsupported { .. } => CODE_UNSUPPORTED,
             Self::Cancelled { .. } => CODE_CANCELLED,
@@ -223,6 +250,15 @@ impl DblError {
     /// The text is static per variant: it never embeds a password, a token or
     /// any other field the caller passed in.
     pub fn user_message(&self) -> String {
+        if let Self::EngineLibraryMissing(missing) = self {
+            return crate::strings::engine_library_missing(
+                missing.engine,
+                &missing.libraries.join(", "),
+                &missing.debian_packages.join(" "),
+                &missing.fedora_packages.join(" "),
+                missing.doc,
+            );
+        }
         let text = match self {
             Self::InvalidInput { .. } => crate::strings::ERR_INVALID_INPUT,
             Self::NotFound { .. } => crate::strings::ERR_NOT_FOUND,
@@ -235,6 +271,7 @@ impl DblError {
             Self::Network { .. } => crate::strings::ERR_NETWORK,
             Self::Storage { .. } => crate::strings::ERR_STORAGE,
             Self::Engine { .. } => crate::strings::ERR_ENGINE,
+            Self::EngineLibraryMissing(_) => crate::strings::ERR_ENGINE,
             Self::Secret { .. } => crate::strings::ERR_SECRET,
             Self::Unsupported { .. } => crate::strings::ERR_UNSUPPORTED,
             Self::Cancelled { .. } => crate::strings::ERR_CANCELLED,
@@ -363,6 +400,35 @@ mod tests {
             CODE_RUNTIME_REMOVAL => strings::ERR_RUNTIME_REMOVAL.into(),
             other => panic!("unnamed code {other}"),
         }
+    }
+
+    #[test]
+    fn a_missing_library_keeps_the_engine_code_and_names_the_fix() {
+        let err = DblError::EngineLibraryMissing(Box::new(MissingLibraries {
+            engine: "MongoDB",
+            libraries: vec!["libcurl.so.4".into()],
+            debian_packages: vec!["libcurl4".into(), "libssl3".into()],
+            fedora_packages: vec!["libcurl".into(), "openssl-libs".into()],
+            doc: Some("docs/install/mongodb.md"),
+            detail: "mongod: error while loading shared libraries: libcurl.so.4".into(),
+        }));
+        assert_eq!(err.code(), CODE_ENGINE);
+        assert!(
+            err.diagnostic()
+                .starts_with("[DBL-4001] MongoDB cannot start")
+        );
+        let text = err.user_message();
+        assert!(text.contains("libcurl.so.4"), "{text}");
+        assert!(text.contains("sudo apt install libcurl4 libssl3"), "{text}");
+        assert!(
+            text.contains("sudo dnf install libcurl openssl-libs"),
+            "{text}"
+        );
+        assert!(text.contains("docs/install/mongodb.md"), "{text}");
+        assert!(
+            err.to_string()
+                .contains("error while loading shared libraries")
+        );
     }
 
     #[test]

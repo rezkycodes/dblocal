@@ -13,6 +13,7 @@ mod harness;
 mod harness_assert;
 mod harness_fakes;
 mod lifecycle;
+mod loader_failure;
 mod mutations;
 mod port_sync;
 mod races;

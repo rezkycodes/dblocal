@@ -27,7 +27,8 @@ pub use mariadb::{
 };
 pub use mongodb::{
     MongodbAdapter, admin_target as mongodb_admin_target, cpu_supports_mongodb,
-    prepare_run as prepare_mongodb_run, probe_hello as mongodb_probe_hello,
+    loader_failure as mongodb_loader_failure, prepare_run as prepare_mongodb_run,
+    probe_hello as mongodb_probe_hello,
 };
 pub use mysql::{
     Handshake as MysqlHandshake, MysqlAdapter,

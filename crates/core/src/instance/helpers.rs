@@ -115,7 +115,7 @@ fn failure_for(inner: &Inner, instance: &Instance) -> Option<FailureInfo> {
     let diagnosis = diagnose(inner, instance.engine(), &tail.join("\n"));
     Some(failure_info(
         crate::error::CODE_ENGINE,
-        crate::strings::ERR_ENGINE.to_owned(),
+        engine_failure_message(instance.engine(), &tail),
         diagnosis,
         tail,
     ))
@@ -594,6 +594,30 @@ pub(crate) fn failure_info(
         log_tail,
         restore_available: false,
     }
+}
+
+/// Replaces a generic engine failure with a specific, actionable one when the
+/// engine's log tail shows it could not load a shared library.
+///
+/// Only a plain [`DblError::Engine`] is refined; every other error, and every
+/// tail without the loader's line (port in use, permissions, ...), is returned
+/// unchanged.
+pub(crate) fn refine_engine_error(engine: EngineKey, err: DblError, tail: &[String]) -> DblError {
+    if !matches!(err, DblError::Engine { .. }) || engine != EngineKey::Mongodb {
+        return err;
+    }
+    crate::engine::mongodb_loader_failure(&tail.join("\n")).unwrap_or(err)
+}
+
+/// The friendly message for an engine that died, from its log tail.
+///
+/// The generic engine sentence, unless the tail shows a missing system library,
+/// in which case it names the library and the packages to install.
+pub(crate) fn engine_failure_message(engine: EngineKey, tail: &[String]) -> String {
+    let generic = DblError::Engine {
+        reason: "the engine process ended".to_owned(),
+    };
+    refine_engine_error(engine, generic, tail).user_message()
 }
 
 /// Engine-specific diagnosis for raw start output.
