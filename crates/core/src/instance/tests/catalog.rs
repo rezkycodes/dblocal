@@ -253,27 +253,64 @@ fn a_failed_refresh_keeps_the_working_catalog() {
 }
 
 #[test]
-fn a_catalog_inside_the_ttl_is_not_refreshed_without_force() {
-    let fetcher = AlwaysFails {
+fn a_fresh_install_fetches_the_catalog_without_force() {
+    // A fresh install has no cache; the bundled snapshot is stamped
+    // `UNIX_EPOCH`, so a non-forced refresh must reach out at once. Before the
+    // fix the bundled snapshot was stamped `now` and this fetched nothing.
+    use std::sync::atomic::AtomicUsize;
+    #[derive(Clone)]
+    struct Counts {
+        calls: Arc<AtomicUsize>,
+    }
+    impl CatalogFetcher for Counts {
+        async fn fetch(&self, _url: &str, _etag: Option<&str>) -> Result<RefreshOutcome> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Err(crate::DblError::Network {
+                reason: "offline on purpose".to_owned(),
+            })
+        }
+    }
+    let fetcher = Counts {
         calls: Arc::new(AtomicUsize::new(0)),
     };
     let calls = Arc::clone(&fetcher.calls);
     let h = Harness::with_options(EngineKey::Postgresql, move |options| {
         options.catalog_fetcher = Some(Arc::new(fetcher));
     });
-    // The bundled snapshot is loaded with `fetched_at = now`, so it is inside
-    // the TTL even though its status says "stale": a non-forced refresh must
-    // therefore do nothing, which is the `F-CAT-01` AC2 rule (refresh at most
-    // once per TTL).
     let (_op, run) = h.run_call(|| h.service.refresh_catalog(false));
     assert!(
         matches!(run.result(), Some(Ok(()))),
-        "refresh: {:?}",
+        "a failed refresh stays silent: {:?}",
         run.result()
     );
-    assert_eq!(calls.load(Ordering::SeqCst), 0, "no refresh inside the TTL");
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "a fresh install must fetch the online catalog without force"
+    );
+}
 
-    // With `force`, the same call does reach out exactly once.
+#[test]
+fn a_catalog_inside_the_ttl_is_not_refreshed_without_force() {
+    #[derive(Clone)]
+    struct NotModified {
+        calls: Arc<AtomicUsize>,
+    }
+    impl CatalogFetcher for NotModified {
+        async fn fetch(&self, _url: &str, _etag: Option<&str>) -> Result<RefreshOutcome> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(RefreshOutcome::NotModified)
+        }
+    }
+    let fetcher = NotModified {
+        calls: Arc::new(AtomicUsize::new(0)),
+    };
+    let calls = Arc::clone(&fetcher.calls);
+    let h = Harness::with_options(EngineKey::Postgresql, move |options| {
+        options.catalog_fetcher = Some(Arc::new(fetcher));
+    });
+    // Fill the TTL once with a forced refresh; after that a non-forced refresh
+    // must do nothing, which is the `F-CAT-01` AC2 rule (at most once per TTL).
     let (_op, run) = h.run_call(|| h.service.refresh_catalog(true));
     assert!(
         matches!(run.result(), Some(Ok(()))),
@@ -285,6 +322,14 @@ fn a_catalog_inside_the_ttl_is_not_refreshed_without_force() {
         1,
         "a forced refresh runs once"
     );
+
+    let (_op, run) = h.run_call(|| h.service.refresh_catalog(false));
+    assert!(
+        matches!(run.result(), Some(Ok(()))),
+        "refresh: {:?}",
+        run.result()
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "no refresh inside the TTL");
 }
 
 #[test]
