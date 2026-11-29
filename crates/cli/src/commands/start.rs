@@ -137,9 +137,7 @@ fn wait_cross_process(ctx: &mut Ctx<'_>, id: &InstanceId, timeout: Duration) -> 
                                     ctx.err,
                                     &messages::code_line(&failure.code, &failure.message),
                                 );
-                                if let Some(line) =
-                                    messages::diagnosis_output(failure.diagnosis)
-                                {
+                                if let Some(line) = messages::diagnosis_output(failure.diagnosis) {
                                     output::stderr_line(ctx.err, &line);
                                 }
                             }

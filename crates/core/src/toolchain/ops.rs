@@ -928,11 +928,21 @@ mod tests {
         )
     }
 
-    fn service_with_catalog(doc: &str, generated_at: SystemTime) -> (ToolchainService, tempfile::TempDir) {
+    fn service_with_catalog(
+        doc: &str,
+        generated_at: SystemTime,
+    ) -> (ToolchainService, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tmp");
         let paths = ToolchainPaths::with_root(dir.path());
         let (catalog, skips) = parse_catalog(doc).expect("parse");
-        let state = CatalogState::new(catalog, doc, CatalogStatus::Stale, None, generated_at, skips);
+        let state = CatalogState::new(
+            catalog,
+            doc,
+            CatalogStatus::Stale,
+            None,
+            generated_at,
+            skips,
+        );
         let svc = ToolchainService::new(paths, dir.path()).with_catalog(state);
         (svc, dir)
     }
@@ -944,8 +954,10 @@ mod tests {
         // stale snapshot and become fresh.
         let fetcher = RecordFetcher::default();
         let calls = std::sync::Arc::clone(&fetcher.0);
-        let (mut svc, _dir) =
-            service_with_catalog(&doc_with_source("https://example.test/toolchains-v1.json"), SystemTime::UNIX_EPOCH);
+        let (mut svc, _dir) = service_with_catalog(
+            &doc_with_source("https://example.test/toolchains-v1.json"),
+            SystemTime::UNIX_EPOCH,
+        );
         let status = svc.refresh_catalog(&fetcher, false).await;
         assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
         assert_eq!(status, CatalogStatus::Fresh);
@@ -959,7 +971,11 @@ mod tests {
         let calls = std::sync::Arc::clone(&fetcher.0);
         let (mut svc, _dir) = service_with_catalog(&doc_with_source(""), SystemTime::UNIX_EPOCH);
         let status = svc.refresh_catalog(&fetcher, false).await;
-        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0, "no fetch without a source");
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "no fetch without a source"
+        );
         assert_eq!(status, CatalogStatus::Stale);
     }
 }

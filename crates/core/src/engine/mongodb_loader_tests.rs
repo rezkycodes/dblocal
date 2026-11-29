@@ -119,8 +119,7 @@ fn bootstrap_stdout_is_captured_to_its_own_file() {
     );
     let _ = bootstrap_first_user(&ctx, &SecretString::from("pw"), &logs, &run)
         .expect_err("a fake mongod never becomes ready");
-    let stdout_text =
-        std::fs::read_to_string(logs.join(BOOTSTRAP_STDOUT_FILE)).unwrap_or_default();
+    let stdout_text = std::fs::read_to_string(logs.join(BOOTSTRAP_STDOUT_FILE)).unwrap_or_default();
     assert!(
         stdout_text.contains("Shuffling initializers"),
         "bootstrap stdout must be captured, not printed: {stdout_text:?}"

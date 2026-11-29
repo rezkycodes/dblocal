@@ -553,7 +553,12 @@ mod tests {
 
         assert_eq!(
             fetcher.urls(),
-            vec![crate::catalog::bundled_snapshot().expect("bundled").source_url().to_owned()],
+            vec![
+                crate::catalog::bundled_snapshot()
+                    .expect("bundled")
+                    .source_url()
+                    .to_owned()
+            ],
             "the refresh URL must be the bundled trust root, never a fetched source_url"
         );
     }

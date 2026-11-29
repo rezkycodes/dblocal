@@ -689,10 +689,9 @@ fn message_helpers_carry_their_codes() {
         "diagnosis: status"
     );
     // An `unknown` diagnosis prints nothing; every known one still prints.
-    assert!(crate::messages::diagnosis_output(
-        dblocal_core::model::StartFailure::Unknown
-    )
-    .is_none());
+    assert!(
+        crate::messages::diagnosis_output(dblocal_core::model::StartFailure::Unknown).is_none()
+    );
     for known in [
         dblocal_core::model::StartFailure::PortInUse,
         dblocal_core::model::StartFailure::DataDirVersionMismatch,

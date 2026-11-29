@@ -380,9 +380,7 @@ fn start_failure_reports_a_known_diagnosis_and_exits_4() {
         spec("conflict", EngineKey::Valkey, "8.1.0", 6379),
         InstanceStatus::Stopped,
     );
-    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::PortInUse {
-        port: 6379,
-    });
+    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::PortInUse { port: 6379 });
     let (code, _o, err) = run_cmd(
         &svc,
         &Command::Start {
