@@ -978,3 +978,91 @@ fn the_runtime_remove_control_is_named_after_its_runtime() {
         "the label must name the engine and version: {label}"
     );
 }
+
+#[test]
+fn mongodb_view_model_helpers_cover_monogram_name_system_dbs_versions_and_runtime() {
+    assert_eq!(engine_monogram(EngineKey::Mongodb), "MG");
+    assert_eq!(suggested_name(EngineKey::Mongodb, "9.0.8"), "mongodb-9");
+    assert_eq!(suggested_name(EngineKey::Mongodb, "8.0.38"), "mongodb-8");
+    assert_eq!(suggested_name(EngineKey::Mongodb, "7.0.48"), "mongodb-7");
+
+    for sys in ["admin", "local", "config"] {
+        assert!(
+            is_system_database(EngineKey::Mongodb, sys),
+            "MongoDB system database {sys} must not be droppable from the UI"
+        );
+    }
+    assert!(!is_system_database(EngineKey::Mongodb, "app"));
+    assert!(!is_system_database(EngineKey::Mongodb, "postgres"));
+    assert!(is_system_database(EngineKey::Postgresql, "postgres"));
+
+    let entry = dblocal_core::service::EngineEntry {
+        engine: EngineKey::Mongodb,
+        available: true,
+        unavailable_reason: None,
+        versions: vec![
+            dblocal_core::service::VersionEntry {
+                version: "9.0.8".to_owned(),
+                line: "9.0".to_owned(),
+                eol: false,
+                status: None,
+                installed: false,
+                size_bytes: 155_676_415,
+            },
+            dblocal_core::service::VersionEntry {
+                version: "8.0.38".to_owned(),
+                line: "8.0".to_owned(),
+                eol: false,
+                status: None,
+                installed: false,
+                size_bytes: 105_803_472,
+            },
+            dblocal_core::service::VersionEntry {
+                version: "8.0.37".to_owned(),
+                line: "8.0".to_owned(),
+                eol: false,
+                status: None,
+                installed: false,
+                size_bytes: 105_000_000,
+            },
+            dblocal_core::service::VersionEntry {
+                version: "7.0.48".to_owned(),
+                line: "7.0".to_owned(),
+                eol: false,
+                status: None,
+                installed: false,
+                size_bytes: 87_260_049,
+            },
+        ],
+    };
+    let latest = picker_versions(&entry, dblocal_core::catalog::VersionFilter::LatestOnly);
+    let latest: Vec<&str> = latest.iter().map(|v| v.version.as_str()).collect();
+    assert_eq!(latest, vec!["9.0.8", "8.0.38", "7.0.48"]);
+    let all = picker_versions(&entry, dblocal_core::catalog::VersionFilter::All);
+    let all: Vec<&str> = all.iter().map(|v| v.version.as_str()).collect();
+    assert_eq!(all, vec!["9.0.8", "8.0.38", "8.0.37", "7.0.48"]);
+
+    let rt = dblocal_core::model::Runtime::new(
+        "mongodb-8.0.38-x86_64",
+        EngineKey::Mongodb,
+        "8.0.38",
+        dblocal_core::platform::Arch::X86_64,
+        std::path::PathBuf::from("/runtimes/mongodb/8.0.38/x86_64"),
+        245 * 1024 * 1024,
+        std::time::SystemTime::UNIX_EPOCH,
+        dblocal_core::model::RuntimeState::Installed,
+    );
+    let row = runtime_row(&rt, &[]);
+    assert!(row.title.contains("MongoDB") && row.title.contains("8.0.38"));
+    assert!(
+        row.size.contains("MB"),
+        "a large runtime lists its size (F-RTM-04 AC1): {}",
+        row.size
+    );
+    assert_eq!(
+        row.usage,
+        strings::UI_RUNTIME_UNUSED,
+        "the usage cell still says unused"
+    );
+    assert!(row.unused);
+}

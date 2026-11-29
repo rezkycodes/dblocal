@@ -95,7 +95,7 @@ pub fn can_delete(status: InstanceStatus) -> bool {
     matches!(status, InstanceStatus::Stopped | InstanceStatus::Failed)
 }
 
-/// Two-letter monogram the engine badge draws (`PG`, `MY`, `MA`, `VK`, `RD`, `RF`).
+/// Two-letter monogram the engine badge draws (`PG`, `MY`, `MA`, `VK`, `RD`, `RF`, `MG`).
 pub fn engine_monogram(engine: EngineKey) -> &'static str {
     match engine {
         EngineKey::Postgresql => "PG",
@@ -104,7 +104,16 @@ pub fn engine_monogram(engine: EngineKey) -> &'static str {
         EngineKey::Valkey => "VK",
         EngineKey::Redis => "RD",
         EngineKey::Rustfs => "RF",
+        EngineKey::Mongodb => "MG",
         _ => "??",
+    }
+}
+
+/// Whether `name` is a built-in system database that the UI refuses to drop.
+pub fn is_system_database(engine: EngineKey, name: &str) -> bool {
+    match engine {
+        EngineKey::Mongodb => matches!(name, "admin" | "local" | "config"),
+        _ => matches!(name, "postgres" | "template0" | "template1"),
     }
 }
 
@@ -552,6 +561,8 @@ pub struct RuntimeRow {
     pub unused: bool,
     /// The right-hand cell text.
     pub usage: String,
+    /// Disk footprint, formatted (`F-RTM-04` AC1: an unused runtime lists its size).
+    pub size: String,
 }
 
 /// The accessible name of a runtime row's remove control: the action plus the
@@ -580,6 +591,7 @@ pub fn runtime_row(runtime: &Runtime, instances: &[InstanceView]) -> RuntimeRow 
         users,
         unused,
         usage,
+        size: format_bytes(runtime.size_bytes()),
     }
 }
 
@@ -696,6 +708,7 @@ pub fn suggested_name(engine: EngineKey, version: &str) -> String {
         EngineKey::Valkey => "valkey",
         EngineKey::Redis => "redis",
         EngineKey::Rustfs => "rustfs",
+        EngineKey::Mongodb => "mongodb",
         _ => "instance",
     };
     let major = version.split('.').next().unwrap_or(version);

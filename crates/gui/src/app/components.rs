@@ -41,6 +41,7 @@ pub fn engine_colour(engine: EngineKey, theme: &Theme) -> Hsla {
         EngineKey::Valkey => theme.danger,
         EngineKey::Redis => theme.danger,
         EngineKey::Rustfs => theme.info,
+        EngineKey::Mongodb => theme.success,
         _ => theme.muted_foreground,
     }
 }

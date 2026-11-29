@@ -264,7 +264,7 @@ impl Workspace {
             let id_name = name.clone();
             let id_delete = view.id.clone();
             let id_del_name = name.clone();
-            let is_system = matches!(name.as_str(), "postgres" | "template0" | "template1");
+            let is_system = format::is_system_database(view.engine, &name);
             table = table.child(
                 h_flex()
                     .id(SharedString::from(row.clone()))
