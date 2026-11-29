@@ -202,7 +202,7 @@ fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
     // A create op is registered by the dialog before it finishes.
     let create_op = OperationId::new("op-create");
     view.update(cx, |this, cx| {
-        this.create_ops.insert(create_op.clone());
+        this.register_create_operation(create_op.clone());
         this.apply_event_with_cx(
             UiEvent::OperationFinished {
                 id: create_op.clone(),
@@ -240,6 +240,63 @@ fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
         title(&view, cx),
         Some(dblocal_core::strings::UI_FAILURE_DETAIL_TITLE),
         "a failed start must keep 'could not start'"
+    );
+}
+
+/// `OperationFinished` is not ordered against the `bg()` continuation of
+/// `submit_create`. When a fast failure (such as a missing-library preflight)
+/// arrives before `register_create_operation` runs, the notice must stay on
+/// screen, switch its heading to "could not be created", and not leak the id
+/// into `create_ops`.
+#[gpui_kit::test]
+fn failed_create_arriving_before_registration_keeps_the_create_notice(cx: &mut TestAppContext) {
+    let (view, _service, cx) = fixture(cx);
+    let hint = dblocal_core::strings::engine_library_missing(
+        "MongoDB",
+        "libcurl.so.4",
+        "libcurl4 libssl3",
+        "libcurl openssl-libs",
+        Some("docs/install/mongodb.md"),
+    );
+    let create_op = OperationId::new("op-create-fast-fail");
+
+    // Event arrives first, before the submit continuation registers the id.
+    view.update(cx, |this, cx| {
+        this.apply_event_with_cx(
+            UiEvent::OperationFinished {
+                id: create_op.clone(),
+                result: Err(UserFacingError::new(
+                    dblocal_core::error::CODE_ENGINE,
+                    hint.clone(),
+                )),
+            },
+            cx,
+        );
+    });
+    cx.run_until_parked();
+
+    // Then the submit continuation registers the create operation.
+    view.update(cx, |this, _| {
+        this.register_create_operation(create_op.clone());
+    });
+
+    let notice = view.read_with(cx, |this, _| {
+        this.failure_notice()
+            .map(|(title, code, message)| (title.to_owned(), code.to_owned(), message.to_owned()))
+    });
+    assert_eq!(
+        notice,
+        Some((
+            dblocal_core::strings::UI_FAILURE_CREATE_TITLE.to_owned(),
+            dblocal_core::error::CODE_ENGINE.to_owned(),
+            hint,
+        )),
+        "the late registration must keep the notice and head it 'could not be created'"
+    );
+    let leaked = view.read_with(cx, |this, _| this.create_ops.contains(&create_op));
+    assert!(
+        !leaked,
+        "an operation that already finished must not stay in create_ops"
     );
 }
 

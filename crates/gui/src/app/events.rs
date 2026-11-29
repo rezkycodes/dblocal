@@ -40,6 +40,7 @@ impl Workspace {
                     self.last_failure_mirror = Some(err.clone());
                     if crate::format::names_a_fix(err) {
                         self.failure_notice = Some(super::failure_notice::FailureNotice {
+                            operation: id,
                             error: err.clone(),
                             kind: if was_create {
                                 super::failure_notice::FailureKind::Create

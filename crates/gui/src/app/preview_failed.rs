@@ -54,6 +54,7 @@ impl Workspace {
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
         workspace.failure_notice = Some(super::failure_notice::FailureNotice {
+            operation: dblocal_core::service::OperationId::new("preview-create"),
             error: UserFacingError::new(
                 dblocal_core::error::CODE_ENGINE,
                 missing_libcurl_message(),

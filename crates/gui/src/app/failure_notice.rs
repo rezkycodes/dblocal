@@ -6,7 +6,7 @@
 //! The heading follows the operation: a failed create says "could not be
 //! created", a failed start/restart says "could not start".
 
-use dblocal_core::service::UserFacingError;
+use dblocal_core::service::{OperationId, UserFacingError};
 use dblocal_core::strings;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
@@ -39,6 +39,9 @@ impl FailureKind {
 /// heading matches the verb ("could not be created" vs "could not start").
 #[derive(Debug, Clone)]
 pub(crate) struct FailureNotice {
+    /// The operation that failed, used to reconcile a create registration that
+    /// arrives after `OperationFinished`.
+    pub operation: OperationId,
     /// The failure the service reported.
     pub error: UserFacingError,
     /// Which operation produced it.
@@ -101,6 +104,23 @@ impl Workspace {
             notice.error.code.as_str(),
             notice.error.message.as_str(),
         ))
+    }
+
+    /// Records that `op` was started by the create dialog.
+    ///
+    /// `OperationFinished` is not ordered against the `bg()` continuation that
+    /// returns `op`: if the failure notice for `op` already arrived, re-title
+    /// it as a failed create instead of leaking `op` into `create_ops`.
+    pub(crate) fn register_create_operation(&mut self, op: OperationId) {
+        if let Some(notice) = self
+            .failure_notice
+            .as_mut()
+            .filter(|notice| notice.operation == op)
+        {
+            notice.kind = FailureKind::Create;
+        } else {
+            self.create_ops.insert(op);
+        }
     }
 
     /// Closes the notice.

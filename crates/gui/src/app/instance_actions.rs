@@ -647,6 +647,10 @@ impl Workspace {
         let Some(form) = self.create.take() else {
             return;
         };
+        // A new attempt starts: clear the previous attempt's notice before the
+        // background call so a fast failure on this attempt is never wiped by
+        // its own continuation.
+        self.failure_notice = None;
         let draft = CreateDraft {
             engine: form.engine,
             version: form.version.clone(),
@@ -673,13 +677,11 @@ impl Workspace {
                     this.state.downloads.push(submitted.download);
                     // Remember this operation was a create so a later failure
                     // titles itself "could not be created", not "could not start".
-                    this.create_ops.insert(submitted.operation.clone());
+                    this.register_create_operation(submitted.operation);
                     // `F1`: the dialog closed by confirming; return the keyboard
                     // to the opener (or the root) so `ctrl-n`/`ctrl-k` keep
                     // working without a mouse click.
                     this.finish_create_overlay();
-                    // A new attempt starts: the last one's notice is stale.
-                    this.failure_notice = None;
                     cx.notify();
                 }
                 Err(create_submit::SubmitError::Invalid(message)) => {
