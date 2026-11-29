@@ -42,6 +42,10 @@ pub const BIND: &str = "127.0.0.1";
 /// WiredTiger cache size, in GiB, the smallest mongod accepts.
 pub const WIREDTIGER_CACHE_GB: &str = "0.25";
 /// Doc page named in the missing-library message.
+///
+/// The shared-library preflight runs on Linux only, so the pointer exists there
+/// alone; other platforms have no loader to fail this way.
+#[cfg(target_os = "linux")]
 pub const INSTALL_DOC: &str = "docs/install/mongodb.md";
 /// File (inside the instance log directory) that keeps the bootstrap mongod's
 /// stderr, so a loader failure is parsed and also stays on disk.
