@@ -90,3 +90,19 @@ fn a_hostile_library_name_is_never_echoed_into_the_message() {
                   cannot open shared object file";
     assert!(loader_failure(output).is_none());
 }
+
+/// The instance directory, stderr file included, is removed when a create is
+/// rolled back, so a failed bootstrap passes mongod's stderr on to ours.
+#[test]
+fn the_loader_line_is_passed_on_after_a_failed_bootstrap() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join(BOOTSTRAP_STDERR_FILE);
+    std::fs::write(&path, format!("{LOADER_LINE}\n")).expect("stderr file");
+    let mut seen = Vec::new();
+    forward_stderr(&path, &mut seen);
+    assert_eq!(String::from_utf8_lossy(&seen), format!("{LOADER_LINE}\n"));
+
+    let mut nothing = Vec::new();
+    forward_stderr(&dir.path().join("absent"), &mut nothing);
+    assert!(nothing.is_empty());
+}

@@ -262,6 +262,9 @@ fn bootstrap_first_user(
         // Never leave the temporary process behind on any failure path.
         let _ = child.kill();
         let _ = child.wait();
+        // The rollback removes this file with the instance, so the user would
+        // otherwise never see mongod's own words.
+        forward_stderr(&stderr_path, &mut std::io::stderr());
     }
     result
 }
@@ -400,6 +403,13 @@ fn bootstrap_stderr(path: &Path) -> std::process::Stdio {
     std::fs::File::create(path)
         .map(std::process::Stdio::from)
         .unwrap_or_else(|_| std::process::Stdio::null())
+}
+
+/// Copies what the bootstrap mongod wrote to stderr into `out`, best-effort.
+fn forward_stderr(path: &Path, out: &mut impl std::io::Write) {
+    if let Ok(bytes) = std::fs::read(path) {
+        let _ = out.write_all(&bytes);
+    }
 }
 
 /// The bootstrap's log tail followed by what mongod wrote to stderr.

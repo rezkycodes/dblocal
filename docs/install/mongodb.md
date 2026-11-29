@@ -17,8 +17,9 @@ links two libraries:
 If either is missing, `dblocal create` and every start stop with a plain-English
 message (`[DBL-4001] MongoDB cannot start because the system library
 libcurl.so.4 is missing. ...`) that names the library and the packages, instead
-of a raw dynamic-loader error. The loader's own line stays in the log. Install
-the packages and try again:
+of a raw dynamic-loader error. If `mongod` itself prints a loader error, its
+line stays in the instance log; a failed create removes that log, so the line is
+printed to standard error. Install the packages and try again:
 
 ```sh
 # Debian / Ubuntu
