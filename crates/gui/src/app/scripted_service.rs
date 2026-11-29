@@ -317,7 +317,7 @@ impl ScriptedService {
     /// Tests that need an engine the default cast does not have (MongoDB, whose
     /// create-database path also asks for an initial collection) use this so
     /// every other fixture keeps its two-instance shape.
-    pub(crate) fn with_extra(extra: Vec<(EngineKey, &str)>) -> Self {
+    pub(crate) fn with_extra(extra: Vec<(EngineKey, String)>) -> Self {
         let mut instances = Vec::new();
         for (name, status) in [
             ("pg-run", InstanceStatus::Running),

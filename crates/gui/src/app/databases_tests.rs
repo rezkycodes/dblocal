@@ -146,7 +146,7 @@ fn create_database_sends_a_valid_name(cx: &mut TestAppContext) {
 /// seam instead of silently dropping it.
 #[gpui_kit::test]
 fn creating_a_mongodb_database_passes_the_initial_collection(cx: &mut TestAppContext) {
-    let (view, service, cx) = fixture_with(cx, vec![(EngineKey::Mongodb, "8.0.38")]);
+    let (view, service, cx) = fixture_with(cx, vec![(EngineKey::Mongodb, "8.0.38".to_owned())]);
     let id = service.id_of(EngineKey::Mongodb);
     open_databases_for(&view, &id, cx);
     set_db_name(&view, "shop_db", cx);

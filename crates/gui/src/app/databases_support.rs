@@ -17,25 +17,25 @@ use crate::app::scripted_service::ScriptedService;
 use crate::app::{InnerTab, Workspace};
 
 /// A workspace on the scriptable service, parked after its first read.
-pub(crate) fn fixture<'a>(
-    cx: &'a mut TestAppContext,
+pub(crate) fn fixture(
+    cx: &mut TestAppContext,
 ) -> (
     gpui_kit::Entity<Workspace>,
     ScriptedService,
-    &'a mut gpui_kit::VisualTestContext,
+    &mut gpui_kit::VisualTestContext,
 ) {
     fixture_with(cx, Vec::new())
 }
 
 /// The same fixture with extra running instances, for engines whose admin path
 /// differs from PostgreSQL's (MongoDB asks for an initial collection).
-pub(crate) fn fixture_with<'a>(
-    cx: &'a mut TestAppContext,
-    extra: Vec<(dblocal_core::model::EngineKey, &'static str)>,
+pub(crate) fn fixture_with(
+    cx: &mut TestAppContext,
+    extra: Vec<(dblocal_core::model::EngineKey, String)>,
 ) -> (
     gpui_kit::Entity<Workspace>,
     ScriptedService,
-    &'a mut gpui_kit::VisualTestContext,
+    &mut gpui_kit::VisualTestContext,
 ) {
     cx.update(gpui_kit::init);
     cx.update(crate::theme::init);
