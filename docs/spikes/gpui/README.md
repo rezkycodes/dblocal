@@ -18,7 +18,7 @@
 Prototype: `spikes/gpui/` (standalone `[workspace]`, pins `gpui-pre =0.3.12`, `gpui-component =0.10.0`, `tray-icon` not linked on Linux — `ksni` is used instead). UI direction follows `docs/design/UI-DIRECTION.md` (read-only, not copied):
 
 - **Title bar:** custom client-side bar (`TitleBar::title_bar_options`, window controls drawn on Linux/Windows; macOS would use native traffic lights) with app name, "New instance", and `Ctrl+K` hint.
-- **Left dock (instances):** grouped by engine (PostgreSQL, MySQL, MariaDB, Valkey). Each row shows a status dot **plus** a text label (`running`/`stopped`/`failed`), name, version and port. Footer "New instance". Fake data.
+- **Left dock (instances):** grouped by engine (PostgreSQL, MySQL, MariaDB, Valkey). Each row shows a status dot **plus** a text label (`running`/`stopped`/`failed`), name, version and port. Fake data. (The spike's footer "New instance" button was dropped from the product; see `docs/design/UI-DIRECTION.md`.)
 - **Centre pane:** tab bar (one tab per opened instance, status dot in tab) and inner tabs **Overview** / **Logs**. Welcome state with "Create your first instance".
 - **Bottom status bar:** running/total count, catalog freshness (`Fresh`), downloads item that opens a popover with progress, tray availability, version.
 - **Command palette:** `Ctrl+K` / `Ctrl+Shift+P` (`Cmd` on macOS), keyboard-navigable action list (open instance, start/stop, copy URI, new instance), rendered as an overlay with `Escape`/arrows/Enter handling. (gpui-component ships `Command`/`CommandState` for a full filterable palette; this spike uses a lightweight overlay list to keep focus on the shell/measurement work — `Command` is the drop-in replacement noted in the widget table.)

@@ -971,9 +971,9 @@ fn renders_dock_with_runtime_remove_controls_in_both_themes() {
         assert!(chrome > 5000, "{name}: dock column not painted ({chrome})");
         // The control column: right of the chip, inside the dock padding.
         let band = |centre: u32| (232, centre - 11, 258, centre + 11);
-        let used_first = strong_ink(&frame, band(683), sidebar, 12);
-        let unused = strong_ink(&frame, band(713), sidebar, 12);
-        let used_last = strong_ink(&frame, band(743), sidebar, 12);
+        let used_first = strong_ink(&frame, band(713), sidebar, 12);
+        let unused = strong_ink(&frame, band(743), sidebar, 12);
+        let used_last = strong_ink(&frame, band(773), sidebar, 12);
         eprintln!("{name} remove glyph ink: used={used_first} unused={unused} used={used_last}");
         assert!(
             unused > 2000,
@@ -1001,7 +1001,7 @@ fn the_dock_runtime_rows_hold_at_the_minimum_window_width() {
         LOGICAL_H,
     );
     let sidebar = dark_sidebar();
-    let band = (232u32, 713 - 11, 258u32, 713 + 11);
+    let band = (232u32, 743 - 11, 258u32, 743 + 11);
     let reference = strong_ink(&wide, band, sidebar, 12);
     let at_min = strong_ink(&narrow, band, sidebar, 12);
     eprintln!("DOCK-900 trash ink: wide={reference} min={at_min}");

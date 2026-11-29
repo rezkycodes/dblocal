@@ -47,6 +47,9 @@ mod delete_dialog;
 mod design;
 mod dialog_focus;
 mod dock;
+#[cfg(test)]
+#[path = "app/dock_layout_tests.rs"]
+mod dock_layout_tests;
 mod events;
 mod failure_notice;
 mod instance_actions;
