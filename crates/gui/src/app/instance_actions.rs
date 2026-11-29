@@ -397,6 +397,16 @@ impl Workspace {
         // dialog, so the trap is active at once).
         self.begin_modal(window, cx);
         name_input.update(cx, |state, cx| state.focus(window, cx));
+        // Refresh-if-stale on this user event: a GUI that stays open past the
+        // TTL gets a refresh without a timer (F-CAT-01 AC2). The service honours
+        // the TTL, so this is a no-op while the snapshot is fresh; a fetch that
+        // changes it emits `CatalogUpdated`, which re-reads and re-renders the
+        // pill.
+        let service = self.service.clone();
+        self.bg(cx, move || {
+            let _ = service.refresh_catalog(false);
+            move |_: &mut Workspace, _: &mut Context<Workspace>| {}
+        });
         // Port suggestion is a service call; do it in background.
         let service = self.service.clone();
         self.bg(cx, move || {
