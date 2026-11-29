@@ -166,6 +166,8 @@ mod focus_ring;
 mod frame;
 #[path = "render/log_rows.rs"]
 mod log_rows;
+#[path = "render/mongodb.rs"]
+mod mongodb;
 #[path = "render/palette_panel.rs"]
 mod palette_panel;
 #[path = "render/toolchains.rs"]

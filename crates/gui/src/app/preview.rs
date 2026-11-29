@@ -646,6 +646,40 @@ impl Workspace {
         workspace
     }
 
+    /// Preview of the create modal with **MongoDB** selected on the Database tab,
+    /// so a render shows its icon, version list and the SSPL licence note.
+    pub fn preview_create_mongodb(
+        service: Arc<dyn DblService>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut workspace = Self::preview_create(service, window, cx);
+        workspace.choose_engine_action(dblocal_core::model::EngineKey::Mongodb, window, cx);
+        workspace
+    }
+
+    /// Preview of the create modal with MongoDB greyed for a CPU without AVX:
+    /// the card carries the no-AVX reason and cannot be chosen, exactly as
+    /// `apply_host_capabilities` produces it on such a host.
+    pub fn preview_create_mongodb_no_avx(
+        service: Arc<dyn DblService>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut workspace = Self::preview_create(service, window, cx);
+        if let Some(entry) = workspace
+            .catalog
+            .engines
+            .iter_mut()
+            .find(|entry| entry.engine == dblocal_core::model::EngineKey::Mongodb)
+        {
+            entry.available = false;
+            entry.unavailable_reason = Some(dblocal_core::catalog::UNAVAILABLE_NO_AVX.to_owned());
+        }
+        workspace.choose_category_action(crate::format::EngineCategory::Database, window, cx);
+        workspace
+    }
+
     /// Preview of the create modal on the Storage tab (RustFS with console checkbox).
     pub fn preview_create_storage(
         service: Arc<dyn DblService>,
