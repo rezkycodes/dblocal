@@ -50,8 +50,10 @@ pub const UNAVAILABLE_ON_PLATFORM: &str = "Not available on this platform";
 /// Reason shown when a CPU lacks the instruction set MongoDB's x86_64 build
 /// requires (AVX). The engine is otherwise available here; only this host cannot
 /// run it, so the card is greyed with this sentence, like Redis on Windows.
-pub const UNAVAILABLE_NO_AVX: &str =
-    "This CPU does not support AVX, which MongoDB's x86_64 build requires";
+///
+/// Kept short on purpose: the create dialog's engine card is narrow, and at the
+/// 900 px layout the text has to stay within two lines.
+pub const UNAVAILABLE_NO_AVX: &str = "Needs a CPU with AVX support";
 
 /// Host CPU capabilities the catalog view needs but the pure builder does not.
 ///
@@ -280,6 +282,19 @@ fn parse(tag: &str) -> Option<Version> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_no_avx_reason_fits_a_narrow_card_and_names_the_requirement() {
+        // About 22 characters fit on one line of the 218 px engine card; two
+        // lines is the budget at the 900 px layout.
+        const TWO_LINES: usize = 44;
+        assert!(
+            UNAVAILABLE_NO_AVX.len() <= TWO_LINES,
+            "{UNAVAILABLE_NO_AVX}"
+        );
+        assert!(UNAVAILABLE_NO_AVX.contains("AVX"));
+        assert!(UNAVAILABLE_NO_AVX.contains("CPU"));
+    }
+
     use super::*;
     use crate::model::{ArchiveFormat, CatalogSnapshot};
     use std::time::SystemTime;

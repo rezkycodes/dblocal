@@ -274,9 +274,10 @@ fn render_engine_cards(
                     )
                     .when_some(reason, |this, reason| {
                         this.child(
-                            Label::new(reason)
-                                .text_xs()
-                                .text_color(theme.muted_foreground),
+                            // The card is drawn at reduced opacity when disabled,
+                            // so the reason, the one thing the user needs, uses
+                            // the full-strength foreground, not the muted grey.
+                            Label::new(reason).text_xs().text_color(theme.foreground),
                         )
                     }),
             )
