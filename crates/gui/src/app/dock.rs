@@ -425,6 +425,13 @@ impl Workspace {
                             .flex_1()
                             .text_xs(),
                     )
+                    .child(
+                        Label::new(row.size.clone())
+                            .id(SharedString::from(format!("runtime-size-{index}")))
+                            .flex_none()
+                            .text_xs()
+                            .text_color(theme.muted_foreground),
+                    )
                     .child(usage)
                     .child(remove),
             );
