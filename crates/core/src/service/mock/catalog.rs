@@ -92,11 +92,23 @@ fn rows(engine: EngineKey) -> Vec<VersionRow> {
             eol: false,
             size_bytes: 112_388_130,
         }],
-        EngineKey::Mongodb => vec![VersionRow {
-            version: "8.0.38",
-            eol: false,
-            size_bytes: 105_803_472,
-        }],
+        EngineKey::Mongodb => vec![
+            VersionRow {
+                version: "9.0.8",
+                eol: false,
+                size_bytes: 155_676_415,
+            },
+            VersionRow {
+                version: "8.0.38",
+                eol: false,
+                size_bytes: 105_803_472,
+            },
+            VersionRow {
+                version: "7.0.48",
+                eol: false,
+                size_bytes: 87_260_049,
+            },
+        ],
     }
 }
 
