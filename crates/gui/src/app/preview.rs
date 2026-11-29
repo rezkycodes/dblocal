@@ -13,9 +13,9 @@ use gpui_kit::{AppContext as _, Context, Window};
 
 use super::{InnerTab, Workspace};
 
-/// Data directory size shown on the MongoDB Overview preview: a fresh instance
-/// (WiredTiger files plus the journal) is a few MiB.
-const MONGODB_PREVIEW_DATA_BYTES: u64 = 4_300_000;
+/// Data directory size shown on the MongoDB Overview preview: a fresh 8.0
+/// instance measures about 210 MB, mostly WiredTiger's preallocated journal.
+const MONGODB_PREVIEW_DATA_BYTES: u64 = 210_000_000;
 
 impl Workspace {
     /// Builds a preview populated from a seeded demo service.
