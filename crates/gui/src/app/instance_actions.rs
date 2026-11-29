@@ -503,7 +503,7 @@ impl Workspace {
             form.category = crate::format::EngineCategory::for_engine(engine);
             form.engine = engine;
             form.version = version.clone();
-            if engine == EngineKey::Rustfs {
+            if matches!(engine, EngineKey::Rustfs | EngineKey::Mongodb) {
                 form.auth = AuthMode::Password;
             }
             form.suggested_port = None;

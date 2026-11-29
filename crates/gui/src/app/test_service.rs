@@ -28,33 +28,67 @@ use tokio::sync::broadcast;
 /// The password every URI this service returns carries.
 pub(crate) const SECRET: &str = "p@ss:w/rd%";
 
-/// A deterministic platform-filtered catalog with one engine (PostgreSQL) and
-/// two versions, the newer installed. Enough for the create dialog to draw
-/// engine cards and version rows without a network.
+/// A deterministic platform-filtered catalog with PostgreSQL (two versions, the
+/// newer installed) and MongoDB (three LTS versions). Enough for the create
+/// dialog to draw engine cards and version rows without a network, and for the
+/// MongoDB picker flow to have a real default version.
 pub(crate) fn test_catalog() -> Vec<EngineEntry> {
-    vec![EngineEntry {
-        engine: EngineKey::Postgresql,
-        available: true,
-        unavailable_reason: None,
-        versions: vec![
-            VersionEntry {
-                version: "17.4".to_owned(),
-                line: "17".to_owned(),
-                eol: false,
-                status: None,
-                installed: true,
-                size_bytes: 0,
-            },
-            VersionEntry {
-                version: "16.6".to_owned(),
-                line: "16".to_owned(),
-                eol: false,
-                status: None,
-                installed: false,
-                size_bytes: 1024,
-            },
-        ],
-    }]
+    vec![
+        EngineEntry {
+            engine: EngineKey::Postgresql,
+            available: true,
+            unavailable_reason: None,
+            versions: vec![
+                VersionEntry {
+                    version: "17.4".to_owned(),
+                    line: "17".to_owned(),
+                    eol: false,
+                    status: None,
+                    installed: true,
+                    size_bytes: 0,
+                },
+                VersionEntry {
+                    version: "16.6".to_owned(),
+                    line: "16".to_owned(),
+                    eol: false,
+                    status: None,
+                    installed: false,
+                    size_bytes: 1024,
+                },
+            ],
+        },
+        EngineEntry {
+            engine: EngineKey::Mongodb,
+            available: true,
+            unavailable_reason: None,
+            versions: vec![
+                VersionEntry {
+                    version: "9.0.8".to_owned(),
+                    line: "9.0".to_owned(),
+                    eol: false,
+                    status: None,
+                    installed: false,
+                    size_bytes: 155_676_415,
+                },
+                VersionEntry {
+                    version: "8.0.38".to_owned(),
+                    line: "8.0".to_owned(),
+                    eol: false,
+                    status: None,
+                    installed: false,
+                    size_bytes: 105_803_472,
+                },
+                VersionEntry {
+                    version: "7.0.48".to_owned(),
+                    line: "7.0".to_owned(),
+                    eol: false,
+                    status: None,
+                    installed: false,
+                    size_bytes: 87_260_049,
+                },
+            ],
+        },
+    ]
 }
 
 /// An emit-free service with a fixed set of instances.

@@ -380,6 +380,29 @@ fn choose_engine_switches_the_form(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn choosing_mongodb_resets_no_password_back_to_password(cx: &mut TestAppContext) {
+    let (view, _service, cx) = fixture(cx);
+    view.update_in(cx, |this, window, cx| {
+        this.open_create_dialog(window, cx);
+        this.choose_auth(dblocal_core::model::AuthMode::None);
+        this.choose_engine(EngineKey::Mongodb, window, cx);
+    });
+    cx.run_until_parked();
+    let form_state = view.read_with(cx, |this, _| {
+        this.create_form()
+            .map(|f| (f.engine, f.auth, f.version.clone()))
+    });
+    assert_eq!(
+        form_state,
+        Some((
+            EngineKey::Mongodb,
+            dblocal_core::model::AuthMode::Password,
+            "9.0.8".to_owned()
+        ))
+    );
+}
+
+#[gpui_kit::test]
 fn launcher_quick_create_opens_the_dialog_on_that_engine(cx: &mut TestAppContext) {
     let (view, _service, cx) = fixture(cx);
     view.update_in(cx, |this, window, cx| {
