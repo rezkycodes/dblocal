@@ -675,6 +675,8 @@ impl Workspace {
                     // to the opener (or the root) so `ctrl-n`/`ctrl-k` keep
                     // working without a mouse click.
                     this.finish_create_overlay();
+                    // A new attempt starts: the last one's notice is stale.
+                    this.failure_notice = None;
                     cx.notify();
                 }
                 Err(create_submit::SubmitError::Invalid(message)) => {

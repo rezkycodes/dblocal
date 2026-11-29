@@ -34,8 +34,8 @@ impl Workspace {
         if crate::format::offers_port_fix(view) {
             content = content.child(self.render_overview_diagnosis(view, &theme, cx));
         }
-        if crate::format::failure_detail(view).is_some() {
-            content = content.child(self.render_failure_detail(view, &theme));
+        if let Some((code, message)) = crate::format::failure_detail(view) {
+            content = content.child(super::super::failure_notice::card(code, message, &theme));
         }
         // F-CFG-01 AC3: a failure whose config file changed offers the restore
         // from where the failure is shown, not only from the Config tab.
@@ -121,51 +121,6 @@ impl Workspace {
                             this.move_to_port_and_start(&id_fix, suggested, cx);
                         })),
                 ),
-            )
-    }
-
-    /// The banner that spells out a specific start failure, such as a missing
-    /// system library with the packages to install.
-    fn render_failure_detail(
-        &self,
-        view: &dblocal_core::service::InstanceView,
-        theme: &Theme,
-    ) -> impl IntoElement {
-        let (code, message) = crate::format::failure_detail(view)
-            .map(|(code, message)| (code.to_owned(), message.to_owned()))
-            .unwrap_or_default();
-        super::super::components::banner(theme.danger)
-            .child(super::super::components::icon(
-                gpui_kit::assets::IconName::TriangleAlert,
-                20.0,
-                theme.danger,
-            ))
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w(px(280.))
-                    .gap_1()
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child(
-                                Label::new(strings::UI_FAILURE_DETAIL_TITLE)
-                                    .text_sm()
-                                    .font_weight(gpui_kit::FontWeight::SEMIBOLD),
-                            )
-                            .child(
-                                Label::new(code)
-                                    .text_xs()
-                                    .font_family(theme.mono_font_family.clone())
-                                    .text_color(theme.muted_foreground),
-                            ),
-                    )
-                    .child(
-                        Label::new(message)
-                            .text_xs()
-                            .text_color(theme.muted_foreground),
-                    ),
             )
     }
 

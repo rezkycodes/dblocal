@@ -79,6 +79,10 @@ fn renders_mongodb_views_in_both_themes_and_widths() {
             "mongodb-lib-missing",
             Workspace::preview_mongodb_lib_missing,
         ),
+        (
+            "mongodb-create-failed",
+            Workspace::preview_mongodb_create_failed,
+        ),
         ("mongodb-databases", Workspace::preview_mongodb_databases),
         (
             "mongodb-users-secret",

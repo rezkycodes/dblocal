@@ -36,6 +36,9 @@ impl Workspace {
                         err.code, err.message
                     )));
                     self.last_failure_mirror = Some(err.clone());
+                    if crate::format::names_a_fix(err) {
+                        self.failure_notice = Some(err.clone());
+                    }
                 }
                 // Quit-stop completion is driven by the finished operation, never
                 // by request acceptance. The actual state transition is applied in

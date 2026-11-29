@@ -130,6 +130,50 @@ fn a_failed_operation_shows_the_code_and_message(cx: &mut TestAppContext) {
     );
 }
 
+/// A create that fails is rolled back, so no row can show why. A failure whose
+/// message names a fix stays on screen in full, because the status-bar toast
+/// truncates it; the generic sentence does not, and the notice can be closed.
+#[gpui_kit::test]
+fn a_failure_that_names_a_fix_stays_on_screen_until_dismissed(cx: &mut TestAppContext) {
+    let (view, _service, cx) = fixture(cx);
+    let hint = dblocal_core::strings::engine_library_missing(
+        "MongoDB",
+        "libcurl.so.4",
+        "libcurl4 libssl3",
+        "libcurl openssl-libs",
+        Some("docs/install/mongodb.md"),
+    );
+    let finished = |message: &str| UiEvent::OperationFinished {
+        id: OperationId::new("op-create"),
+        result: Err(UserFacingError::new(
+            dblocal_core::error::CODE_ENGINE,
+            message.to_owned(),
+        )),
+    };
+    let notice = |view: &gpui_kit::Entity<Workspace>, cx: &mut gpui_kit::VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            this.failure_notice()
+                .map(|(code, message)| (code.to_owned(), message.to_owned()))
+        })
+    };
+
+    view.update(cx, |this, cx| {
+        this.apply_event_with_cx(finished(dblocal_core::strings::ERR_ENGINE), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(notice(&view, cx), None, "the generic sentence adds nothing");
+
+    view.update(cx, |this, cx| this.apply_event_with_cx(finished(&hint), cx));
+    cx.run_until_parked();
+    assert_eq!(
+        notice(&view, cx),
+        Some((dblocal_core::error::CODE_ENGINE.to_owned(), hint.clone()))
+    );
+
+    view.update(cx, |this, cx| this.dismiss_failure_notice(cx));
+    assert_eq!(notice(&view, cx), None);
+}
+
 /// `close_tab_by_instance` is what a delete calls; it withdraws the tab.
 #[gpui_kit::test]
 fn close_tab_by_instance_withdraws_the_tab(cx: &mut TestAppContext) {

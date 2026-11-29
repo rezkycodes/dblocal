@@ -9,7 +9,9 @@ use dblocal_core::catalog::{VersionFilter, filter_versions};
 use dblocal_core::model::{
     AuthMode, CatalogStatus, CredentialBackend, EngineKey, InstanceStatus, Runtime, VersionStatus,
 };
-use dblocal_core::service::{CatalogView, EngineEntry, InstanceView, VersionEntry};
+use dblocal_core::service::{
+    CatalogView, EngineEntry, InstanceView, UserFacingError, VersionEntry,
+};
 use dblocal_core::strings;
 
 mod palette;
@@ -517,6 +519,13 @@ pub fn offers_port_fix(view: &InstanceView) -> bool {
         && view.failure.as_ref().is_some_and(|failure| {
             failure.diagnosis == dblocal_core::model::StartFailure::PortInUse
         })
+}
+
+/// Whether a failed operation's message tells the user what to fix, so it must
+/// be readable in full: an engine failure with more than the generic sentence
+/// (a missing system library is the case today).
+pub fn names_a_fix(failure: &UserFacingError) -> bool {
+    failure.code == dblocal_core::error::CODE_ENGINE && failure.message != strings::ERR_ENGINE
 }
 
 /// The failure text the Overview banner spells out, when the service has a

@@ -48,6 +48,7 @@ mod design;
 mod dialog_focus;
 mod dock;
 mod events;
+mod failure_notice;
 mod instance_actions;
 #[cfg(test)]
 #[path = "app/instance_actions_tests.rs"]
@@ -314,6 +315,8 @@ pub struct Workspace {
     palette_open: bool,
     command_state: Entity<CommandState>,
     last_failure_mirror: Option<UserFacingError>,
+    /// A failure naming a fix, shown in full until the user closes it.
+    failure_notice: Option<UserFacingError>,
     toast: Option<SharedString>,
     tray_available: bool,
     tray_note_shown: bool,
@@ -563,6 +566,7 @@ impl Workspace {
             login: None,
             palette_open: false,
             last_failure_mirror: None,
+            failure_notice: None,
             toast: None,
             quit: QuitMachine::new(),
             quit_stops: crate::quit::StopLedger::new(),
@@ -789,6 +793,9 @@ impl Render for Workspace {
             }))
             .child(self.render_title_bar(window, cx))
             .when_some(self.offline_banner(cx), |this, banner| this.child(banner))
+            .when_some(self.failure_notice_el(cx), |this, notice| {
+                this.child(notice)
+            })
             .child(
                 h_flex()
                     .flex_1()
