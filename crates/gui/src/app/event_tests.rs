@@ -152,8 +152,9 @@ fn a_failure_that_names_a_fix_stays_on_screen_until_dismissed(cx: &mut TestAppCo
     };
     let notice = |view: &gpui_kit::Entity<Workspace>, cx: &mut gpui_kit::VisualTestContext| {
         view.read_with(cx, |this, _| {
-            this.failure_notice()
-                .map(|(code, message)| (code.to_owned(), message.to_owned()))
+            this.failure_notice().map(|(title, code, message)| {
+                (title.to_owned(), code.to_owned(), message.to_owned())
+            })
         })
     };
 
@@ -167,11 +168,79 @@ fn a_failure_that_names_a_fix_stays_on_screen_until_dismissed(cx: &mut TestAppCo
     cx.run_until_parked();
     assert_eq!(
         notice(&view, cx),
-        Some((dblocal_core::error::CODE_ENGINE.to_owned(), hint.clone()))
+        Some((
+            dblocal_core::strings::UI_FAILURE_DETAIL_TITLE.to_owned(),
+            dblocal_core::error::CODE_ENGINE.to_owned(),
+            hint.clone(),
+        ))
     );
 
     view.update(cx, |this, cx| this.dismiss_failure_notice(cx));
     assert_eq!(notice(&view, cx), None);
+}
+
+/// After a failed CREATE there is no instance and nothing was being started, so
+/// the notice is headed "could not be created"; a failed START (an instance that
+/// exists) keeps "could not start". The heading follows the operation that
+/// actually failed, not a fixed string.
+#[gpui_kit::test]
+fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
+    let (view, _service, cx) = fixture(cx);
+    let hint = dblocal_core::strings::engine_library_missing(
+        "MongoDB",
+        "libcurl.so.4",
+        "libcurl4 libssl3",
+        "libcurl openssl-libs",
+        Some("docs/install/mongodb.md"),
+    );
+    let title = |view: &gpui_kit::Entity<Workspace>, cx: &mut gpui_kit::VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            this.failure_notice().map(|(title, _, _)| title)
+        })
+    };
+
+    // A create op is registered by the dialog before it finishes.
+    let create_op = OperationId::new("op-create");
+    view.update(cx, |this, cx| {
+        this.create_ops.insert(create_op.clone());
+        this.apply_event_with_cx(
+            UiEvent::OperationFinished {
+                id: create_op.clone(),
+                result: Err(UserFacingError::new(
+                    dblocal_core::error::CODE_ENGINE,
+                    hint.clone(),
+                )),
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        title(&view, cx),
+        Some(dblocal_core::strings::UI_FAILURE_CREATE_TITLE),
+        "a failed create must say 'could not be created'"
+    );
+
+    // A start op is not in the create set, so its heading stays "could not start".
+    view.update(cx, |this, cx| {
+        this.dismiss_failure_notice(cx);
+        this.apply_event_with_cx(
+            UiEvent::OperationFinished {
+                id: OperationId::new("op-start"),
+                result: Err(UserFacingError::new(
+                    dblocal_core::error::CODE_ENGINE,
+                    hint.clone(),
+                )),
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        title(&view, cx),
+        Some(dblocal_core::strings::UI_FAILURE_DETAIL_TITLE),
+        "a failed start must keep 'could not start'"
+    );
 }
 
 /// `close_tab_by_instance` is what a delete calls; it withdraws the tab.

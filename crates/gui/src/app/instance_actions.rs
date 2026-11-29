@@ -671,6 +671,9 @@ impl Workspace {
             move |this: &mut Workspace, cx: &mut Context<Workspace>| match result {
                 Ok(submitted) => {
                     this.state.downloads.push(submitted.download);
+                    // Remember this operation was a create so a later failure
+                    // titles itself "could not be created", not "could not start".
+                    this.create_ops.insert(submitted.operation.clone());
                     // `F1`: the dialog closed by confirming; return the keyboard
                     // to the opener (or the root) so `ctrl-n`/`ctrl-k` keep
                     // working without a mouse click.

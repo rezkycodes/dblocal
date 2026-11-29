@@ -35,7 +35,12 @@ impl Workspace {
             content = content.child(self.render_overview_diagnosis(view, &theme, cx));
         }
         if let Some((code, message)) = crate::format::failure_detail(view) {
-            content = content.child(super::super::failure_notice::card(code, message, &theme));
+            content = content.child(super::super::failure_notice::card(
+                super::super::failure_notice::FailureKind::Start.title(),
+                code,
+                message,
+                &theme,
+            ));
         }
         // F-CFG-01 AC3: a failure whose config file changed offers the restore
         // from where the failure is shown, not only from the Config tab.

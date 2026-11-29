@@ -73,8 +73,15 @@ pub fn engine_library_missing(
     text
 }
 
-/// Heading of the Overview banner that spells out why an instance is `Failed`.
+/// Heading of the Overview banner that spells out why an instance is `Failed`,
+/// and of the notice a failed start/restart leaves: an instance exists and was
+/// being started.
 pub const UI_FAILURE_DETAIL_TITLE: &str = "The instance could not start";
+
+/// Heading of the notice a failed *create* leaves. There is no instance (the
+/// create was rolled back) and nothing was being started, so the verb is
+/// "created", not "start".
+pub const UI_FAILURE_CREATE_TITLE: &str = "The instance could not be created";
 
 // --- Catalog status banner ---------------------------------------------------
 

@@ -3,7 +3,10 @@
 //! The Overview shows it for a `Failed` instance. A create that fails is rolled
 //! back and leaves no row, so the same card also appears under the title bar
 //! until the user closes it; the status-bar toast truncates such a message.
+//! The heading follows the operation: a failed create says "could not be
+//! created", a failed start/restart says "could not start".
 
+use dblocal_core::service::UserFacingError;
 use dblocal_core::strings;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
@@ -13,8 +16,37 @@ use gpui_kit::{Context, Div, IntoElement, ParentElement, Styled, div, px};
 use super::components::{banner, icon};
 use super::{InnerTab, Workspace};
 
+/// Which operation produced a failure notice, picking its heading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FailureKind {
+    /// A failed create: the instance was rolled back, nothing was started.
+    Create,
+    /// A failed start or restart: an instance exists and was being started.
+    Start,
+}
+
+impl FailureKind {
+    /// The heading this operation's failure shows.
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::Create => strings::UI_FAILURE_CREATE_TITLE,
+            Self::Start => strings::UI_FAILURE_DETAIL_TITLE,
+        }
+    }
+}
+
+/// A failure naming a fix, kept with the operation that produced it so the
+/// heading matches the verb ("could not be created" vs "could not start").
+#[derive(Debug, Clone)]
+pub(crate) struct FailureNotice {
+    /// The failure the service reported.
+    pub error: UserFacingError,
+    /// Which operation produced it.
+    pub kind: FailureKind,
+}
+
 /// The danger card with the heading, the DBL code and the whole message.
-pub(super) fn card(code: &str, message: &str, theme: &Theme) -> Div {
+pub(super) fn card(title: &str, code: &str, message: &str, theme: &Theme) -> Div {
     banner(theme.danger)
         .child(icon(
             gpui_kit::assets::IconName::TriangleAlert,
@@ -31,7 +63,7 @@ pub(super) fn card(code: &str, message: &str, theme: &Theme) -> Div {
                         .gap_2()
                         .items_center()
                         .child(
-                            Label::new(strings::UI_FAILURE_DETAIL_TITLE)
+                            Label::new(title.to_owned())
                                 .text_sm()
                                 .font_weight(gpui_kit::FontWeight::SEMIBOLD),
                         )
@@ -51,10 +83,11 @@ pub(super) fn card(code: &str, message: &str, theme: &Theme) -> Div {
 }
 
 impl Workspace {
-    /// The failure to spell out under the title bar, if any.
+    /// The failure to spell out under the title bar, if any: its heading, code
+    /// and message.
     ///
     /// `None` while the open instance's Overview already shows the same text.
-    pub(crate) fn failure_notice(&self) -> Option<(&str, &str)> {
+    pub(crate) fn failure_notice(&self) -> Option<(&'static str, &str, &str)> {
         let notice = self.failure_notice.as_ref()?;
         let on_overview = self
             .tabs
@@ -62,8 +95,12 @@ impl Workspace {
             .filter(|tab| tab.inner == InnerTab::Overview)
             .and_then(|tab| self.instance(&tab.instance))
             .and_then(crate::format::failure_detail)
-            .is_some_and(|(_, message)| message == notice.message);
-        (!on_overview).then_some((notice.code.as_str(), notice.message.as_str()))
+            .is_some_and(|(_, message)| message == notice.error.message);
+        (!on_overview).then_some((
+            notice.kind.title(),
+            notice.error.code.as_str(),
+            notice.error.message.as_str(),
+        ))
     }
 
     /// Closes the notice.
@@ -74,7 +111,7 @@ impl Workspace {
 
     /// The notice strip with its close button.
     pub(super) fn failure_notice_el(&self, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
-        let (code, message) = self.failure_notice()?;
+        let (title, code, message) = self.failure_notice()?;
         let theme = cx.theme().clone();
         let close = Button::new("failure-notice-close")
             .label(strings::UI_CLOSE)
@@ -87,7 +124,7 @@ impl Workspace {
                 .flex_none()
                 .px(px(12.))
                 .py(px(8.))
-                .child(card(code, message, &theme).child(close))
+                .child(card(title, code, message, &theme).child(close))
                 .into_any_element(),
         )
     }

@@ -45,17 +45,21 @@ impl Workspace {
     }
 
     /// The notice a failed MongoDB create leaves: the instance is rolled back,
-    /// so the message appears under the title bar until it is closed.
+    /// so the message appears under the title bar until it is closed, headed
+    /// "could not be created".
     pub fn preview_mongodb_create_failed(
         service: Arc<dyn DblService>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
-        workspace.failure_notice = Some(UserFacingError::new(
-            dblocal_core::error::CODE_ENGINE,
-            missing_libcurl_message(),
-        ));
+        workspace.failure_notice = Some(super::failure_notice::FailureNotice {
+            error: UserFacingError::new(
+                dblocal_core::error::CODE_ENGINE,
+                missing_libcurl_message(),
+            ),
+            kind: super::failure_notice::FailureKind::Create,
+        });
         workspace
     }
 }

@@ -30,6 +30,8 @@ impl Workspace {
             }
             UiEvent::OperationFinished { id, result } => {
                 self.state.on_finished(&id, result.clone());
+                // Whether this operation was a create decides the notice's heading.
+                let was_create = self.create_ops.remove(&id);
                 if let Err(err) = &result {
                     self.toast = Some(SharedString::from(format!(
                         "{} — {}",
@@ -37,7 +39,14 @@ impl Workspace {
                     )));
                     self.last_failure_mirror = Some(err.clone());
                     if crate::format::names_a_fix(err) {
-                        self.failure_notice = Some(err.clone());
+                        self.failure_notice = Some(super::failure_notice::FailureNotice {
+                            error: err.clone(),
+                            kind: if was_create {
+                                super::failure_notice::FailureKind::Create
+                            } else {
+                                super::failure_notice::FailureKind::Start
+                            },
+                        });
                     }
                 }
                 // Quit-stop completion is driven by the finished operation, never

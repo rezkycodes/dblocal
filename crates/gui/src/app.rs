@@ -315,8 +315,12 @@ pub struct Workspace {
     palette_open: bool,
     command_state: Entity<CommandState>,
     last_failure_mirror: Option<UserFacingError>,
-    /// A failure naming a fix, shown in full until the user closes it.
-    failure_notice: Option<UserFacingError>,
+    /// A failure naming a fix, shown in full until the user closes it, with the
+    /// operation kind that sets its heading.
+    failure_notice: Option<failure_notice::FailureNotice>,
+    /// Operation ids the create dialog started, so a failure's heading can say
+    /// "could not be created" (there is no instance) versus "could not start".
+    create_ops: HashSet<dblocal_core::service::OperationId>,
     toast: Option<SharedString>,
     tray_available: bool,
     tray_note_shown: bool,
@@ -567,6 +571,7 @@ impl Workspace {
             palette_open: false,
             last_failure_mirror: None,
             failure_notice: None,
+            create_ops: HashSet::new(),
             toast: None,
             quit: QuitMachine::new(),
             quit_stops: crate::quit::StopLedger::new(),
