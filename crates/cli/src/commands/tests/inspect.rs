@@ -439,6 +439,21 @@ fn exit_code_table_maps_codes() {
         output::code_for(&DblError::Engine { reason: "x".into() }),
         4
     );
+    // A missing system library shares DBL-4001 with a plain engine failure, so
+    // it must exit 4 as well, never fall through to the general code.
+    assert_eq!(
+        output::code_for(&DblError::EngineLibraryMissing(Box::new(
+            dblocal_core::error::MissingLibraries {
+                engine: "MongoDB",
+                libraries: vec!["libcurl.so.4".into()],
+                debian_packages: vec!["libcurl4".into()],
+                fedora_packages: vec!["libcurl".into()],
+                doc: Some("docs/install/mongodb.md"),
+                detail: String::new(),
+            }
+        ))),
+        4
+    );
     assert_eq!(
         output::code_for(&DblError::InvalidInput {
             field: "x",

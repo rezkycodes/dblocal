@@ -186,7 +186,7 @@ pub fn format_launch_plan(plan: &dblocal_core::clients::LaunchPlan) -> String {
 pub fn code_for(err: &DblError) -> u8 {
     match err {
         DblError::NotFound { .. } => EXIT_NOT_FOUND,
-        DblError::Engine { .. } => EXIT_ENGINE_FAILED,
+        DblError::Engine { .. } | DblError::EngineLibraryMissing(_) => EXIT_ENGINE_FAILED,
         DblError::InvalidInput { .. }
         | DblError::InvalidTransition { .. }
         | DblError::AlreadyExists { .. }
