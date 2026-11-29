@@ -618,6 +618,18 @@ impl Workspace {
         });
     }
 
+    /// Types `value` into the initial-collection field (MongoDB only).
+    pub(crate) fn set_collection_for_test(
+        &self,
+        value: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.collection_input.update(cx, |state, cx| {
+            state.set_value(value.to_owned(), window, cx)
+        });
+    }
+
     /// Types `value` into the new-user name field.
     pub(crate) fn set_user_name_for_test(
         &self,

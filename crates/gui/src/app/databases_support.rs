@@ -17,16 +17,29 @@ use crate::app::scripted_service::ScriptedService;
 use crate::app::{InnerTab, Workspace};
 
 /// A workspace on the scriptable service, parked after its first read.
-pub(crate) fn fixture(
-    cx: &mut TestAppContext,
+pub(crate) fn fixture<'a>(
+    cx: &'a mut TestAppContext,
 ) -> (
     gpui_kit::Entity<Workspace>,
     ScriptedService,
-    &mut gpui_kit::VisualTestContext,
+    &'a mut gpui_kit::VisualTestContext,
+) {
+    fixture_with(cx, Vec::new())
+}
+
+/// The same fixture with extra running instances, for engines whose admin path
+/// differs from PostgreSQL's (MongoDB asks for an initial collection).
+pub(crate) fn fixture_with<'a>(
+    cx: &'a mut TestAppContext,
+    extra: Vec<(dblocal_core::model::EngineKey, &'static str)>,
+) -> (
+    gpui_kit::Entity<Workspace>,
+    ScriptedService,
+    &'a mut gpui_kit::VisualTestContext,
 ) {
     cx.update(gpui_kit::init);
     cx.update(crate::theme::init);
-    let service = ScriptedService::new();
+    let service = ScriptedService::with_extra(extra);
     let svc: Arc<dyn DblService> = Arc::new(service.clone());
     let (view, cx) = cx.add_window_view(|window, cx| Workspace::new_preview(svc, window, cx));
     cx.run_until_parked();
@@ -41,11 +54,20 @@ pub(crate) fn open_databases(
     cx: &mut gpui_kit::VisualTestContext,
 ) -> dblocal_core::model::InstanceId {
     let id = service.id_with(InstanceStatus::Running);
+    open_databases_for(view, &id, cx);
+    id
+}
+
+/// The same, for a specific instance (the MongoDB fixture has two running ones).
+pub(crate) fn open_databases_for(
+    view: &gpui_kit::Entity<Workspace>,
+    id: &dblocal_core::model::InstanceId,
+    cx: &mut gpui_kit::VisualTestContext,
+) {
     view.update(cx, |this, cx| this.open_tab(id.clone(), cx));
     cx.run_until_parked();
     view.update(cx, |this, cx| this.set_inner_tab(InnerTab::Databases, cx));
     settle(cx);
-    id
 }
 
 /// Yields until every background task the view spawned has run.
@@ -65,6 +87,19 @@ pub(crate) fn set_db_name(
 ) {
     cx.update(|window, app| {
         view.update(app, |this, cx| this.set_db_name_for_test(value, window, cx));
+    });
+}
+
+/// Types into the initial-collection field (shown only for MongoDB).
+pub(crate) fn set_collection(
+    view: &gpui_kit::Entity<Workspace>,
+    value: &str,
+    cx: &mut gpui_kit::VisualTestContext,
+) {
+    cx.update(|window, app| {
+        view.update(app, |this, cx| {
+            this.set_collection_for_test(value, window, cx)
+        });
     });
 }
 

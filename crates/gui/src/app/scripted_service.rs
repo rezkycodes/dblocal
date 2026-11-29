@@ -142,8 +142,8 @@ pub(crate) struct Mutations {
     pub drops: Vec<(InstanceId, String, bool)>,
     /// `(instance, name, database, level)` of every `create_user` call.
     pub users: Vec<(InstanceId, String, String, PrivilegeLevel)>,
-    /// `(instance, name)` of every `create_database` call.
-    pub creates: Vec<(InstanceId, String)>,
+    /// `(instance, name, initial collection)` of every create call, in order.
+    pub creates: Vec<(InstanceId, String, String)>,
     /// `(instance, changes)` of every `config_apply` call, in order.
     pub config_applies: Vec<(InstanceId, Vec<(String, String)>)>,
     /// Instance of every `config_restore` call, in order.
@@ -309,6 +309,15 @@ pub(crate) struct ScriptedService {
 impl ScriptedService {
     /// One running and one stopped PostgreSQL instance.
     pub(crate) fn new() -> Self {
+        Self::with_extra(Vec::new())
+    }
+
+    /// The default cast plus one running instance per `(engine, version)`.
+    ///
+    /// Tests that need an engine the default cast does not have (MongoDB, whose
+    /// create-database path also asks for an initial collection) use this so
+    /// every other fixture keeps its two-instance shape.
+    pub(crate) fn with_extra(extra: Vec<(EngineKey, &str)>) -> Self {
         let mut instances = Vec::new();
         for (name, status) in [
             ("pg-run", InstanceStatus::Running),
@@ -326,6 +335,24 @@ impl ScriptedService {
                 &spec,
                 InstanceId::new(),
                 status,
+                std::time::SystemTime::UNIX_EPOCH,
+            );
+            instances.push(InstanceView::from_instance(&instance));
+        }
+        for (engine, version) in extra {
+            let name = format!("{}-run", engine.as_str());
+            let spec = InstanceSpec::new(
+                InstanceName::new(name).expect("name"),
+                engine,
+                version,
+                Some(Port::new(engine.canonical_port()).expect("port")),
+                AuthMode::Password,
+            )
+            .expect("spec");
+            let instance = dblocal_core::model::Instance::new(
+                &spec,
+                InstanceId::new(),
+                InstanceStatus::Running,
                 std::time::SystemTime::UNIX_EPOCH,
             );
             instances.push(InstanceView::from_instance(&instance));
@@ -363,6 +390,15 @@ impl ScriptedService {
             .find(|view| view.status == status)
             .map(|view| view.id.clone())
             .expect("an instance in that status")
+    }
+
+    /// The id of the first instance running `engine`.
+    pub(crate) fn id_of(&self, engine: EngineKey) -> InstanceId {
+        self.instances
+            .iter()
+            .find(|view| view.engine == engine)
+            .map(|view| view.id.clone())
+            .expect("an instance of that engine")
     }
 
     fn bump(&self, f: impl FnOnce(&mut CallCounts)) {
@@ -487,14 +523,14 @@ impl DblService for ScriptedService {
         &self,
         id: &InstanceId,
         name: &str,
-        _collection: &str,
+        collection: &str,
     ) -> ServiceResult<()> {
         self.bump(|counts| counts.create_database += 1);
         self.mutations
             .lock()
             .expect("mutations lock")
             .creates
-            .push((id.clone(), name.to_owned()));
+            .push((id.clone(), name.to_owned(), collection.to_owned()));
         let script = self.script.lock().expect("script lock");
         script
             .create_database

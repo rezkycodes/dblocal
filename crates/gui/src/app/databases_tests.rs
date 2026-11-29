@@ -8,12 +8,13 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use dblocal_core::admin::PrivilegeLevel;
-use dblocal_core::model::InstanceStatus;
+use dblocal_core::model::{EngineKey, InstanceStatus};
 use dblocal_core::service::UserFacingError;
 use gpui_kit::TestAppContext;
 
 use super::databases_support::{
-    fixture, open_databases, press_enter_in_drop, set_db_name, set_drop_text, set_user_name, settle,
+    fixture, fixture_with, open_databases, open_databases_for, press_enter_in_drop, set_collection,
+    set_db_name, set_drop_text, set_user_name, settle,
 };
 use crate::app::InnerTab;
 use crate::app::admin_state::{AdminAction, Loadable};
@@ -138,6 +139,49 @@ fn create_database_sends_a_valid_name(cx: &mut TestAppContext) {
         toast.as_deref().is_some_and(|t| t.contains("shop_db")),
         "a created database must confirm: {toast:?}"
     );
+}
+
+/// MongoDB materialises a database by writing its first collection, so the
+/// create row shows a collection field and the handler must pass it across the
+/// seam instead of silently dropping it.
+#[gpui_kit::test]
+fn creating_a_mongodb_database_passes_the_initial_collection(cx: &mut TestAppContext) {
+    let (view, service, cx) = fixture_with(cx, vec![(EngineKey::Mongodb, "8.0.38")]);
+    let id = service.id_of(EngineKey::Mongodb);
+    open_databases_for(&view, &id, cx);
+    set_db_name(&view, "shop_db", cx);
+    set_collection(&view, "orders", cx);
+    view.update(cx, |this, cx| this.create_database(&id, cx));
+    settle(cx);
+    let creates = service.mutations().creates;
+    assert_eq!(creates.len(), 1, "the create must cross the seam once");
+    assert_eq!(creates[0].1, "shop_db");
+    assert_eq!(
+        creates[0].2, "orders",
+        "MongoDB must receive the collection the user typed"
+    );
+}
+
+/// Every other engine ignores the collection: whatever the field holds, the
+/// handler calls the plain `create_database`, which crosses the seam with the
+/// service default (`main`), never the text the user typed in a hidden field.
+#[gpui_kit::test]
+fn a_postgres_database_ignores_the_collection_field(cx: &mut TestAppContext) {
+    let (view, service, cx) = fixture(cx);
+    let id = open_databases(&view, &service, cx);
+    set_db_name(&view, "shop_db", cx);
+    set_collection(&view, "orders", cx);
+    view.update(cx, |this, cx| this.create_database(&id, cx));
+    settle(cx);
+    let creates = service.mutations().creates;
+    assert_eq!(creates.len(), 1);
+    assert_eq!(creates[0].1, "shop_db");
+    assert_eq!(
+        creates[0].2,
+        dblocal_core::admin::mongo::ops::DEFAULT_COLLECTION,
+        "only MongoDB reads the collection field"
+    );
+    assert_ne!(creates[0].2, "orders", "the typed collection must not leak");
 }
 
 #[gpui_kit::test]
