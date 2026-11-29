@@ -70,6 +70,9 @@ impl FakeServer {
                 while !shutdown.load(Ordering::SeqCst) {
                     match listener.accept() {
                         Ok((stream, _)) => {
+                            // Windows (and macOS) hand out sockets that inherit the
+                            // listener's non-blocking mode; the handler needs blocking reads.
+                            stream.set_nonblocking(false).expect("blocking stream");
                             let store = Arc::clone(&store);
                             thread::spawn(move || serve(stream, &store));
                         }

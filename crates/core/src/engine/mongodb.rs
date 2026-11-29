@@ -492,9 +492,8 @@ mod tests {
         assert!(!args.iter().any(|a| a.contains("pw")));
         // The program is the mongod binary under the runtime root.
         assert!(
-            cmd.get_program()
-                .to_string_lossy()
-                .ends_with(&format!("bin/{}", exe_name("mongod")))
+            std::path::Path::new(cmd.get_program())
+                .ends_with(std::path::Path::new("bin").join(exe_name("mongod")))
         );
     }
 
