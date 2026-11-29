@@ -13,6 +13,9 @@ pub const UI_CONFIG_CARD_TITLE: &str = "Settings";
 pub const UI_CONFIG_LOADING: &str = "Reading the configuration…";
 /// No editable or read-only settings were returned.
 pub const UI_CONFIG_EMPTY: &str = "No settings yet for this instance.";
+/// Shown on the Config tab for MongoDB (editing mongod settings is out of scope).
+pub const UI_CONFIG_MONGODB_UNSUPPORTED: &str =
+    "Editing mongod settings is not supported for MongoDB yet.";
 /// A read of the config failed; the card offers a retry.
 pub const UI_CONFIG_RETRY: &str = "Reload";
 

@@ -306,6 +306,20 @@ impl Workspace {
             );
         }
 
+        if view.engine == dblocal_core::model::EngineKey::Mongodb && config.editable().is_empty() {
+            body = body.child(
+                Label::new(strings::UI_CONFIG_MONGODB_UNSUPPORTED)
+                    .id(SharedString::from(config_action_id(
+                        "config-mongodb-unsupported",
+                        &view.id,
+                    )))
+                    .px(px(18.))
+                    .py(px(10.))
+                    .text_xs()
+                    .text_color(theme.muted_foreground),
+            );
+        }
+
         for setting in config.editable().into_iter().chain(config.readonly()) {
             body = body.child(self.render_config_row(view, config, setting, theme, cx));
         }
