@@ -680,6 +680,145 @@ impl Workspace {
         workspace
     }
 
+    /// Preview of a running MongoDB instance overview, dock row and RUNTIMES entry.
+    pub fn preview_mongodb_overview(
+        service: Arc<dyn DblService>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut workspace = Self::preview(service, window, cx);
+        let Ok(name) = dblocal_core::model::InstanceName::new("mongo-local") else {
+            return workspace;
+        };
+        let Ok(port) = dblocal_core::model::Port::new(27017) else {
+            return workspace;
+        };
+        let Ok(spec) = dblocal_core::model::InstanceSpec::new(
+            name,
+            dblocal_core::model::EngineKey::Mongodb,
+            "8.0.38",
+            Some(port),
+            dblocal_core::model::AuthMode::Password,
+        ) else {
+            return workspace;
+        };
+        let inst = dblocal_core::model::Instance::new(
+            &spec,
+            dblocal_core::model::InstanceId::new(),
+            dblocal_core::model::InstanceStatus::Running,
+            std::time::SystemTime::UNIX_EPOCH,
+        )
+        .with_superuser("admin");
+        let id = inst.id().clone();
+        let view = dblocal_core::service::InstanceView::from_instance(&inst)
+            .with_credential_backend(dblocal_core::model::CredentialBackend::Keychain);
+        workspace.state.instances.push(view);
+        workspace.runtimes.push(dblocal_core::model::Runtime::new(
+            "mongodb-8.0.38-linux-x86_64",
+            dblocal_core::model::EngineKey::Mongodb,
+            "8.0.38",
+            dblocal_core::platform::Arch::X86_64,
+            std::path::PathBuf::from("/runtimes/mongodb/8.0.38"),
+            245 * 1024 * 1024,
+            std::time::SystemTime::UNIX_EPOCH,
+            dblocal_core::model::RuntimeState::Installed,
+        ));
+        let uri = dblocal_core::secret::SecretString::new(
+            "mongodb://admin:preview-secret-pass-24ch@127.0.0.1:27017/?authSource=admin",
+        );
+        let dotenv = dblocal_core::secret::SecretString::new(
+            "MONGODB_URI=mongodb://admin:preview-secret-pass-24ch@127.0.0.1:27017/?authSource=admin\n",
+        );
+        workspace.state.set_uri(&id, &uri);
+        workspace.dotenv_cache.insert(id.clone(), dotenv);
+        workspace.tabs.open_or_select(id);
+        workspace
+    }
+
+    /// Preview of the MongoDB Databases & Users view with loaded databases
+    /// (including system databases and a user database), the initial-collection
+    /// field and the Users card.
+    pub fn preview_mongodb_databases(
+        service: Arc<dyn DblService>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut workspace = Self::preview_mongodb_overview(service, window, cx);
+        if let Some(id) = workspace.tabs.selected_instance().cloned() {
+            workspace.admin.entry(&id).data =
+                super::admin_state::Loadable::Ready(super::admin_state::AdminData {
+                    databases: vec![
+                        dblocal_core::service::DatabaseInfo::new("admin", "mongodb", 40_960),
+                        dblocal_core::service::DatabaseInfo::new("config", "mongodb", 73_728),
+                        dblocal_core::service::DatabaseInfo::new("local", "mongodb", 40_960),
+                        dblocal_core::service::DatabaseInfo::new("app", "mongodb", 131_072),
+                    ],
+                    users: vec![
+                        dblocal_core::service::UserInfo::new("admin", true, true),
+                        dblocal_core::service::UserInfo::new("app_rw", true, false),
+                    ],
+                });
+            let index = workspace.tabs.selected_index();
+            workspace.tabs.set_inner(index, InnerTab::Databases);
+        }
+        workspace
+    }
+
+    /// Preview of the MongoDB Users view with the show-once user password dialog.
+    pub fn preview_mongodb_users_secret(
+        service: Arc<dyn DblService>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut workspace = Self::preview_mongodb_databases(service, window, cx);
+        if let Some(id) = workspace.tabs.selected_instance().cloned() {
+            workspace.secret_dialog = Some(super::admin_dialogs::SecretDialog {
+                instance: id,
+                kind: super::admin_dialogs::SecretKind::UserPassword {
+                    user: "app_rw".to_owned(),
+                },
+                value: dblocal_core::secret::SecretString::new("mongo-user-pass-24chars1"),
+            });
+        }
+        workspace
+    }
+
+    /// Preview of the MongoDB Databases view with the drop-database confirmation open.
+    pub fn preview_mongodb_drop_dialog(
+        service: Arc<dyn DblService>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut workspace = Self::preview_mongodb_databases(service, window, cx);
+        if let Some(id) = workspace.tabs.selected_instance().cloned() {
+            workspace.open_drop_dialog(&id, "app".to_owned(), window, cx);
+        }
+        workspace
+    }
+
+    /// Preview of the RUNTIMES list with an unused MongoDB runtime and its
+    /// removal confirmation dialog open.
+    pub fn preview_mongodb_runtime_remove(
+        service: Arc<dyn DblService>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut workspace = Self::preview(service, window, cx);
+        let unused = dblocal_core::model::Runtime::new(
+            "mongodb-8.0.38-x86_64",
+            dblocal_core::model::EngineKey::Mongodb,
+            "8.0.38",
+            dblocal_core::platform::Arch::X86_64,
+            std::path::PathBuf::from("/runtimes/mongodb/8.0.38/x86_64"),
+            245 * 1024 * 1024,
+            std::time::SystemTime::UNIX_EPOCH,
+            dblocal_core::model::RuntimeState::Installed,
+        );
+        workspace.runtimes.push(unused.clone());
+        workspace.runtime_remove_target = Some(unused.id().to_owned());
+        workspace
+    }
+
     /// Preview of the create modal on the Storage tab (RustFS with console checkbox).
     pub fn preview_create_storage(
         service: Arc<dyn DblService>,
