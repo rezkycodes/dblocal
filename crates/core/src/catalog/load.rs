@@ -142,6 +142,19 @@ fn generated_at_time(document: &CatalogDocument) -> Option<SystemTime> {
     SystemTime::try_from(parsed).ok()
 }
 
+/// Where the next refresh goes: the bundled document's `source_url`.
+///
+/// The bundled catalog is compiled into the binary and is the trust root for
+/// every SHA-256. A fetched document may name any `source_url`, so trusting it
+/// to pick the next fetch target would let one server move later refreshes to
+/// another host. `state` is used only when the bundled file cannot be read.
+fn refresh_url(state: &CatalogState) -> String {
+    match load_bundled_snapshot() {
+        Ok(bundled) => bundled.document.source_url.clone(),
+        Err(_) => state.document.source_url.clone(),
+    }
+}
+
 /// Refreshes the catalog, silently.
 ///
 /// This never reports an HTTP or parse failure to the caller: a timeout, a
@@ -161,7 +174,7 @@ pub async fn refresh<F: CatalogFetcher>(
         return Ok(state.clone());
     }
 
-    let url = state.document.source_url.clone();
+    let url = refresh_url(state);
     let etag = state.snapshot.etag().map(str::to_owned);
 
     match fetcher.fetch(&url, etag.as_deref()).await {
@@ -266,6 +279,7 @@ mod tests {
     struct FakeFetcher {
         response: FakeResponse,
         calls: Mutex<Vec<Option<String>>>,
+        urls: Mutex<Vec<String>>,
     }
 
     impl FakeFetcher {
@@ -277,24 +291,30 @@ mod tests {
             Self {
                 response,
                 calls: Mutex::new(Vec::new()),
+                urls: Mutex::new(Vec::new()),
             }
         }
 
         fn calls(&self) -> Vec<Option<String>> {
             self.calls.lock().expect("lock").clone()
         }
+
+        fn urls(&self) -> Vec<String> {
+            self.urls.lock().expect("urls lock").clone()
+        }
     }
 
     impl CatalogFetcher for FakeFetcher {
         fn fetch(
             &self,
-            _url: &str,
+            url: &str,
             etag: Option<&str>,
         ) -> impl std::future::Future<Output = Result<RefreshOutcome>> + Send {
             self.calls
                 .lock()
                 .expect("lock")
                 .push(etag.map(str::to_owned));
+            self.urls.lock().expect("urls lock").push(url.to_owned());
             let response = match &self.response {
                 FakeResponse::Ok(outcome) => Ok(outcome.clone()),
                 FakeResponse::Network => Err(crate::DblError::Network {
@@ -500,6 +520,42 @@ mod tests {
         .expect("skipped");
         assert_eq!(result.status(), CatalogStatus::Fresh);
         assert!(fetcher.calls().is_empty());
+    }
+
+    /// Trust audit (point 6): a fetched document may name any `source_url`, and
+    /// `refresh` reads it back. A hostile server must not be able to move the
+    /// next refresh elsewhere, so the URL stays pinned to the bundled document,
+    /// the trust root compiled into the binary.
+    #[tokio::test]
+    async fn refresh_url_is_pinned_to_the_bundled_source_not_a_fetched_one() {
+        let dir = tempdir().expect("tempdir");
+        let paths = DblPaths::with_root(dir.path());
+        // A document that arrived from a server and claims another source.
+        let mut hostile = sample_document();
+        hostile.source_url = "https://evil.example/catalog.json".to_owned();
+        let snapshot = hostile
+            .clone()
+            .into_snapshot(SystemTime::UNIX_EPOCH, CatalogStatus::Stale)
+            .expect("valid");
+        let state = CatalogState::new(hostile, snapshot);
+        let fetcher = FakeFetcher::new(Ok(RefreshOutcome::NotModified));
+
+        let _ = refresh(
+            &state,
+            &paths,
+            &fetcher,
+            true,
+            SystemTime::now(),
+            Duration::from_secs(86_400),
+        )
+        .await
+        .expect("refresh");
+
+        assert_eq!(
+            fetcher.urls(),
+            vec![crate::catalog::bundled_snapshot().expect("bundled").source_url().to_owned()],
+            "the refresh URL must be the bundled trust root, never a fetched source_url"
+        );
     }
 
     #[tokio::test]
