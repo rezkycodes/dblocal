@@ -519,6 +519,21 @@ pub fn offers_port_fix(view: &InstanceView) -> bool {
         })
 }
 
+/// The failure text the Overview banner spells out, when the service has a
+/// specific one.
+///
+/// Only a `Failed` instance, and only when the message says more than the
+/// generic "engine failed, see the log" sentence (a missing system library is
+/// the case today). A port conflict keeps its own banner and is not repeated.
+pub fn failure_detail(view: &InstanceView) -> Option<(&str, &str)> {
+    if view.status != InstanceStatus::Failed || offers_port_fix(view) {
+        return None;
+    }
+    let failure = view.failure.as_ref()?;
+    let specific = !failure.message.is_empty() && failure.message != strings::ERR_ENGINE;
+    specific.then_some((failure.code.as_str(), failure.message.as_str()))
+}
+
 /// Whether the failure banner offers "restore the previous configuration and
 /// start again" (`F-CFG-01` AC3).
 ///

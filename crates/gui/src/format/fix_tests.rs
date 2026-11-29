@@ -74,3 +74,45 @@ fn a_failure_without_a_restore_offers_no_banner() {
         });
     assert!(offers_restore(&with_backup));
 }
+
+/// A missing system library is a `Failed` row whose message names the fix, and
+/// the Overview banner shows exactly that text. The generic engine sentence and
+/// the port conflict (which has its own banner) show nothing extra.
+#[test]
+fn a_specific_failure_message_is_what_the_overview_banner_shows() {
+    let hint = strings::engine_library_missing(
+        "MongoDB",
+        "libcurl.so.4",
+        "libcurl4 libssl3",
+        "libcurl openssl-libs",
+        Some("docs/install/mongodb.md"),
+    );
+    let failure = |message: &str, diagnosis| FailureInfo {
+        code: "DBL-4001".to_owned(),
+        message: message.to_owned(),
+        diagnosis,
+        log_tail: vec![],
+        restore_available: false,
+    };
+    let failed = |failure| {
+        view("mongo", EngineKey::Mongodb, InstanceStatus::Failed, 27017).with_failure(failure)
+    };
+
+    let missing = failed(failure(&hint, StartFailure::Unknown));
+    let (code, text) = failure_detail(&missing).expect("a specific failure is shown");
+    assert_eq!(code, "DBL-4001");
+    assert!(text.contains("libcurl.so.4"), "{text}");
+    assert!(text.contains("sudo apt install libcurl4 libssl3"), "{text}");
+    assert!(
+        text.contains("sudo dnf install libcurl openssl-libs"),
+        "{text}"
+    );
+
+    let generic = failed(failure(strings::ERR_ENGINE, StartFailure::Unknown));
+    assert!(failure_detail(&generic).is_none());
+    let port = failed(failure(strings::ERR_PORT_IN_USE, StartFailure::PortInUse));
+    assert!(failure_detail(&port).is_none());
+    let running = view("mongo", EngineKey::Mongodb, InstanceStatus::Running, 27017)
+        .with_failure(failure(&hint, StartFailure::Unknown));
+    assert!(failure_detail(&running).is_none());
+}

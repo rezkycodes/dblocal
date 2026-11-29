@@ -73,6 +73,9 @@ pub fn engine_library_missing(
     text
 }
 
+/// Heading of the Overview banner that spells out why an instance is `Failed`.
+pub const UI_FAILURE_DETAIL_TITLE: &str = "The instance could not start";
+
 // --- Catalog status banner ---------------------------------------------------
 
 /// Shown when the cached catalog is older than its TTL.

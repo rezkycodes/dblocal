@@ -60,6 +60,7 @@ mod open_in_actions;
 mod open_in_tests;
 mod palette;
 mod preview;
+mod preview_failed;
 #[cfg(test)]
 #[path = "app/preview_tests.rs"]
 mod preview_tests;

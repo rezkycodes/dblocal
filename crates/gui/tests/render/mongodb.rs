@@ -75,6 +75,10 @@ fn renders_mongodb_views_in_both_themes_and_widths() {
     type Case = (&'static str, super::Build);
     let cases: &[Case] = &[
         ("mongodb-overview", Workspace::preview_mongodb_overview),
+        (
+            "mongodb-lib-missing",
+            Workspace::preview_mongodb_lib_missing,
+        ),
         ("mongodb-databases", Workspace::preview_mongodb_databases),
         (
             "mongodb-users-secret",

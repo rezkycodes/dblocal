@@ -13,6 +13,10 @@ use gpui_kit::{AppContext as _, Context, Window};
 
 use super::{InnerTab, Workspace};
 
+/// Data directory size shown on the MongoDB Overview preview: a fresh instance
+/// (WiredTiger files plus the journal) is a few MiB.
+const MONGODB_PREVIEW_DATA_BYTES: u64 = 4_300_000;
+
 impl Workspace {
     /// Builds a preview populated from a seeded demo service.
     pub fn preview(
@@ -731,6 +735,11 @@ impl Workspace {
         );
         workspace.state.set_uri(&id, &uri);
         workspace.dotenv_cache.insert(id.clone(), dotenv);
+        // A preview never opens a tab through `open_tab_sync`, which is what
+        // reads the size in the product; seed it the way a real open would.
+        workspace
+            .data_sizes
+            .insert(id.clone(), MONGODB_PREVIEW_DATA_BYTES);
         workspace.tabs.open_or_select(id);
         workspace
     }
