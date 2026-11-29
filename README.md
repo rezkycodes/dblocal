@@ -36,6 +36,20 @@ To go back to v0.1.x after upgrading:
 The restored database is the one from before the upgrade: instances created after upgrading are not
 in it.
 
+### Going back from v0.4.0 when you used MongoDB
+
+v0.4.0 keeps `state.db` at schema 2, but while any MongoDB instance or any MongoDB runtime exists,
+the released v0.3.0 fails with `[DBL-3003] Could not access the local DBLocal database.` (`list` and
+`status` fail when an instance exists, `runtime list` fails when a runtime exists). This was tested
+with v0.3.x only. To go back, first use v0.4.0 to remove every MongoDB instance (its data is
+archived under `~/.dblocal/archive/`) and every MongoDB runtime (or use the app's Runtimes tab),
+then start the older version:
+
+```sh
+dblocal delete <name> --yes                  # for every MongoDB instance
+dblocal runtime remove mongodb <version> --yes   # for every MongoDB runtime
+```
+
 ## Why not Docker or a system package?
 
 | Today | What breaks |

@@ -92,3 +92,14 @@ Users are created in the `admin` authentication database; a managed user gets
 `admin`. The `admin`, `local` and `config` databases cannot be dropped from the
 UI. Editing `mongod` settings from DBLocal is not supported in this release;
 configure the server through the flags above.
+
+## Going back to an older DBLocal
+
+DBLocal v0.4.0 keeps `state.db` at schema 2, but while any MongoDB instance or
+any MongoDB runtime exists, the released v0.3.0 fails with
+`[DBL-3003] Could not access the local DBLocal database.` (`list` and `status`
+fail when an instance exists, `runtime list` fails when a runtime exists). This
+was tested with v0.3.x only. To go back, first run `dblocal delete <name> --yes`
+for every MongoDB instance (its data is archived under `~/.dblocal/archive/`) and
+`dblocal runtime remove mongodb <version> --yes` for every MongoDB runtime (or
+use the app's Runtimes tab), then start the older version.
