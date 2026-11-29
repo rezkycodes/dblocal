@@ -347,7 +347,9 @@ fn start_missing_instance_is_exit_3() {
 }
 
 #[test]
-fn start_failure_reports_the_diagnosis_and_exits_4() {
+fn start_failure_with_an_unknown_diagnosis_prints_no_diagnosis_line() {
+    // Task 2: the mock's StartTimeout classifies as `unknown`; printing
+    // `diagnosis: unknown` under the real error says nothing.
     let svc = MockService::deterministic();
     svc.seed_instance(
         spec("broken", EngineKey::Valkey, "8.1.0", 6379),
@@ -364,7 +366,36 @@ fn start_failure_reports_the_diagnosis_and_exits_4() {
     );
     assert_eq!(code, 4, "stderr: {err}");
     assert!(err.contains("DBL-4001"), "stderr: {err}");
-    assert!(err.contains("diagnosis:"), "stderr: {err}");
+    assert!(
+        !err.contains("diagnosis:"),
+        "an unknown diagnosis must not print a line: {err}"
+    );
+}
+
+#[test]
+fn start_failure_reports_a_known_diagnosis_and_exits_4() {
+    // A known diagnosis (port in use) is still printed.
+    let svc = MockService::deterministic();
+    svc.seed_instance(
+        spec("conflict", EngineKey::Valkey, "8.1.0", 6379),
+        InstanceStatus::Stopped,
+    );
+    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::PortInUse {
+        port: 6379,
+    });
+    let (code, _o, err) = run_cmd(
+        &svc,
+        &Command::Start {
+            name: "conflict".into(),
+            timeout: 10,
+        },
+        false,
+    );
+    assert_ne!(code, EXIT_OK, "stderr: {err}");
+    assert!(
+        err.contains("diagnosis: port_in_use"),
+        "a known diagnosis must still print: {err}"
+    );
 }
 
 #[test]

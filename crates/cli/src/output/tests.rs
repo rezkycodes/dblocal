@@ -688,6 +688,22 @@ fn message_helpers_carry_their_codes() {
         crate::messages::diagnosis_line("status"),
         "diagnosis: status"
     );
+    // An `unknown` diagnosis prints nothing; every known one still prints.
+    assert!(crate::messages::diagnosis_output(
+        dblocal_core::model::StartFailure::Unknown
+    )
+    .is_none());
+    for known in [
+        dblocal_core::model::StartFailure::PortInUse,
+        dblocal_core::model::StartFailure::DataDirVersionMismatch,
+        dblocal_core::model::StartFailure::PermissionDenied,
+        dblocal_core::model::StartFailure::BinaryMissing,
+    ] {
+        assert!(
+            crate::messages::diagnosis_output(known).is_some(),
+            "{known:?} must still print"
+        );
+    }
     assert_eq!(crate::messages::code_line("DBL-1002", "x"), "[DBL-1002] x");
     assert_eq!(
         crate::messages::download_progress(50, 5, 10),
