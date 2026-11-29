@@ -50,6 +50,9 @@ pub const INSTALL_DOC: &str = "docs/install/mongodb.md";
 /// File (inside the instance log directory) that keeps the bootstrap mongod's
 /// stderr, so a loader failure is parsed and also stays on disk.
 const BOOTSTRAP_STDERR_FILE: &str = "mongod-bootstrap.stderr";
+/// File that keeps the bootstrap mongod's stdout, which carries a few JSON log
+/// lines even with `--logpath`; captured so a success stays quiet.
+const BOOTSTRAP_STDOUT_FILE: &str = "mongod-bootstrap.stdout";
 /// Database the superuser lives in and that admin commands target.
 pub const ADMIN_DB: &str = "admin";
 
@@ -254,8 +257,14 @@ fn bootstrap_first_user(
     let port = reserve_loopback_port()?;
     let log = log_path(logs_dir);
     let stderr_path = logs_dir.join(BOOTSTRAP_STDERR_FILE);
+    let stdout_path = logs_dir.join(BOOTSTRAP_STDOUT_FILE);
     let mut command = bootstrap_command(ctx, port, &log);
     command.stderr(bootstrap_stderr(&stderr_path));
+    // mongod also prints a few JSON log lines on stdout even with `--logpath`
+    // ("Shuffling initializers", "Applied --setParameter options"). Capturing
+    // stdout keeps a successful create quiet; both streams are passed on only
+    // when the bootstrap fails.
+    command.stdout(bootstrap_stderr(&stdout_path));
     let mut child = command.spawn().map_err(|error| DblError::Engine {
         reason: format!("failed to start mongod for first-user bootstrap: {error}"),
     })?;
@@ -266,9 +275,10 @@ fn bootstrap_first_user(
         // Never leave the temporary process behind on any failure path.
         let _ = child.kill();
         let _ = child.wait();
-        // The rollback removes this file with the instance, so the user would
+        // The rollback removes these files with the instance, so the user would
         // otherwise never see mongod's own words.
-        forward_stderr(&stderr_path, &mut std::io::stderr());
+        forward_output(&stdout_path, &mut std::io::stderr());
+        forward_output(&stderr_path, &mut std::io::stderr());
     }
     result
 }
@@ -409,8 +419,8 @@ fn bootstrap_stderr(path: &Path) -> std::process::Stdio {
         .unwrap_or_else(|_| std::process::Stdio::null())
 }
 
-/// Copies what the bootstrap mongod wrote to stderr into `out`, best-effort.
-fn forward_stderr(path: &Path, out: &mut impl std::io::Write) {
+/// Copies what the bootstrap mongod wrote to `path` into `out`, best-effort.
+fn forward_output(path: &Path, out: &mut impl std::io::Write) {
     if let Ok(bytes) = std::fs::read(path) {
         let _ = out.write_all(&bytes);
     }

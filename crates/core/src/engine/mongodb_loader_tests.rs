@@ -99,10 +99,30 @@ fn the_loader_line_is_passed_on_after_a_failed_bootstrap() {
     let path = dir.path().join(BOOTSTRAP_STDERR_FILE);
     std::fs::write(&path, format!("{LOADER_LINE}\n")).expect("stderr file");
     let mut seen = Vec::new();
-    forward_stderr(&path, &mut seen);
+    forward_output(&path, &mut seen);
     assert_eq!(String::from_utf8_lossy(&seen), format!("{LOADER_LINE}\n"));
 
     let mut nothing = Vec::new();
-    forward_stderr(&dir.path().join("absent"), &mut nothing);
+    forward_output(&dir.path().join("absent"), &mut nothing);
     assert!(nothing.is_empty());
+}
+
+/// Task 3: mongod prints raw JSON log lines on stdout even with `--logpath`.
+/// A successful create must not show them, so the bootstrap captures stdout to
+/// its own file and only forwards it when the bootstrap fails.
+#[test]
+fn bootstrap_stdout_is_captured_to_its_own_file() {
+    let dir = tempdir().expect("tempdir");
+    let (ctx, logs, run) = fixture(
+        dir.path(),
+        "echo 'Shuffling initializers'\necho 'Applied --setParameter options'\nexit 1",
+    );
+    let _ = bootstrap_first_user(&ctx, &SecretString::from("pw"), &logs, &run)
+        .expect_err("a fake mongod never becomes ready");
+    let stdout_text =
+        std::fs::read_to_string(logs.join(BOOTSTRAP_STDOUT_FILE)).unwrap_or_default();
+    assert!(
+        stdout_text.contains("Shuffling initializers"),
+        "bootstrap stdout must be captured, not printed: {stdout_text:?}"
+    );
 }
