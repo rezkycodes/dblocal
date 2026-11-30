@@ -40,7 +40,7 @@ jobs:
 
       - name: Probe MongoDB create and stop
         shell: bash
-        run: bash .github/probe/win-probe.sh "target/x86_64-pc-windows-msvc/release/dblocal.exe" 2>&1 | tee probe-output.txt
+        run: bash .github/probe/win-probe.sh "target/x86_64-pc-windows-msvc/release/dblocal.exe" > probe-output.txt 2>&1; rc=$?; cat probe-output.txt; exit $rc
 
       - name: Upload probe log
         if: always()

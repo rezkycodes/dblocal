@@ -44,12 +44,16 @@ for V in 9.0.8 8.0.38 7.0.48; do
   echo; echo "--- [$V] $N port $PORT"
 
   # create: must succeed; record duration; the bootstrap log must show a clean
-  # shutdown and the lock must be empty.
+  # shutdown and the lock must be empty. A hard per-create timeout turns a hang
+  # into a visible FAIL instead of a stuck job.
+  echo "   create start $(date -u +%H:%M:%S)"
   t0=$(date +%s%N)
-  "$BINW" create --engine mongodb --version "$V" --name "$N" --port "$PORT" >"$W/create-$N.txt" 2>&1
+  timeout 900 "$BINW" create --engine mongodb --version "$V" --name "$N" --port "$PORT" >"$W/create-$N.txt" 2>"$W/create-$N.err"
   rc=$?
   dur=$(( ($(date +%s%N) - t0) / 1000000 ))
-  mask <"$W/create-$N.txt" | tail -3
+  echo "   create done $(date -u +%H:%M:%S) rc=$rc (${dur} ms)"
+  echo "   -- stdout --"; mask <"$W/create-$N.txt" | tail -8
+  echo "   -- stderr --"; mask <"$W/create-$N.err" | tail -8
   check "[$V] create exit 0 (${dur} ms)" "$rc"
   if [ -f "$inst/logs/mongod.log" ]; then
     clean=$(log_count "$inst/logs/mongod.log" 'mongod shutdown complete')
