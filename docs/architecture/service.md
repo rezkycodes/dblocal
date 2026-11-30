@@ -265,6 +265,17 @@ answer:
 | `Starting` / `Running` / `Stopping` | probe says still ours | adopt as `Running`, identity kept |
 | `Starting` / `Running` / `Stopping` | probe says absent/reused/unknown | `Stopped`, identity cleared |
 
+**One-shot processes witness deaths while opening.** The background pass and the
+supervisor both run after `new()` returns, too late for a command that reads the
+rows and exits. With `ServiceOptions::one_shot()` (the CLI and the headless login
+pass), `new()` first settles every `Running` row whose process is absent or
+reused: `Failed` with a diagnosis, as the supervisor would, or `Stopped` when the
+recorded process started before this boot. The write applies only while the row
+still carries the identity that was probed, so a restart by another process
+wins. Other statuses are left to their operation and to reconciliation. The GUI
+does not set the option. A `stop` of a `Failed` row with no recorded process is
+refused as "already stopped", which the CLI reports as success.
+
 **Reconciliation never purges.** The delete mode is not on the row, so removing
 data during recovery would silently discard a user's `ArchiveData` choice (the
 D-18 default). A live `Stopping` row is adopted as `Running`, not written

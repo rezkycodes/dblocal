@@ -33,6 +33,14 @@ pub trait ProcessProbe {
     /// Observes one PID. Implementations must not signal anything.
     fn observe(&self, pid: u32) -> ProcessObservation;
 
+    /// When the operating system booted, if it can be read.
+    ///
+    /// A recorded process that started earlier ended with the previous session
+    /// rather than dying while it should have been running.
+    fn booted_at(&self) -> Option<SystemTime> {
+        None
+    }
+
     /// Validates a recorded identity against the process table.
     ///
     /// The default implementation is the only place identity checks are
@@ -67,6 +75,11 @@ impl Default for SysinfoProbe {
 }
 
 impl ProcessProbe for SysinfoProbe {
+    fn booted_at(&self) -> Option<SystemTime> {
+        let secs = sysinfo::System::boot_time().ok()?;
+        SystemTime::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(secs))
+    }
+
     fn observe(&self, pid: u32) -> ProcessObservation {
         let mut guard = match self.system.lock() {
             Ok(guard) => guard,

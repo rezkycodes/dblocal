@@ -5,14 +5,17 @@
 //!
 //! The supervisor only *witnesses* a death; it must never overwrite a state
 //! another code path owns. It therefore skips any instance with an operation in
-//! flight and writes `Failed` with a compare-and-set from `Running`, so a stop
-//! that finished between the probe and the write wins and the death is treated
-//! as the clean stop it was.
+//! flight and writes `Failed` only while the row is still `Running` with the
+//! identity that was probed, so a stop (or a restart) that finished between the
+//! probe and the write wins.
+//!
+//! A one-shot process exits before the loop's first tick, so it runs
+//! [`witness_deaths`] once while the service opens.
 
 use std::sync::Arc;
 
 use crate::model::{Instance, InstanceStatus};
-use crate::process::identity::ProcessState;
+use crate::process::identity::{ProcessIdentity, ProcessState};
 
 use super::helpers::{
     blocking, db_async, diagnose, emit_changed, failure_info, failure_tail, identity_of,
@@ -63,44 +66,89 @@ async fn tick(inner: &Arc<Inner>) {
             continue;
         };
         let probe = Arc::clone(&inner.probe);
-        let state = match blocking(move || Ok(probe.validate(&identity))).await {
+        let probed = identity.clone();
+        let state = match blocking(move || Ok(probe.validate(&probed))).await {
             Ok(state) => state,
             Err(_) => continue,
         };
-        match state {
-            ProcessState::Match => {}
-            ProcessState::Absent | ProcessState::Reused => {
-                mark_failed(inner, &instance).await;
-            }
-            ProcessState::Unknown => {}
+        if is_gone(state) {
+            let inner = Arc::clone(inner);
+            let _ = blocking(move || {
+                record_failure(&inner, &instance, &identity);
+                Ok(())
+            })
+            .await;
         }
     }
 }
 
-async fn mark_failed(inner: &Arc<Inner>, instance: &Instance) {
+/// An unprovable identity (`Unknown`) is not evidence of a death.
+fn is_gone(state: ProcessState) -> bool {
+    matches!(state, ProcessState::Absent | ProcessState::Reused)
+}
+
+/// Settles every `Running` row whose process is gone, before returning.
+///
+/// The row gets the status a supervisor that had been running would show:
+/// `Failed`. A process that started before this boot ended with the previous
+/// session, so its row is `Stopped`, as startup reconciliation would leave it.
+///
+/// Rows in any other status belong to an operation, possibly in another process,
+/// and are left to it and to reconciliation.
+pub(crate) fn witness_deaths(inner: &Inner) {
+    let instances = match inner.db(|store| store.list_instances()) {
+        Ok(instances) => instances,
+        Err(err) => {
+            tracing::warn!(%err, "could not check for engines that exited");
+            return;
+        }
+    };
+    for instance in instances {
+        if instance.status() != InstanceStatus::Running {
+            continue;
+        }
+        let Some(identity) = identity_of(&instance) else {
+            continue;
+        };
+        if !is_gone(inner.probe.validate(&identity)) {
+            continue;
+        }
+        let before_boot = inner
+            .probe
+            .booted_at()
+            .is_some_and(|booted| identity.started_at() < booted);
+        if before_boot {
+            if clear(inner, &instance, &identity, InstanceStatus::Stopped) {
+                emit_changed(inner, instance.id());
+            }
+        } else {
+            record_failure(inner, &instance, &identity);
+        }
+    }
+}
+
+/// The compare-and-set is the guard: if anything moved the row after the probe,
+/// this loses and nothing is recorded.
+///
+/// The status and the identity clear are one statement: a terminal row must never
+/// be observable with the pid of the process that died, because the next start,
+/// `identity_of` and the GUI all read that identity.
+fn clear(inner: &Inner, instance: &Instance, dead: &ProcessIdentity, to: InstanceStatus) -> bool {
+    inner
+        .db(|store| store.clear_dead_process(instance.id(), dead, to))
+        .unwrap_or_else(|err| {
+            tracing::warn!(instance = %instance.id(), %err, "could not record an engine exit");
+            false
+        })
+}
+
+fn record_failure(inner: &Inner, instance: &Instance, dead: &ProcessIdentity) {
     let id = instance.id().clone();
     let log_path = log_file_for(&inner.paths, instance);
     let tail = failure_tail(&log_path);
     let diagnosis = diagnose(inner, instance.engine(), &tail.join("\n"));
 
-    // The compare-and-set is the guard: if a stop (or anything else) moved the
-    // row out of `Running` after the probe, this loses and the record and the
-    // identity clear are skipped, so a clean stop is never relabelled a crash.
-    //
-    // The `Failed` status and the identity clear are one transaction: a row that
-    // says `Failed` must never be observable with the pid of the process that died,
-    // because the next start, `identity_of` and the GUI all read that identity.
-    let id2 = id.clone();
-    let won = db_async(inner, move |store| {
-        store.transition_status_and_clear_identity(
-            &id2,
-            InstanceStatus::Running,
-            InstanceStatus::Failed,
-        )
-    })
-    .await
-    .unwrap_or(false);
-    if !won {
+    if !clear(inner, instance, dead, InstanceStatus::Failed) {
         return;
     }
 

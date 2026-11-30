@@ -161,6 +161,7 @@ pub struct FakeProcs {
     next_pid: AtomicUsize,
     pub kills: AtomicUsize,
     spawns: AtomicUsize,
+    booted_at: Mutex<Option<SystemTime>>,
 }
 
 impl FakeProcs {
@@ -188,6 +189,11 @@ impl FakeProcs {
         self.table.lock().unwrap().remove(&pid);
     }
 
+    /// Scripts when the fake machine booted.
+    pub fn set_booted_at(&self, at: SystemTime) {
+        *self.booted_at.lock().unwrap() = Some(at);
+    }
+
     /// How many spawns have been recorded, for the two-service race test.
     pub fn spawned_count(&self) -> usize {
         self.spawns.load(Ordering::SeqCst)
@@ -195,6 +201,10 @@ impl FakeProcs {
 }
 
 impl ProcessProbe for FakeProcs {
+    fn booted_at(&self) -> Option<SystemTime> {
+        *self.booted_at.lock().unwrap()
+    }
+
     fn observe(&self, pid: u32) -> ProcessObservation {
         self.table
             .lock()

@@ -205,6 +205,11 @@ pub struct ServiceOptions {
     /// must subscribe first if it needs startup events, then call
     /// [`LocalService::start_background`]. Defaults to true.
     pub auto_start: Option<bool>,
+    /// When true, [`LocalService::new`] settles `Running` rows whose process is
+    /// gone before it returns. One-shot processes set it: they read the rows
+    /// long before background reconciliation or the supervisor could. The GUI
+    /// leaves it off and keeps its startup reconciliation.
+    pub witness_deaths: bool,
     /// Host probe for client detection. Production uses the real filesystem.
     pub host_probe: Option<Arc<dyn crate::clients::HostProbe>>,
     /// Spawner for "open in client". Production uses the system spawner.
@@ -236,6 +241,17 @@ pub struct ServiceOptions {
     /// OS default-handler launcher for "open the raw config" (`F-CFG-02`).
     /// Production uses [`crate::config::SystemOpenLauncher`].
     pub open_launcher: Option<Arc<dyn crate::config::OpenLauncher>>,
+}
+
+impl ServiceOptions {
+    /// Options for a process that runs one command and exits: the CLI and the
+    /// headless login pass.
+    pub fn one_shot() -> Self {
+        Self {
+            witness_deaths: true,
+            ..Self::default()
+        }
+    }
 }
 
 impl std::fmt::Debug for ServiceOptions {
@@ -666,6 +682,10 @@ impl LocalService {
         });
 
         let service = Self { inner, runtime };
+        // Before reconciliation starts, so the two cannot race over a dead row.
+        if options.witness_deaths {
+            super::supervisor::witness_deaths(&service.inner);
+        }
         if options.auto_start.unwrap_or(true) {
             service.start_background();
         }

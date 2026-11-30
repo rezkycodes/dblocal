@@ -117,13 +117,14 @@ fn print_status(
 /// a clear message when there is nothing to keep alive.
 pub fn run_login_mode(_headless: bool) -> u8 {
     let mut stderr = std::io::stderr().lock();
-    let service = build_login_service().map_err(|e| e.to_string());
     run_login_mode_with(
         &mut stderr,
         dblocal_gui::gui_unavailable_reason().is_none(),
         &|err| {
-            let service = service.as_ref().map_err(|e: &String| e.clone())?;
-            report_pass(service, err)
+            // Built only here: the GUI opens its own service, and this one
+            // settles dead rows the way a one-shot command does.
+            let service = build_login_service().map_err(|e| e.to_string())?;
+            report_pass(&service, err)
         },
         &|| match dblocal_gui::run_autostart() {
             Ok(()) => EXIT_OK,
@@ -146,7 +147,7 @@ pub fn build_service_for_paths(
 ) -> dblocal_core::Result<Arc<dyn dblocal_core::service::DblService>> {
     let service = dblocal_core::service::LocalService::new(
         paths,
-        dblocal_core::service::ServiceOptions::default(),
+        dblocal_core::service::ServiceOptions::one_shot(),
     )?;
     Ok(Arc::new(service))
 }

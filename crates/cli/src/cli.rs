@@ -590,7 +590,7 @@ fn run_with_service(
             return EXIT_GENERAL;
         }
     };
-    let service = match LocalService::new(paths, ServiceOptions::default()) {
+    let service = match LocalService::new(paths, ServiceOptions::one_shot()) {
         Ok(s) => s,
         Err(e) => {
             output::stderr_line(err, &messages::service_open_error(&e.diagnostic()));

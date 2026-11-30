@@ -6,6 +6,7 @@ use rusqlite::{OptionalExtension, params};
 
 use crate::DblError;
 use crate::model::{CredentialRef, Instance, InstanceId, InstanceStatus, Port};
+use crate::process::identity::ProcessIdentity;
 
 use super::Store;
 use crate::store::error::{Constraint, constraint_target, ensure_affected, map_sql};
@@ -291,6 +292,41 @@ impl Store {
                 Err(map_sql(err))
             }
         }
+    }
+
+    /// Settles a `Running` row whose process is gone, forgetting its identity.
+    ///
+    /// The write applies only while the row still records `dead`. Another
+    /// process sharing this home may have restarted the instance since it was
+    /// read, and that new process must keep its row.
+    ///
+    /// Returns `true` when the row was changed.
+    pub fn clear_dead_process(
+        &self,
+        id: &InstanceId,
+        dead: &ProcessIdentity,
+        to: InstanceStatus,
+    ) -> crate::Result<bool> {
+        let (started_secs, started_nanos) = encode(dead.started_at());
+        let affected = self
+            .conn
+            .execute(
+                "UPDATE instances
+                 SET status = ?1, pid = NULL, process_started_at_secs = NULL,
+                     process_started_at_nanos = NULL, process_exe = NULL
+                 WHERE id = ?2 AND status = ?3 AND pid = ?4
+                   AND process_started_at_secs = ?5 AND process_started_at_nanos = ?6",
+                params![
+                    to.as_str(),
+                    id.as_str(),
+                    InstanceStatus::Running.as_str(),
+                    i64::from(dead.pid()),
+                    started_secs,
+                    i64::from(started_nanos),
+                ],
+            )
+            .map_err(map_sql)?;
+        Ok(affected == 1)
     }
 }
 

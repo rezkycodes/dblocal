@@ -23,8 +23,16 @@ use super::service::Inner;
 pub(crate) fn stop_instance(inner: &Arc<Inner>, id: &InstanceId) -> Result<OperationId> {
     let instance = load(inner, id)?;
     if !instance.status().holds_process() {
+        // A crashed instance has nothing left to stop. A failed one that still
+        // records a process is a different case and keeps its own status.
+        let nothing_running =
+            instance.status() == InstanceStatus::Failed && identity_of(&instance).is_none();
         return Err(DblError::InvalidTransition {
-            from: instance.status().as_str(),
+            from: if nothing_running {
+                InstanceStatus::Stopped.as_str()
+            } else {
+                instance.status().as_str()
+            },
             to: "stopping",
         });
     }

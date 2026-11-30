@@ -88,3 +88,4 @@ fn create_then_list_reports_a_stopped_instance() {
     assert_eq!(views.len(), 1);
     assert_eq!(views[0].name, "app-dev");
 }
+mod witness;
