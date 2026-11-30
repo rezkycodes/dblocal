@@ -23,7 +23,8 @@ pub const CODE_INVALID_IDENTIFIER: &str = "DBL-8101";
 pub const CODE_NON_LOOPBACK: &str = "DBL-8102";
 /// Code for [`AdminError::InvalidTarget`].
 pub const CODE_INVALID_TARGET: &str = "DBL-8103";
-/// Code for [`AdminError::DatabaseExists`].
+/// Code for [`AdminError::DatabaseExists`] and
+/// [`AdminError::DatabaseExistsOtherCase`].
 pub const CODE_DATABASE_EXISTS: &str = "DBL-8104";
 /// Code for [`AdminError::DatabaseNotFound`].
 pub const CODE_DATABASE_NOT_FOUND: &str = "DBL-8105";
@@ -58,8 +59,8 @@ pub const CODE_AUTH_FAILED: &str = "DBL-8116";
 pub const CODE_NO_PASSWORD: &str = "DBL-8117";
 /// Code for [`AdminError::SystemSchema`].
 ///
-/// MySQL/MariaDB own `mysql`, `sys`, `information_schema` and
-/// `performance_schema`; admin must never drop or manage them.
+/// Each engine owns some databases ([`SchemaOwner`]); admin must never drop or
+/// manage them.
 pub const CODE_SYSTEM_SCHEMA: &str = "DBL-8118";
 
 /// Why an identifier was rejected. Static: it never echoes the rejected value.
@@ -120,6 +121,15 @@ impl std::fmt::Debug for SqlStateCode {
     }
 }
 
+/// The engine family whose own databases were refused; picks the message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SchemaOwner {
+    /// MySQL and MariaDB.
+    Mysql,
+    /// MongoDB.
+    Mongodb,
+}
+
 /// Why a connection target was rejected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetProblem {
@@ -160,6 +170,9 @@ pub enum AdminError {
     InvalidTarget(TargetProblem),
     /// The database already exists.
     DatabaseExists,
+    /// A database whose name differs only in letter case already exists, and
+    /// the engine does not allow both (MongoDB `DatabaseDifferCase`).
+    DatabaseExistsOtherCase,
     /// The database does not exist.
     DatabaseNotFound,
     /// The database still has connections; dropping it would fail.
@@ -185,9 +198,9 @@ pub enum AdminError {
     /// The instance was created without a password, so admin needs a different
     /// instance (`F-DBU`); the engine itself is supported.
     NoPassword,
-    /// The requested database is one the MySQL/MariaDB engine owns (or a name
-    /// reserved by the engine), and admin must not manage it.
-    SystemSchema,
+    /// The requested database is one the engine owns, and admin must not
+    /// manage it.
+    SystemSchema(SchemaOwner),
 }
 
 impl AdminError {
@@ -199,7 +212,7 @@ impl AdminError {
             Self::InvalidIdentifier(_) => CODE_INVALID_IDENTIFIER,
             Self::NonLoopbackHost => CODE_NON_LOOPBACK,
             Self::InvalidTarget(_) => CODE_INVALID_TARGET,
-            Self::DatabaseExists => CODE_DATABASE_EXISTS,
+            Self::DatabaseExists | Self::DatabaseExistsOtherCase => CODE_DATABASE_EXISTS,
             Self::DatabaseNotFound => CODE_DATABASE_NOT_FOUND,
             Self::DatabaseInUse => CODE_DATABASE_IN_USE,
             Self::UserExists => CODE_USER_EXISTS,
@@ -212,7 +225,7 @@ impl AdminError {
             Self::RollbackFailed(_) => CODE_ROLLBACK,
             Self::PasswordGenerate => CODE_PASSWORD_GENERATE,
             Self::NoPassword => CODE_NO_PASSWORD,
-            Self::SystemSchema => CODE_SYSTEM_SCHEMA,
+            Self::SystemSchema(_) => CODE_SYSTEM_SCHEMA,
         }
     }
 
@@ -226,6 +239,7 @@ impl AdminError {
             Self::NonLoopbackHost => messages::ERR_NON_LOOPBACK,
             Self::InvalidTarget(_) => messages::ERR_INVALID_TARGET,
             Self::DatabaseExists => messages::ERR_DATABASE_EXISTS,
+            Self::DatabaseExistsOtherCase => messages::ERR_DATABASE_EXISTS_OTHER_CASE,
             Self::DatabaseNotFound => messages::ERR_DATABASE_NOT_FOUND,
             Self::DatabaseInUse => messages::ERR_DATABASE_IN_USE,
             Self::UserExists => messages::ERR_USER_EXISTS,
@@ -238,7 +252,8 @@ impl AdminError {
             Self::RollbackFailed(_) => messages::ERR_ROLLBACK,
             Self::PasswordGenerate => messages::ERR_PASSWORD_GENERATE,
             Self::NoPassword => messages::ERR_NO_PASSWORD,
-            Self::SystemSchema => messages::ERR_SYSTEM_SCHEMA,
+            Self::SystemSchema(SchemaOwner::Mysql) => messages::ERR_SYSTEM_SCHEMA,
+            Self::SystemSchema(SchemaOwner::Mongodb) => messages::ERR_SYSTEM_SCHEMA_MONGODB,
         }
     }
 
@@ -261,6 +276,7 @@ impl AdminError {
                 TargetProblem::ZeroPort => "target port zero",
             },
             Self::DatabaseExists => "database exists",
+            Self::DatabaseExistsOtherCase => "database exists with another letter case",
             Self::DatabaseNotFound => "database not found",
             Self::DatabaseInUse => "database in use",
             Self::UserExists => "user exists",
@@ -273,7 +289,7 @@ impl AdminError {
             Self::RollbackFailed(_) => "rollback failed, state inconsistent",
             Self::PasswordGenerate => "password generation failed",
             Self::NoPassword => "instance has no password",
-            Self::SystemSchema => "database is an engine-owned system schema",
+            Self::SystemSchema(_) => "database is an engine-owned system schema",
         }
     }
 }
@@ -312,6 +328,7 @@ mod tests {
             AdminError::InvalidTarget(TargetProblem::EmptySuperuser),
             AdminError::InvalidTarget(TargetProblem::ZeroPort),
             AdminError::DatabaseExists,
+            AdminError::DatabaseExistsOtherCase,
             AdminError::DatabaseNotFound,
             AdminError::DatabaseInUse,
             AdminError::UserExists,
@@ -329,7 +346,8 @@ mod tests {
             }),
             AdminError::PasswordGenerate,
             AdminError::NoPassword,
-            AdminError::SystemSchema,
+            AdminError::SystemSchema(SchemaOwner::Mysql),
+            AdminError::SystemSchema(SchemaOwner::Mongodb),
         ]
     }
 

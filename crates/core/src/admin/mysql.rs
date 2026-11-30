@@ -36,6 +36,7 @@ use std::time::Duration;
 use mysql_async::prelude::Queryable;
 use mysql_async::{Conn, Opts, OptsBuilder, ServerError};
 
+use crate::admin::error::SchemaOwner;
 use crate::secret::SecretString;
 use crate::secrets::generate_password;
 
@@ -449,7 +450,7 @@ impl MysqlAdmin {
 /// Rejects a system schema before a statement can reach it.
 fn reject_system_schema(db: &Identifier) -> AdminResult<()> {
     if is_mysql_system_schema(db.as_str()) {
-        return Err(AdminError::SystemSchema);
+        return Err(AdminError::SystemSchema(SchemaOwner::Mysql));
     }
     Ok(())
 }

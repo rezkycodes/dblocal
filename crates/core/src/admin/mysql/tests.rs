@@ -149,9 +149,21 @@ fn a_system_schema_is_refused_before_connecting() {
         // These names pass the allowlist (`mysql`, `sys` are not reserved by
         // `Identifier::new`), so the guard is what must reject them.
         let err = MysqlAdmin::create_database(&admin, &db).expect_err(name);
-        assert!(matches!(err, AdminError::SystemSchema), "{name}: {err:?}");
+        assert!(
+            matches!(err, AdminError::SystemSchema(_)),
+            "{name}: {err:?}"
+        );
         let err = MysqlAdmin::drop_database(&admin, &db, true).expect_err(name);
-        assert!(matches!(err, AdminError::SystemSchema), "{name}: {err:?}");
+        assert!(
+            matches!(err, AdminError::SystemSchema(_)),
+            "{name}: {err:?}"
+        );
+        assert!(
+            err.user_message()
+                .contains("(mysql, sys, information_schema, performance_schema)"),
+            "{}",
+            err.user_message()
+        );
     }
 }
 

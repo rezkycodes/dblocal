@@ -28,7 +28,7 @@ pub mod postgres;
 pub mod reset;
 pub mod sql;
 
-pub use error::{AdminError, AdminResult, CODE_RANGE};
+pub use error::{AdminError, AdminResult, CODE_RANGE, SchemaOwner};
 pub use executor::AdminExecutor;
 pub use mysql::{MysqlAdmin, MysqlTarget};
 pub use postgres::{AdminTarget, DatabaseInfo, PgAdmin, UserInfo};

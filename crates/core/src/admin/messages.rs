@@ -18,6 +18,8 @@ pub const ERR_NON_LOOPBACK: &str = "Only connections to 127.0.0.1 or ::1 are all
 pub const ERR_INVALID_TARGET: &str = "The connection details are incomplete.";
 /// `DBL-8104`: the database already exists.
 pub const ERR_DATABASE_EXISTS: &str = "A database with that name already exists.";
+/// `DBL-8104`: a name differing only in letter case is taken.
+pub const ERR_DATABASE_EXISTS_OTHER_CASE: &str = "A database with that name already exists with different letter case. This engine does not allow both.";
 /// `DBL-8105`: the database does not exist.
 pub const ERR_DATABASE_NOT_FOUND: &str = "Database not found.";
 /// `DBL-8106`: the database still has connections.
@@ -49,3 +51,6 @@ pub const ERR_PASSWORD_GENERATE: &str = "A new password could not be generated."
 pub const ERR_NO_PASSWORD: &str = "This instance was created without a password, so database management requires an instance created with a password.";
 /// `DBL-8118`: the database is one the MySQL/MariaDB engine owns.
 pub const ERR_SYSTEM_SCHEMA: &str = "Engine-owned system databases (mysql, sys, information_schema, performance_schema) cannot be managed from here.";
+/// `DBL-8118` for MongoDB.
+pub const ERR_SYSTEM_SCHEMA_MONGODB: &str =
+    "Engine-owned system databases (admin, local, config) cannot be managed from here.";

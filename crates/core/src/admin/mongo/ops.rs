@@ -26,6 +26,7 @@ use bson::Bson;
 
 use super::scram::ScramError;
 use super::wire::{MongoConnection, WireError};
+use crate::admin::error::SchemaOwner;
 use crate::admin::postgres::{DatabaseInfo, UserInfo};
 use crate::admin::reset::reset_with;
 use crate::admin::{
@@ -212,7 +213,7 @@ impl MongoAdmin {
     /// Drops `db`, refusing the system databases.
     pub fn drop_database(&self, db: &Identifier, _force: bool) -> AdminResult<()> {
         if SYSTEM_DATABASES.contains(&db.as_str()) {
-            return Err(AdminError::SystemSchema);
+            return Err(AdminError::SystemSchema(SchemaOwner::Mongodb));
         }
         let mut conn = self.target.connect()?;
         conn.command(db.as_str(), bson::doc! { "dropDatabase": 1 })
@@ -489,6 +490,8 @@ fn map_wire(err: WireError) -> AdminError {
             Some(18) => AdminError::AuthFailed,
             // 48 NamespaceExists, 11000 duplicate key.
             Some(48) | Some(11000) => AdminError::DatabaseExists,
+            // 13297 DatabaseDifferCase.
+            Some(13297) => AdminError::DatabaseExistsOtherCase,
             // 26 NamespaceNotFound.
             Some(26) => AdminError::DatabaseNotFound,
             // 51003 UserAlreadyExists.

@@ -178,12 +178,9 @@ fn handle(
     match command_name(command).as_deref() {
         Some("listDatabases") => list_databases(command),
         Some("usersInfo") => users_info(users),
-        Some("create") => {
-            // The canonical collection-creation command (the client uses `create`,
-            // not the legacy `createCollection` MongoDB 9.0 removed).
-            let _ = command;
-            bson::doc! { "ok": 1.0 }
-        }
+        // The canonical collection-creation command (the client uses `create`,
+        // not the legacy `createCollection` MongoDB 9.0 removed).
+        Some("create") => create_collection(command),
         Some("dropDatabase") => bson::doc! { "ok": 1.0 },
         Some("createUser") => create_user(command, users),
         Some("updateUser") => update_user(command, users),
@@ -192,6 +189,22 @@ fn handle(
         other => {
             bson::doc! { "ok": 0.0, "code": 59, "errmsg": format!("no such command: {other:?}") }
         }
+    }
+}
+
+/// Like the server, refuses a database that differs only in letter case from
+/// the existing `appdb`.
+fn create_collection(command: &Document) -> Document {
+    let db = command.get_str("$db").unwrap_or_default();
+    if db != "appdb" && db.eq_ignore_ascii_case("appdb") {
+        bson::doc! {
+            "ok": 0.0,
+            "code": 13297,
+            "codeName": "DatabaseDifferCase",
+            "errmsg": "db already exists with different case",
+        }
+    } else {
+        bson::doc! { "ok": 1.0 }
     }
 }
 
@@ -466,7 +479,7 @@ fn write_op_msg(stream: &mut TcpStream, doc: &Document) -> std::io::Result<()> {
 
 // --- tests against the fake server ---
 
-use crate::admin::{AdminError, Identifier, PrivilegeLevel};
+use crate::admin::{AdminError, Identifier, PrivilegeLevel, SchemaOwner};
 use crate::secret::SecretString;
 
 use super::{
@@ -556,6 +569,32 @@ fn create_grant_and_drop_user_round_trips() {
 }
 
 #[test]
+fn a_name_differing_only_in_case_is_reported_as_already_existing() {
+    let server = FakeServer::start();
+    let admin = MongoAdmin::new(target(server.port()));
+    let db = Identifier::new("APPDB").expect("db");
+    let error = admin.create_database(&db).expect_err("case clash");
+    assert_eq!(error.code(), "DBL-8104", "{error:?}");
+    let message = error.user_message();
+    assert!(message.contains("already exists"), "{message}");
+    assert!(message.contains("letter case"), "{message}");
+}
+
+#[test]
+fn the_system_database_refusal_names_the_mongodb_databases() {
+    let server = FakeServer::start();
+    let admin = MongoAdmin::new(target(server.port()));
+    for name in ["admin", "local", "config"] {
+        let db = Identifier::new(name).expect("db");
+        let error = admin.drop_database(&db, false).expect_err(name);
+        assert_eq!(error.code(), "DBL-8118");
+        let message = error.user_message();
+        assert!(message.contains("(admin, local, config)"), "{message}");
+        assert!(!message.contains("mysql"), "{message}");
+    }
+}
+
+#[test]
 fn create_database_refuses_an_existing_name() {
     let server = FakeServer::start();
     let admin = MongoAdmin::new(target(server.port()));
@@ -572,7 +611,7 @@ fn drop_database_refuses_a_system_database() {
         let db = Identifier::new(name).expect("identifier");
         assert_eq!(
             admin.drop_database(&db, false),
-            Err(AdminError::SystemSchema)
+            Err(AdminError::SystemSchema(SchemaOwner::Mongodb))
         );
     }
 }
