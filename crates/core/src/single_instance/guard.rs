@@ -203,35 +203,48 @@ pub fn acquire_app_guard_at(runtime_dir: &Path, restart: bool) -> AppGuardOutcom
 /// Asks the app that owns the data home to show its window.
 ///
 /// Connects, sends `show <version>`, and waits a short bound for the `ok`
-/// reply. Returns [`SingleInstanceError::NoAnswer`] when nobody answers.
+/// reply. Connection is retried until [`SHOW_REQUEST_TIMEOUT`] elapses, because
+/// a racing launch can catch the winner in the moment between taking the lock
+/// and binding the socket. Returns [`SingleInstanceError::NoAnswer`] when nobody
+/// answers within the bound.
 pub fn request_show(runtime_dir: &Path, version: &str) -> Result<(), SingleInstanceError> {
     let request = ShowRequest {
         version: version.to_owned(),
     };
     let address = SocketAddress::resolve(runtime_dir)?;
-    let options = ConnectOptions::new()
-        .name(address.to_name()?)
-        .wait_mode(ConnectWaitMode::Timeout(SHOW_REQUEST_TIMEOUT));
-    let mut stream = options
-        .connect_sync()
-        .map_err(|_| SingleInstanceError::NoAnswer {
-            waited_ms: SHOW_REQUEST_TIMEOUT.as_millis() as u64,
-        })?;
+    let deadline = std::time::Instant::now() + SHOW_REQUEST_TIMEOUT;
+    let no_answer = || SingleInstanceError::NoAnswer {
+        waited_ms: SHOW_REQUEST_TIMEOUT.as_millis() as u64,
+    };
+
+    // Retry the connect until the deadline: the winner may hold the lock a few
+    // milliseconds before its socket is bound.
+    let mut stream = loop {
+        let options =
+            ConnectOptions::new()
+                .name(address.to_name()?)
+                .wait_mode(ConnectWaitMode::Timeout(
+                    deadline.saturating_duration_since(std::time::Instant::now()),
+                ));
+        match options.connect_sync() {
+            Ok(stream) => break stream,
+            Err(_) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(_) => return Err(no_answer()),
+        }
+    };
     let _ = stream.set_recv_timeout(Some(SHOW_REQUEST_TIMEOUT));
     let _ = stream.set_send_timeout(Some(SHOW_REQUEST_TIMEOUT));
     stream
         .write_all(&request.encode())
         .and_then(|()| stream.flush())
-        .map_err(|_| SingleInstanceError::NoAnswer {
-            waited_ms: SHOW_REQUEST_TIMEOUT.as_millis() as u64,
-        })?;
+        .map_err(|_| no_answer())?;
     // Bounded wait for the app's acknowledgement.
     let mut reply = [0u8; 8];
     match stream.read(&mut reply) {
         Ok(n) if reply[..n].starts_with(b"ok") => Ok(()),
-        _ => Err(SingleInstanceError::NoAnswer {
-            waited_ms: SHOW_REQUEST_TIMEOUT.as_millis() as u64,
-        }),
+        _ => Err(no_answer()),
     }
 }
 

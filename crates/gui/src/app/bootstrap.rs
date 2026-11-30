@@ -246,6 +246,9 @@ fn start_show_loop(cx: &mut App) {
 
 /// Handles one accepted show request on the GPUI thread.
 fn show_for_peer(peer_version: &str, cx: &mut App) {
+    // A line the headless proof greps (stderr reaches the caller's log; the GUI
+    // has no tracing subscriber in a release build). One app, one show served.
+    eprintln!("single-instance: show request received (peer {peer_version})");
     if let Err(err) = open_main_window(cx) {
         tracing::warn!("could not show the window for a second launch: {err:#}");
     }
@@ -255,6 +258,7 @@ fn show_for_peer(peer_version: &str, cx: &mut App) {
             .try_global::<AppRuntime>()
             .and_then(|runtime| runtime.workspace.clone())
     {
+        eprintln!("single-instance: restart required, the on-disk version {peer_version} is newer");
         ws.update(cx, |this, cx| {
             this.notice_restart_required(peer_version, cx);
             cx.notify();
