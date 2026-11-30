@@ -190,8 +190,8 @@ fn unauthorized() -> Document {
 fn list_databases(command: &Document) -> Document {
     let name_only = command.get_bool("nameOnly").unwrap_or(false);
     let mut databases = vec![
-        bson::doc! { "name": "admin", "sizeOnDisk": 40960.0, "empty": false },
-        bson::doc! { "name": "appdb", "sizeOnDisk": 8192.0, "empty": false },
+        bson::doc! { "name": "admin", "sizeOnDisk": 40_960_i64, "empty": false },
+        bson::doc! { "name": "appdb", "sizeOnDisk": 8_192_i64, "empty": false },
     ];
     if name_only {
         for db in &mut databases {
@@ -199,7 +199,7 @@ fn list_databases(command: &Document) -> Document {
             db.remove("empty");
         }
     }
-    bson::doc! { "databases": databases, "totalSize": 49152.0, "ok": 1.0 }
+    bson::doc! { "databases": databases, "totalSize": 49_152_i64, "ok": 1.0 }
 }
 
 fn users_info(users: &Arc<Mutex<HashMap<String, FakeUser>>>) -> Document {
@@ -507,7 +507,8 @@ fn list_databases_reports_sizes_after_authentication() {
     let dbs = admin.list_databases().expect("list");
     assert_eq!(dbs.len(), 2);
     assert_eq!(dbs[0].name(), "admin");
-    assert_eq!(dbs[1].size_bytes(), 8192);
+    assert_eq!(dbs[0].size_bytes(), 40_960);
+    assert_eq!(dbs[1].size_bytes(), 8_192);
 }
 
 #[test]

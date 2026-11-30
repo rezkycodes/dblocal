@@ -22,6 +22,8 @@
 
 use std::time::Duration;
 
+use bson::Bson;
+
 use super::scram::ScramError;
 use super::wire::{MongoConnection, WireError};
 use crate::admin::postgres::{DatabaseInfo, UserInfo};
@@ -425,14 +427,28 @@ fn databases_from_reply(reply: &bson::Document) -> AdminResult<Vec<DatabaseInfo>
         let name = doc
             .get_str("name")
             .map_err(|_| AdminError::QueryFailed(None))?;
-        let size = doc
-            .get_f64("sizeOnDisk")
-            .map(|value| value as i64)
-            .unwrap_or(0);
+        let size = size_in_bytes(doc.get("sizeOnDisk"));
         // MongoDB has no per-database owner; the server is the implicit one.
         out.push(DatabaseInfo::new(name, "mongodb", size));
     }
     Ok(out)
+}
+
+/// Reads a byte count of any numeric BSON type (servers send `sizeOnDisk` as
+/// Int64).
+///
+/// A missing or non-numeric value reads as 0. Negative and NaN values clamp to
+/// 0, and values beyond `i64` saturate at [`i64::MAX`].
+fn size_in_bytes(value: Option<&Bson>) -> i64 {
+    // `as` from a float saturates and maps NaN to 0, so it never wraps.
+    let bytes = match value {
+        Some(Bson::Int32(value)) => i64::from(*value),
+        Some(Bson::Int64(value)) => *value,
+        Some(Bson::Double(value)) => *value as i64,
+        Some(Bson::Decimal128(value)) => value.to_string().parse::<f64>().unwrap_or(0.0) as i64,
+        _ => 0,
+    };
+    bytes.max(0)
 }
 
 /// Builds [`UserInfo`] rows from a `usersInfo` reply.
@@ -527,18 +543,59 @@ mod tests {
 
     #[test]
     fn databases_reply_carries_name_and_size() {
+        // Real servers send `sizeOnDisk` and `totalSize` as BSON Int64.
         let reply = bson::doc! {
             "databases": [
-                { "name": "admin", "sizeOnDisk": 40960.0, "empty": false },
-                { "name": "appdb", "sizeOnDisk": 8192.0, "empty": false },
+                { "name": "admin", "sizeOnDisk": 102_400_i64, "empty": false },
+                { "name": "appdb", "sizeOnDisk": 61_440_i64, "empty": false },
             ],
-            "totalSize": 49152.0,
+            "totalSize": 163_840_i64,
             "ok": 1.0,
         };
         let dbs = databases_from_reply(&reply).expect("parse");
         assert_eq!(dbs.len(), 2);
         assert_eq!(dbs[0].name(), "admin");
-        assert_eq!(dbs[1].size_bytes(), 8192);
+        assert_eq!(dbs[0].size_bytes(), 102_400);
+        assert_eq!(dbs[1].size_bytes(), 61_440);
+    }
+
+    /// The size parsed for a single database whose `sizeOnDisk` is `value`.
+    fn parsed_size(value: impl Into<bson::Bson>) -> i64 {
+        let value: bson::Bson = value.into();
+        let reply = bson::doc! { "databases": [ { "name": "db", "sizeOnDisk": value } ] };
+        databases_from_reply(&reply).expect("parse")[0].size_bytes()
+    }
+
+    #[test]
+    fn databases_reply_accepts_every_numeric_size_type() {
+        assert_eq!(parsed_size(8_192_i32), 8_192);
+        assert_eq!(parsed_size(5_000_000_000_i64), 5_000_000_000);
+        assert_eq!(parsed_size(i64::MAX), i64::MAX);
+        assert_eq!(parsed_size(40_960.0_f64), 40_960);
+        let decimal: bson::Decimal128 = "73728".parse().expect("decimal");
+        assert_eq!(parsed_size(decimal), 73_728);
+    }
+
+    #[test]
+    fn databases_reply_clamps_odd_sizes_without_wrapping() {
+        assert_eq!(parsed_size(-1_i32), 0);
+        assert_eq!(parsed_size(i64::MIN), 0);
+        assert_eq!(parsed_size(-4096.0_f64), 0);
+        assert_eq!(parsed_size(f64::NAN), 0);
+        assert_eq!(parsed_size(f64::NEG_INFINITY), 0);
+        assert_eq!(parsed_size(f64::INFINITY), i64::MAX);
+        assert_eq!(parsed_size(1e300_f64), i64::MAX);
+        let huge: bson::Decimal128 = "1E+300".parse().expect("decimal");
+        assert_eq!(parsed_size(huge), i64::MAX);
+    }
+
+    #[test]
+    fn databases_reply_reads_a_missing_or_non_numeric_size_as_zero() {
+        let reply = bson::doc! { "databases": [ { "name": "db" } ] };
+        let dbs = databases_from_reply(&reply).expect("parse");
+        assert_eq!(dbs[0].size_bytes(), 0);
+        assert_eq!(parsed_size("8192"), 0);
+        assert_eq!(parsed_size(bson::Bson::Null), 0);
     }
 
     #[test]
