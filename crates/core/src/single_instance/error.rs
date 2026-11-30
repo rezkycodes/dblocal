@@ -77,3 +77,52 @@ impl fmt::Display for SingleInstanceError {
 }
 
 impl std::error::Error for SingleInstanceError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn all() -> Vec<SingleInstanceError> {
+        vec![
+            SingleInstanceError::LockFailed {
+                reason: "denied".to_owned(),
+            },
+            SingleInstanceError::SocketFailed {
+                reason: "too long".to_owned(),
+            },
+            SingleInstanceError::NoAnswer { waited_ms: 3000 },
+        ]
+    }
+
+    #[test]
+    fn every_variant_has_a_code_in_range_and_a_message() {
+        for err in all() {
+            let code = err.code();
+            assert!(code.starts_with("DBL-87"), "code out of range: {code}");
+            assert!(!err.user_message().is_empty());
+            assert!(err.diagnostic().starts_with('['));
+            assert!(err.diagnostic().contains(code));
+            // Display is the diagnostic; the std Error impl is present.
+            assert_eq!(format!("{err}"), err.diagnostic());
+            let _: &dyn std::error::Error = &err;
+        }
+    }
+
+    #[test]
+    fn codes_are_unique_and_stable() {
+        assert_eq!(CODE_LOCK_FAILED, "DBL-8701");
+        assert_eq!(CODE_SOCKET_FAILED, "DBL-8702");
+        assert_eq!(CODE_NO_ANSWER, "DBL-8703");
+        let codes: Vec<&str> = all().iter().map(|e| e.code()).collect();
+        assert_eq!(
+            codes,
+            vec![CODE_LOCK_FAILED, CODE_SOCKET_FAILED, CODE_NO_ANSWER]
+        );
+    }
+
+    #[test]
+    fn no_answer_names_the_wait() {
+        let msg = SingleInstanceError::NoAnswer { waited_ms: 3000 }.user_message();
+        assert!(msg.contains("3000"));
+    }
+}
