@@ -529,6 +529,9 @@ mod tests {
     use super::*;
     use crate::model::Port;
 
+    /// Long and hyphenated, so no random temporary path can contain it by chance.
+    const ARGV_SENTINEL_PASSWORD: &str = "argv-sentinel-password-3f9c1e7a52b84d06";
+
     fn run_ctx(dir: &Path) -> RunContext {
         RunContext {
             instance_name: "mongo-dev".into(),
@@ -540,7 +543,10 @@ mod tests {
             extra_port: None,
             superuser: "admin".into(),
             auth: AuthMode::Password,
-            credential: Some(Credential::new("admin", SecretString::from("pw"))),
+            credential: Some(Credential::new(
+                "admin",
+                SecretString::from(ARGV_SENTINEL_PASSWORD),
+            )),
         }
     }
 
@@ -564,7 +570,7 @@ mod tests {
                 .any(|w| w == ["--wiredTigerCacheSizeGB", WIREDTIGER_CACHE_GB])
         );
         // Credentials never appear on the command line.
-        assert!(!args.iter().any(|a| a.contains("pw")));
+        assert!(!args.iter().any(|a| a.contains(ARGV_SENTINEL_PASSWORD)));
         // The program is the mongod binary under the runtime root.
         assert!(
             std::path::Path::new(cmd.get_program())
