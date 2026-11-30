@@ -1,41 +1,91 @@
-//! The one message the "show" channel carries, and the bounds on it.
+//! The two messages the local channel carries, and the bounds on them.
 //!
-//! The channel is a single line of text: `show <version>`. There are no
-//! commands, paths or secrets, so a peer can never ask the app to do anything
-//! beyond bringing its window up. Parsing is strict: anything else is ignored,
-//! and both the size and the read time are bounded.
+//! The channel is a single line of text: `show <version>` or
+//! `autostart <version>`. There are no other verbs, no paths and no secrets, so
+//! a peer can never ask the app to do anything beyond bringing its window up or
+//! running the login-instance pass. Parsing is strict; both the size and the
+//! read time are bounded.
 
 use std::time::Duration;
 
-/// The only verb the channel accepts.
+/// Ask the running app to show its window.
 pub const SHOW_VERB: &str = "show";
+/// Ask the running app to start its autostart-flagged instances, without
+/// opening or raising a window.
+pub const AUTOSTART_VERB: &str = "autostart";
 
-/// Longest message accepted, in bytes. `show <semver>` is far smaller; the
-/// bound only stops a hostile peer from streaming forever.
+/// Longest message accepted, in bytes. Both verbs with a semver are far
+/// smaller; the bound only stops a hostile peer from streaming forever.
 pub const MAX_MESSAGE_BYTES: usize = 64;
 
-/// How long the running app keeps a connection open to read one message.
+/// How long the running app waits for the one message from a peer.
+///
+/// Enforced with a raw-socket/pipe bound, not `set_recv_timeout`: Windows named
+/// pipes report that call as unsupported and would otherwise block forever on a
+/// peer that connects and never sends.
 pub const RECEIVE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// How long the running app waits for the peer to read its `ok` acknowledgement.
+///
+/// Also enforced with a raw bound; a peer that never reads must not pin the
+/// listener (and `flush()` on a full pipe waits for the reader).
+pub const SEND_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// How long a second launch waits for the running app before giving up.
 pub const SHOW_REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// One decoded request from a peer.
+/// Poll interval while a bounded read or connect waits.
+pub const POLL_INTERVAL: Duration = Duration::from_millis(5);
+
+/// One decoded message from a peer.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ShowRequest {
-    /// Version string the sender reported (for the "restart required" notice).
-    /// Bounded to a token; it is informational only.
-    pub version: String,
+pub enum ShowRequest {
+    /// `show <version>`: open or raise the window.
+    Show {
+        /// Version string the sender reported (for the "restart required"
+        /// notice). Informational only.
+        version: String,
+    },
+    /// `autostart <version>`: run the login-instance pass, quietly.
+    Autostart {
+        /// Version string the sender reported. Informational only.
+        version: String,
+    },
 }
 
 impl ShowRequest {
-    /// Serialises the request into the one accepted wire form.
-    pub fn encode(&self) -> Vec<u8> {
-        format!("{SHOW_VERB} {}\n", self.version).into_bytes()
+    /// Builds a `show` request for this build.
+    pub fn show(version: impl Into<String>) -> Self {
+        Self::Show {
+            version: version.into(),
+        }
     }
 
-    /// Parses a received byte buffer. Returns `None` for anything but
-    /// `show <token>` within [`MAX_MESSAGE_BYTES`].
+    /// Builds an `autostart` request for this build.
+    pub fn autostart(version: impl Into<String>) -> Self {
+        Self::Autostart {
+            version: version.into(),
+        }
+    }
+
+    /// The version the sender reported.
+    pub fn version(&self) -> &str {
+        match self {
+            Self::Show { version } | Self::Autostart { version } => version,
+        }
+    }
+
+    /// Serialises the request into the one accepted wire form.
+    pub fn encode(&self) -> Vec<u8> {
+        let (verb, version) = match self {
+            Self::Show { version } => (SHOW_VERB, version),
+            Self::Autostart { version } => (AUTOSTART_VERB, version),
+        };
+        format!("{verb} {version}\n").into_bytes()
+    }
+
+    /// Parses a received byte buffer. Returns `None` for anything but one of
+    /// the two verbs with a version token, within [`MAX_MESSAGE_BYTES`].
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         if bytes.is_empty() || bytes.len() > MAX_MESSAGE_BYTES {
             return None;
@@ -44,16 +94,16 @@ impl ShowRequest {
         let line = text.trim_end_matches(['\r', '\n']);
         let mut parts = line.splitn(2, ' ');
         let verb = parts.next()?;
-        if verb != SHOW_VERB {
-            return None;
-        }
         let version = parts.next().unwrap_or_default();
         if !valid_version_token(version) {
             return None;
         }
-        Some(Self {
-            version: version.to_owned(),
-        })
+        let version = version.to_owned();
+        match verb {
+            SHOW_VERB => Some(Self::Show { version }),
+            AUTOSTART_VERB => Some(Self::Autostart { version }),
+            _ => None,
+        }
     }
 }
 
@@ -73,20 +123,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_show_request_round_trips() {
-        let req = ShowRequest {
-            version: "0.4.5".to_owned(),
-        };
-        let bytes = req.encode();
-        assert_eq!(bytes, b"show 0.4.5\n");
-        assert_eq!(ShowRequest::decode(&bytes), Some(req));
+    fn both_requests_round_trip() {
+        let show = ShowRequest::show("0.4.5");
+        assert_eq!(show.encode(), b"show 0.4.5\n");
+        assert_eq!(ShowRequest::decode(&show.encode()), Some(show));
+
+        let auto = ShowRequest::autostart("0.4.5");
+        assert_eq!(auto.encode(), b"autostart 0.4.5\n");
+        assert_eq!(ShowRequest::decode(&auto.encode()), Some(auto));
     }
 
     #[test]
     fn an_empty_version_is_accepted() {
         assert_eq!(
             ShowRequest::decode(b"show\n"),
-            Some(ShowRequest {
+            Some(ShowRequest::Show {
+                version: String::new()
+            })
+        );
+        assert_eq!(
+            ShowRequest::decode(b"autostart\n"),
+            Some(ShowRequest::Autostart {
                 version: String::new()
             })
         );
@@ -98,7 +155,8 @@ mod tests {
         assert_eq!(ShowRequest::decode(b"show ; rm -rf /\n"), None);
         assert_eq!(ShowRequest::decode(b""), None);
         assert_eq!(ShowRequest::decode(b"sho\n"), None);
-        // no command injection surface: only `show` ever parses
+        assert_eq!(ShowRequest::decode(b"autostartx\n"), None);
+        // no command injection surface: only the two verbs ever parse
         assert_eq!(ShowRequest::decode(b"show a b"), None);
     }
 
@@ -113,7 +171,7 @@ mod tests {
     fn the_version_token_is_bounded_and_printable() {
         assert_eq!(
             ShowRequest::decode(b"show 0.4.4-rc.1+build_7"),
-            Some(ShowRequest {
+            Some(ShowRequest::Show {
                 version: "0.4.4-rc.1+build_7".to_owned()
             })
         );
@@ -128,6 +186,8 @@ mod tests {
             assert!(MAX_MESSAGE_BYTES <= 64);
         }
         assert!(RECEIVE_TIMEOUT <= Duration::from_secs(2));
+        assert!(SEND_TIMEOUT <= Duration::from_secs(1));
         assert!(SHOW_REQUEST_TIMEOUT <= Duration::from_secs(3));
+        assert!(POLL_INTERVAL <= Duration::from_millis(50));
     }
 }
