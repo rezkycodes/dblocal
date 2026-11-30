@@ -29,7 +29,7 @@ pub use mariadb::{
 pub use mongodb::{
     MongodbAdapter, admin_target as mongodb_admin_target, cpu_supports_mongodb,
     loader_failure as mongodb_loader_failure, prepare_run as prepare_mongodb_run,
-    probe_hello as mongodb_probe_hello,
+    probe_hello as mongodb_probe_hello, stdout_sidecar as mongodb_stdout_sidecar,
 };
 pub use mysql::{
     Handshake as MysqlHandshake, MysqlAdapter,

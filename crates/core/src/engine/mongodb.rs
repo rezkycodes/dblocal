@@ -465,6 +465,18 @@ pub fn log_path(logs_dir: &Path) -> PathBuf {
     logs_dir.join("mongod.log")
 }
 
+/// File that receives mongod's process stdout/stderr when they must not go to
+/// [`log_path`].
+///
+/// On Windows mongod opens `--logpath` itself and refuses to start when the same
+/// file is also the spawn's redirected stdout ("Can't initialize rotatable log
+/// file ... Failed to open"). The spawn helper redirects stdio here instead, so
+/// mongod owns `mongod.log` alone. Unix never needs it (a shared write handle is
+/// fine there), so the sidecar is used only on Windows.
+pub fn stdout_sidecar(logs_dir: &Path) -> PathBuf {
+    logs_dir.join("mongod.stderr")
+}
+
 /// Whether this CPU can run MongoDB's x86_64 build.
 ///
 /// The x86_64 mongod binaries require AVX; without it mongod aborts at startup

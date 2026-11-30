@@ -162,7 +162,7 @@ async fn run_start_inner(
     let adapter = inner.adapter(engine);
     let command = adapter.spawn_command(&ctx);
     let spawn_inner = Arc::clone(inner);
-    let spawn_log = log_path.clone();
+    let spawn_log = stdio_log_path(engine, &log_path, &ctx.logs_dir);
     let spawned = match blocking(move || (spawn_inner.spawn)(command, &spawn_log)).await {
         Ok(identity) => identity,
         Err(err) => {
@@ -258,6 +258,22 @@ async fn run_start_inner(
             fail_with_tail(inner, id, err, diagnosis, tail).await
         }
     }
+}
+
+/// The file the spawn's stdout/stderr are redirected to.
+///
+/// Normally the instance log itself. On Windows MongoDB is the exception: mongod
+/// opens `--logpath` (the same `mongod.log`) and refuses to start when the spawn
+/// already holds it as its redirected stdout, so stdio goes to a sidecar file and
+/// mongod owns `mongod.log` alone. Unix tolerates the shared write handle.
+fn stdio_log_path(engine: EngineKey, log_path: &Path, logs_dir: &Path) -> std::path::PathBuf {
+    #[cfg(windows)]
+    if engine == EngineKey::Mongodb {
+        return crate::engine::mongodb_stdout_sidecar(logs_dir);
+    }
+    #[cfg(not(windows))]
+    let _ = (engine, logs_dir);
+    log_path.to_path_buf()
 }
 
 fn prepare(adapter: &dyn EngineAdapter, ctx: &RunContext) -> Result<()> {
@@ -445,4 +461,39 @@ async fn fail_with_tail(
         inner.emit(ServiceEvent::InstanceChanged { view });
     }
     Err(OpFailure::new(err).with_diagnosis(diagnosis))
+}
+
+#[cfg(test)]
+mod stdio_log_tests {
+    //! On Windows MongoDB's stdio must not be `mongod.log` (mongod opens it via
+    //! `--logpath` and fails on the double-open); every other case and every Unix
+    //! build keeps the instance log as the stdio target.
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use std::path::Path;
+
+    use crate::model::EngineKey;
+
+    use super::stdio_log_path;
+
+    #[test]
+    fn mongodb_uses_a_sidecar_only_on_windows() {
+        let log = Path::new("/logs/mongod.log");
+        let dir = Path::new("/logs");
+        let chosen = stdio_log_path(EngineKey::Mongodb, log, dir);
+        if cfg!(windows) {
+            assert_eq!(chosen, crate::engine::mongodb_stdout_sidecar(dir));
+            assert_ne!(chosen, log);
+        } else {
+            assert_eq!(chosen, log);
+        }
+    }
+
+    #[test]
+    fn other_engines_always_use_the_instance_log() {
+        let log = Path::new("/logs/postgres.log");
+        let dir = Path::new("/logs");
+        assert_eq!(stdio_log_path(EngineKey::Postgresql, log, dir), log);
+        assert_eq!(stdio_log_path(EngineKey::Valkey, log, dir), log);
+    }
 }
