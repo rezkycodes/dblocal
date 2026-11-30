@@ -164,7 +164,11 @@ fn version() -> &'static str {
 /// the GUI through the signal.
 fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
     for warning in guard.warnings() {
+        // Both a structured log line and a plain stderr line: the release GUI
+        // has no tracing subscriber, and "start normally, log a warning" must
+        // be observable (journald/stderr) rather than silently swallowed.
         tracing::warn!("single-instance guard: {warning}");
+        eprintln!("single-instance guard: {warning}");
     }
     let signal = ShowSignal::channel();
     let thread = guard.take_listener().map(|listener| {
