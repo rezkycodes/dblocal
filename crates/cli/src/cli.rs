@@ -361,10 +361,10 @@ pub enum DbCommand {
         instance: String,
         /// Database name.
         name: String,
-        /// Skip confirmation.
+        /// Drop without asking. A --confirm value is still checked.
         #[arg(long)]
         yes: bool,
-        /// Retype the database name here; must match `name`.
+        /// Retype the database name here; it must match, with or without --yes.
         #[arg(long)]
         confirm: Option<String>,
     },

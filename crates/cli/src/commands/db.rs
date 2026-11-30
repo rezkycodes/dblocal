@@ -3,7 +3,8 @@
 //! stdout is data: `list` prints the aligned table (or one JSON array per
 //! `--json`); `create`/`drop` print nothing on success (progress goes to stderr).
 //! `drop` requires the database name to be typed again, from `--confirm` or, in
-//! an interactive session, a prompt (`F-DBU-01` AC3).
+//! an interactive session, a prompt (`F-DBU-01` AC3). `--yes` skips the prompt,
+//! never the check of a given `--confirm`.
 
 use crate::cli::{DbCommand, EXIT_BAD_ARGS, EXIT_OK};
 use crate::commands::{Ctx, find_instance};
@@ -70,7 +71,11 @@ fn drop(ctx: &mut Ctx<'_>, instance: &str, name: &str, yes: bool, confirm: Optio
         Ok(view) => view,
         Err(code) => return code,
     };
-    if !yes && let Err(code) = confirm_name(ctx, name, confirm) {
+    // `--yes` only skips the prompt: a name given with `--confirm` is always
+    // checked, so a script that passes both cannot drop the wrong database.
+    if (confirm.is_some() || !yes)
+        && let Err(code) = confirm_name(ctx, name, confirm)
+    {
         return code;
     }
     match ctx.service.drop_database(&view.id, name, false) {

@@ -12,6 +12,7 @@
 #![cfg(test)]
 
 mod config;
+mod db_drop;
 mod inspect;
 mod lifecycle;
 mod races;
@@ -50,6 +51,16 @@ fn no_password_spec(name: &str, engine: EngineKey, version: &str, port: u16) -> 
         AuthMode::None,
     )
     .expect("spec")
+}
+
+/// A mock holding one running PostgreSQL instance named `app`.
+fn seeded_app() -> (MockService, InstanceId) {
+    let service = MockService::deterministic();
+    let view = service.seed_instance(
+        spec("app", EngineKey::Postgresql, "17.4", 5432),
+        InstanceStatus::Running,
+    );
+    (service, view)
 }
 
 fn run_cmd(service: &dyn DblService, cmd: &Command, interactive: bool) -> (u8, String, String) {

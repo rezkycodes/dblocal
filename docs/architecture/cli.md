@@ -263,7 +263,7 @@ The I/O contract is unchanged: stdout is data, stderr the rest, module-local
 |---|---|---|
 | `db list <instance> [--json]` | the aligned NAME/OWNER/SIZE table, or one JSON array of `{name, owner, size_bytes}` | empty on success |
 | `db create <instance> <name>` | nothing | `Database created.` |
-| `db drop <instance> <name> [--yes \| --confirm <name>]` | nothing | `Database deleted.` |
+| `db drop <instance> <name> [--yes] [--confirm <name>]` | nothing | `Database deleted.` |
 | `user create <instance> <name> --db <db> --level ro\|rw` | the generated password, once | `User created. Save this password…` |
 | `password reset <instance>` | the new connect URI, once | `Superuser password changed…` |
 | `update check [--json]` | the available version or "up to date"; JSON with `--json` | the package-manager hint, when managed |
@@ -272,9 +272,10 @@ The I/O contract is unchanged: stdout is data, stderr the rest, module-local
 
 - **`db drop` typed-name confirmation (`F-DBU-01` AC3).** Without `--yes`, the
   database name must be typed again: `--confirm <name>` must equal `<name>`, or,
-  in an interactive session, the prompt reads it. A mismatch is exit 2 with
-  `Delete cancelled: the database name does not match.`; a non-interactive session
-  with no `--yes`/`--confirm` is exit 2 too.
+  in an interactive session, the prompt reads it. `--yes` only skips the prompt: a
+  `--confirm` value is checked with or without it. A mismatch is exit 2 with
+  `Delete cancelled: the database name does not match.` and nothing is dropped; a
+  non-interactive session with no `--yes`/`--confirm` is exit 2 too.
 - **`user create`** prints the password once to stdout and nothing else, like
   `uri`; `--level` accepts only `ro`/`rw` (anything else is exit 2). A failed
   GRANT drops the half-created role and reports the grant error's code.
