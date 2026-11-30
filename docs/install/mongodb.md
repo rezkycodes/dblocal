@@ -71,10 +71,13 @@ mongod --bind_ip 127.0.0.1 --nounixsocket --port <port> --dbpath <data> \
 A fresh data directory has no users, and MongoDB accepts the first `createUser`
 from loopback without credentials (the "localhost exception"). On create,
 DBLocal starts a temporary mongod with `--auth`, creates the `admin` superuser
-(role `root` on `admin`) over that loopback exception, shuts the temporary server
-down cleanly, and only then starts the real instance. The generated password
-never reaches the command line or a log line: it travels only inside the SCRAM
-exchange on the loopback socket and is stored in the OS keychain.
+(role `root` on `admin`) over that loopback exception, and shuts the temporary
+server down with the `shutdown` command, authenticated as that user (the same on
+Linux, macOS and Windows). If the temporary server does not exit by itself with
+status 0, it is killed and `create` fails with the reason and the end of the
+server log; no instance is left behind. The generated password is never put on
+the command line or in a message: it is sent only over the loopback socket and is
+stored in the OS keychain.
 
 ## Connection URI
 

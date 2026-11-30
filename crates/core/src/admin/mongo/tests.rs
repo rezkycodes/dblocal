@@ -36,6 +36,9 @@ pub struct FakeUser {
     pub roles: Vec<(String, String)>,
 }
 
+/// What the fake does when an authenticated client sends `shutdown`.
+pub type ShutdownHook = Arc<dyn Fn() + Send + Sync>;
+
 /// A running fake MongoDB server. Dropping it stops the accept loop.
 pub struct FakeServer {
     port: u16,
@@ -57,6 +60,12 @@ impl FakeServer {
 
     /// Starts a server seeded with `users`.
     pub fn start_with(users: Vec<(String, FakeUser)>) -> Self {
+        Self::start_with_hook(users, Arc::new(|| {}))
+    }
+
+    /// Like [`Self::start_with`], running `on_shutdown` for every `shutdown`
+    /// the fake accepts (only an authenticated connection gets that far).
+    pub fn start_with_hook(users: Vec<(String, FakeUser)>, on_shutdown: ShutdownHook) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
         let port = listener.local_addr().expect("addr").port();
         listener.set_nonblocking(true).expect("nonblocking");
@@ -74,7 +83,8 @@ impl FakeServer {
                             // listener's non-blocking mode; the handler needs blocking reads.
                             stream.set_nonblocking(false).expect("blocking stream");
                             let store = Arc::clone(&store);
-                            thread::spawn(move || serve(stream, &store));
+                            let hook = Arc::clone(&on_shutdown);
+                            thread::spawn(move || serve(stream, &store, &hook));
                         }
                         Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
                             thread::sleep(Duration::from_millis(2));
@@ -107,7 +117,11 @@ impl Drop for FakeServer {
 }
 
 /// Serves one connection until it closes.
-fn serve(mut stream: TcpStream, users: &Arc<Mutex<HashMap<String, FakeUser>>>) {
+fn serve(
+    mut stream: TcpStream,
+    users: &Arc<Mutex<HashMap<String, FakeUser>>>,
+    on_shutdown: &ShutdownHook,
+) {
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .expect("read timeout");
@@ -116,7 +130,13 @@ fn serve(mut stream: TcpStream, users: &Arc<Mutex<HashMap<String, FakeUser>>>) {
     let mut authenticated = false;
     loop {
         let reply = match read_op_msg(&mut stream) {
-            Ok(Some(command)) => handle(&command, users, &mut pending, &mut authenticated),
+            Ok(Some(command)) => {
+                let reply = handle(&command, users, &mut pending, &mut authenticated);
+                if authenticated && command_name(&command).as_deref() == Some("shutdown") {
+                    on_shutdown();
+                }
+                reply
+            }
             Ok(None) => return,
             Err(_) => return,
         };

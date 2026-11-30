@@ -9,6 +9,7 @@ pub mod glibc;
 pub mod layout;
 pub mod mariadb;
 mod mongodb;
+mod mongodb_stop;
 mod mysql;
 mod postgres;
 mod redis;

@@ -25,6 +25,7 @@ use std::time::Duration;
 
 use crate::admin::mongo::MongoTarget;
 use crate::consts;
+use crate::engine::mongodb_stop::{bootstrap_target, stop_bootstrap};
 #[cfg(target_os = "linux")]
 use crate::engine::shlib::{self, RequiredLib};
 use crate::engine::uri::{self, exe_name};
@@ -53,8 +54,6 @@ const BOOTSTRAP_STDERR_FILE: &str = "mongod-bootstrap.stderr";
 /// File that keeps the bootstrap mongod's stdout, which carries a few JSON log
 /// lines even with `--logpath`; captured so a success stays quiet.
 const BOOTSTRAP_STDOUT_FILE: &str = "mongod-bootstrap.stdout";
-/// Database the superuser lives in and that admin commands target.
-pub const ADMIN_DB: &str = "admin";
 
 /// Shared libraries the MongoDB Linux build needs at runtime.
 ///
@@ -240,8 +239,10 @@ pub fn validate_init(ctx: &InitContext) -> Result<&SecretString> {
 /// mongod only accepts a `createUser` without credentials while a data
 /// directory has no users, so this starts a **temporary** mongod with `--auth`
 /// on an unused loopback port, waits for it, creates the `admin` superuser over
-/// an unauthenticated loopback connection, then shuts it down cleanly and waits
-/// for the process to exit. The real instance's later starts all authenticate.
+/// an unauthenticated loopback connection, then shuts it down, authenticated as
+/// that user, and waits for the process to exit; a shutdown that is not clean
+/// fails the whole initialisation. The real instance's later starts all
+/// authenticate.
 ///
 /// No password reaches the command line: `createUser` carries it inside the
 /// SCRAM message on the loopback socket only.
@@ -270,7 +271,11 @@ fn bootstrap_first_user(
     })?;
     let result = wait_until_ready(&mut child, port, &log, &stderr_path)
         .and_then(|()| create_first_user_over_loopback(port, &ctx.superuser, password))
-        .and_then(|()| stop_bootstrap(&mut child, port));
+        .and_then(|()| {
+            let target = bootstrap_target(port, &ctx.superuser, password)?;
+            let grace = Duration::from_secs(consts::STOP_GRACE_SECS);
+            stop_bootstrap(&mut child, target, &log, grace)
+        });
     if result.is_err() {
         // Never leave the temporary process behind on any failure path.
         let _ = child.kill();
@@ -353,35 +358,6 @@ fn create_first_user_over_loopback(
     })
 }
 
-/// Gracefully stops the bootstrap server and waits for it to exit.
-fn stop_bootstrap(child: &mut std::process::Child, port: u16) -> Result<()> {
-    // A clean shutdown flushes WiredTiger; fall back to a kill if it does not
-    // exit inside the grace period so no orphan is left behind.
-    request_shutdown(port);
-    let deadline = std::time::Instant::now() + Duration::from_secs(consts::STOP_GRACE_SECS);
-    loop {
-        if child.try_wait().map_err(io_engine)?.is_some() {
-            return Ok(());
-        }
-        if std::time::Instant::now() >= deadline {
-            child.kill().map_err(io_engine)?;
-            child.wait().map_err(io_engine)?;
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(consts::HEALTH_CHECK_POLL_MS));
-    }
-}
-
-/// Sends an unauthenticated `shutdown`, ignoring the reply the server never sends.
-fn request_shutdown(port: u16) {
-    let timeout = Duration::from_secs(consts::ADMIN_CONNECT_TIMEOUT_SECS);
-    let Ok(mut conn) = crate::admin::mongo::MongoConnection::connect(port, timeout, timeout) else {
-        return;
-    };
-    // The server closes the socket as it exits; any result is acceptable here.
-    let _ = conn.command(ADMIN_DB, bson::doc! { "shutdown": 1, "force": true });
-}
-
 /// Reserves one unused loopback TCP port and releases it for mongod to bind.
 ///
 /// Binding `:0` lets the kernel pick a free port in the ephemeral range, which
@@ -406,7 +382,7 @@ fn reserve_loopback_port() -> Result<u16> {
 }
 
 /// Maps an I/O error to an engine error.
-fn io_engine(source: std::io::Error) -> DblError {
+pub(crate) fn io_engine(source: std::io::Error) -> DblError {
     DblError::Engine {
         reason: format!("mongod bootstrap I/O failed: {source}"),
     }
@@ -455,7 +431,7 @@ pub fn loader_failure(output: &str) -> Option<DblError> {
 }
 
 /// Reads the last `max_lines` lines of `path`, best-effort.
-fn read_log_tail(path: &Path, max_lines: usize) -> String {
+pub(crate) fn read_log_tail(path: &Path, max_lines: usize) -> String {
     let Ok(contents) = std::fs::read_to_string(path) else {
         return String::new();
     };

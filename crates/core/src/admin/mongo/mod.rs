@@ -17,7 +17,7 @@ pub mod scram;
 pub mod wire;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use ops::{MongoAdmin, MongoTarget, create_first_user};
 pub use wire::{MongoConnection, WireError};
