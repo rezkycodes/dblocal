@@ -25,7 +25,7 @@ use std::time::Duration;
 
 use crate::admin::mongo::MongoTarget;
 use crate::consts;
-use crate::engine::mongodb_stop::{bootstrap_target, stop_bootstrap};
+use crate::engine::mongodb_stop::{bootstrap_target, request_shutdown, stop_bootstrap};
 #[cfg(target_os = "linux")]
 use crate::engine::shlib::{self, RequiredLib};
 use crate::engine::uri::{self, exe_name};
@@ -135,13 +135,21 @@ impl EngineAdapter for MongodbAdapter {
         probe_hello(ctx.port.get())
     }
 
-    fn shutdown(&self, _ctx: &RunContext) -> Result<()> {
-        // RustFS-style: return an error so `instance::stop` delivers a verified
-        // SIGTERM (Unix) / terminate (Windows) rather than waiting the full grace
-        // period for a protocol shutdown. MSTOP-1 §Stop uses the verified signal.
+    fn shutdown(&self, ctx: &RunContext) -> Result<()> {
+        // Windows has no SIGTERM: terminating mongod.exe is a hard kill, so the
+        // server is asked to exit instead.
+        if cfg!(windows) {
+            return request_shutdown(ctx);
+        }
+        // Elsewhere the error sends `instance::stop` straight to the verified
+        // SIGTERM, which mongod handles cleanly and which needs no password.
         Err(DblError::Engine {
             reason: "mongodb shuts down via a verified process signal".to_owned(),
         })
+    }
+
+    fn signal_stop_is_forced(&self) -> bool {
+        cfg!(windows)
     }
 
     fn connection_uri(

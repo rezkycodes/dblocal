@@ -209,6 +209,12 @@ because the adapter cannot authenticate, and escalation still runs. A stop is
 supposed to make the engine go away, so a locked keychain is downgraded to "no
 credential" with a log line.
 
+Where signalling an engine is a hard kill (`signal_stop_is_forced`; today MongoDB
+on Windows), the adapter's shutdown request is the only clean stop. Any signal
+that then reaches the process is reported as forced, and a delete of a running
+instance runs the same ask-then-signal sequence as a stop. Other engines' deletes
+signal directly.
+
 A stop that really escalated emits `ServiceEvent::StopForced { id }` exactly
 once, before the final `InstanceChanged`, and never for a graceful stop
 (`F-INS-03` AC3: the user is told it was a kill paksa).

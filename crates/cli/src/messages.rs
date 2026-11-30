@@ -39,6 +39,7 @@ pub const MSG_CREATING: &str = "Creating instance";
 pub const MSG_STARTING: &str = "Starting instance";
 pub const MSG_STOPPING: &str = "Stopping instance";
 pub const MSG_ALREADY_STOPPED: &str = "already stopped";
+pub const MSG_STOP_FORCED: &str = dblocal_core::strings::UI_TOAST_STOP_FORCED;
 pub const MSG_READY: &str = "Ready.";
 pub const PROMPT_DELETE: &str = "Type the instance name to confirm deletion: ";
 

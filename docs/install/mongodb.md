@@ -79,6 +79,13 @@ server log; no instance is left behind. The generated password is never put on
 the command line or in a message: it is sent only over the loopback socket and is
 stored in the OS keychain.
 
+Stopping a running instance: on Linux and macOS `mongod` receives `SIGTERM`. On
+Windows, where terminating the process is a hard kill, DBLocal sends the same
+authenticated `shutdown` command. If the stored password cannot be read or is
+rejected, or the server does not exit within 20 seconds, the process is
+terminated and DBLocal says the instance was force-stopped; the next start then
+recovers from the journal.
+
 ## Connection URI
 
 ```

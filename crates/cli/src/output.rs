@@ -434,6 +434,11 @@ pub enum Target<'a> {
 }
 
 impl Target<'_> {
+    /// Whether `id` is the targeted instance. A name target has no id yet.
+    fn is(&self, id: &InstanceId) -> bool {
+        matches!(*self, Self::Id(own) if own == id)
+    }
+
     fn find(&self, views: Vec<InstanceView>) -> Option<InstanceView> {
         match *self {
             Self::Id(id) => views.into_iter().find(|v| &v.id == id),
@@ -462,6 +467,9 @@ pub fn wait_operation_rx(
                 if show_progress {
                     report_download(err_out, &progress);
                 }
+            }
+            Ok(ServiceEvent::StopForced { id }) if target.is(&id) => {
+                stderr_line(err_out, messages::MSG_STOP_FORCED);
             }
             Ok(ServiceEvent::OperationFinished { id, result }) if &id == op => return result,
             Ok(_) => {}
@@ -588,6 +596,9 @@ fn observe(
     err_out: &mut dyn Write,
 ) -> Option<Result<InstanceStatus, UserFacingError>> {
     match event {
+        Ok(ServiceEvent::StopForced { id }) if &id == wait.instance_id => {
+            stderr_line(err_out, messages::MSG_STOP_FORCED);
+        }
         Ok(ServiceEvent::OperationProgress { id, stage }) if &id == wait.op => {
             if wait.show_progress {
                 stderr_line(err_out, &messages::stage_line(stage.as_str()));
@@ -729,3 +740,7 @@ pub fn is_interactive_stdin() -> bool {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "output/forced_tests.rs"]
+mod forced_tests;

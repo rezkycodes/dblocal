@@ -103,8 +103,9 @@ audited `pre_exec(setsid)` was required.
    Refused`.
 2. Re-validate immediately before acting, binding the observation once so the
    `Refused { state }` we return is the state that caused the refusal.
-3. Send a polite stop (Unix `SIGTERM`; Windows termination via `sysinfo` kill),
-   poll until the identity no longer matches or the grace period elapses.
+3. Send a polite stop (Unix `SIGTERM`; Windows termination via `sysinfo` kill,
+   which is a hard kill, so engines that need a clean stop there ask the server
+   first), poll until the identity no longer matches or the grace period elapses.
 4. Re-validate: kill **only** if still `Match`. If the PID was recycled during
    the wait, return `Refused` and send nothing.
 5. After escalation wait for confirmation; report `Forced` (the "kill paksa"

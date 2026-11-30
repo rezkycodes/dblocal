@@ -26,6 +26,7 @@ mod runtime_removal_faults;
 mod runtime_reuse;
 mod safety;
 mod service_admin;
+mod stop_signal;
 
 use crate::model::{EngineKey, InstanceStatus};
 use crate::service::DblService;

@@ -37,6 +37,9 @@ pub const STOP_GRACE_SECS: u64 = 20;
 /// Grace given to the escalation after an engine that accepted its own shutdown
 /// request still ran for the whole `STOP_GRACE_SECS`.
 pub const STOP_ESCALATION_SECS: u64 = 5;
+/// Bound on each connect and socket read while asking an engine to shut down
+/// during a stop, so an unresponsive server cannot delay the termination.
+pub const STOP_REQUEST_TIMEOUT_SECS: u64 = 5;
 /// How often the instance supervisor polls process health.
 pub const STATUS_POLL_SECS: u64 = 2;
 /// How long a cached catalog snapshot stays fresh.

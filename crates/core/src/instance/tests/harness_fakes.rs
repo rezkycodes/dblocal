@@ -41,6 +41,8 @@ pub struct ScriptedAdapter {
     pub init_calls: AtomicUsize,
     pub health_calls: AtomicUsize,
     pub shutdown_calls: AtomicUsize,
+    /// Scripts `signal_stop_is_forced`.
+    pub forced_signal: AtomicBool,
     /// Output the adapter should return from `diagnose_start_failure`.
     pub marker: Mutex<Option<String>>,
 }
@@ -54,6 +56,7 @@ impl ScriptedAdapter {
             init_calls: AtomicUsize::new(0),
             health_calls: AtomicUsize::new(0),
             shutdown_calls: AtomicUsize::new(0),
+            forced_signal: AtomicBool::new(false),
             marker: Mutex::new(None),
         }
     }
@@ -126,6 +129,10 @@ impl EngineAdapter for ScriptedAdapter {
             });
         }
         Ok(())
+    }
+
+    fn signal_stop_is_forced(&self) -> bool {
+        self.forced_signal.load(Ordering::SeqCst)
     }
 
     fn connection_uri(

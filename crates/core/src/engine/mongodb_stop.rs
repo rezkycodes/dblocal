@@ -1,4 +1,6 @@
-//! Ends the temporary `mongod` that creates an instance's first user.
+//! Asking `mongod` to exit with the `shutdown` command: for the temporary
+//! server that creates an instance's first user, and for a running instance on
+//! Windows.
 //!
 //! The server is asked to exit with the `shutdown` command over a connection
 //! authenticated as the user that was just created. Once a user exists the
@@ -21,6 +23,7 @@ use std::time::{Duration, Instant};
 
 use crate::admin::mongo::{MongoAdmin, MongoTarget};
 use crate::consts;
+use crate::engine::RunContext;
 use crate::engine::mongodb::{io_engine, read_log_tail};
 use crate::error::{DblError, Result};
 use crate::secret::SecretString;
@@ -37,6 +40,37 @@ pub(crate) fn bootstrap_target(
     MongoTarget::new(port, superuser, password.clone()).map_err(|error| DblError::Engine {
         reason: format!("could not build the MongoDB bootstrap target: {error}"),
     })
+}
+
+/// Asks a running instance to shut down, as its superuser.
+///
+/// Used where signalling `mongod` is a hard kill. Success means the server
+/// accepted the request; the caller waits for the process to exit and
+/// terminates it if it does not.
+///
+/// # Errors
+///
+/// [`DblError::Engine`] when there is no readable password, or the server cannot
+/// be reached or rejects the request. The text never holds the password.
+pub(crate) fn request_shutdown(ctx: &RunContext) -> Result<()> {
+    let credential = ctx.credential.as_ref().ok_or_else(|| DblError::Engine {
+        reason: "no readable superuser password, so mongod cannot be asked to shut down".to_owned(),
+    })?;
+    let timeout = Duration::from_secs(consts::STOP_REQUEST_TIMEOUT_SECS);
+    let target = MongoTarget::new(
+        ctx.port.get(),
+        credential.username.clone(),
+        credential.password.clone(),
+    )
+    .map_err(request_failed)?
+    .with_timeouts(timeout, timeout);
+    MongoAdmin::new(target).shutdown().map_err(request_failed)
+}
+
+fn request_failed(error: crate::admin::AdminError) -> DblError {
+    DblError::Engine {
+        reason: format!("the MongoDB shutdown request failed: {error}"),
+    }
 }
 
 /// Shuts the temporary server down and waits up to `grace` for it to exit.
@@ -103,3 +137,7 @@ fn wait_for_exit(child: &mut Child, limit: Duration) -> Result<Option<ExitStatus
 #[cfg(all(test, unix))]
 #[path = "mongodb_stop_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "mongodb_shutdown_tests.rs"]
+mod shutdown_tests;

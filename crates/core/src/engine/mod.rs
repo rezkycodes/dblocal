@@ -230,6 +230,15 @@ pub trait EngineAdapter: Send + Sync {
     /// to be logged as a forced kill.
     fn shutdown(&self, ctx: &RunContext) -> Result<()>;
 
+    /// Whether signalling this engine ends it without a clean shutdown on this
+    /// platform.
+    ///
+    /// Where it does, a stop that reaches the signal is reported as forced, and
+    /// a delete calls [`EngineAdapter::shutdown`] before signalling.
+    fn signal_stop_is_forced(&self) -> bool {
+        false
+    }
+
     /// Builds a connection URI or `.env` block, redacted in its `Display`
     /// form by the caller.
     fn connection_uri(

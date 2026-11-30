@@ -791,6 +791,9 @@ impl EngineAdapter for ScriptedAdapterClone {
     fn shutdown(&self, ctx: &RunContext) -> Result<()> {
         self.0.shutdown(ctx)
     }
+    fn signal_stop_is_forced(&self) -> bool {
+        self.0.signal_stop_is_forced()
+    }
     fn connection_uri(
         &self,
         ctx: &RunContext,

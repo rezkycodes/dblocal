@@ -10,11 +10,12 @@ use std::time::Duration;
 
 use crate::DblError;
 use crate::error::Result;
-use crate::model::{InstanceEvent, InstanceId, InstanceStatus};
+use crate::model::{Instance, InstanceEvent, InstanceId, InstanceStatus};
+use crate::process::identity::ProcessIdentity;
 use crate::service::{OperationId, OperationStage};
 
 use super::helpers::{
-    OpFailure, OpResult, Stopped, blocking, claim_from, credential_for_stop, db_async,
+    OpFailure, OpResult, Stopped, Terminated, blocking, claim_from, credential_for_stop, db_async,
     emit_changed, emit_stage, emit_stop_forced, finish_operation, identity_of, load, run_context,
     terminate_verified,
 };
@@ -57,45 +58,18 @@ pub(crate) fn stop_instance(inner: &Arc<Inner>, id: &InstanceId) -> Result<Opera
     Ok(op_id)
 }
 
-async fn run_stop(
-    inner: Arc<Inner>,
-    id: &InstanceId,
-    instance: crate::model::Instance,
-) -> OpResult<()> {
+async fn run_stop(inner: Arc<Inner>, id: &InstanceId, instance: Instance) -> OpResult<()> {
     // A stop has no separate long phase from the caller's view: the engine is
     // asked to shut down and the process layer escalates inside the grace
     // period. The operation goes `Queued -> Done` with the status change in
     // between.
 
-    // The graceful path is best-effort. An unreadable credential only removes
-    // the adapter's ability to authenticate; escalation below still runs.
-    let credential = credential_for_stop(&inner, &instance);
-    let ctx = run_context(&inner.paths, &instance, credential);
-    let engine = instance.engine();
-    let adapter = inner.adapter(engine);
-    let ctx_for_shutdown = ctx.clone();
-    let graceful = blocking(move || adapter.shutdown(&ctx_for_shutdown)).await;
-    let graceful_ok = graceful.is_ok();
-
     let identity = identity_of(&instance);
     let had_identity = identity.is_some();
-    // The engine accepted its shutdown request, so it is on its way out: give it
-    // the whole grace period to finish and exit before any signal. Without the
-    // wait, `terminate` ran straight after the request, which on Windows is an
-    // immediate `TerminateProcess` over a shutdown that was still flushing, and
-    // on every platform could report "stopped" while the process still held its
-    // files. Only a process that outlives the grace is escalated.
-    let escalation_grace = match (&identity, graceful_ok) {
-        (Some(identity), true) => {
-            let identity = identity.clone();
-            let terminator = Arc::clone(&inner.terminator);
-            let limit = Duration::from_secs(crate::consts::STOP_GRACE_SECS);
-            let _ = blocking(move || Ok(terminator.await_exit(&identity, limit))).await;
-            Duration::from_secs(crate::consts::STOP_ESCALATION_SECS)
-        }
-        _ => Duration::from_secs(crate::consts::STOP_GRACE_SECS),
-    };
-    let terminated = terminate_verified(&inner, identity, escalation_grace).await;
+    let Shutdown {
+        graceful_ok,
+        terminated,
+    } = shut_down(&inner, &instance, identity).await;
 
     // No recorded process at all: a successful adapter shutdown is the whole
     // story. Otherwise the termination probe decided it.
@@ -139,6 +113,60 @@ async fn run_stop(
                 reason: format!("the engine for {id} is still running"),
             }))
         }
+    }
+}
+
+/// What asking an engine to stop, then signalling it, produced.
+pub(crate) struct Shutdown {
+    /// Whether the engine accepted its own shutdown request.
+    pub graceful_ok: bool,
+    /// The verified termination that followed. `forced` also covers a signal
+    /// that is a hard kill for this engine.
+    pub terminated: Terminated,
+}
+
+/// Asks the engine to shut down, then makes sure the process is gone.
+///
+/// The request is best-effort: an unreadable credential or a refusal only
+/// removes the graceful path, and escalation still runs.
+pub(crate) async fn shut_down(
+    inner: &Arc<Inner>,
+    instance: &Instance,
+    identity: Option<ProcessIdentity>,
+) -> Shutdown {
+    let credential = credential_for_stop(inner, instance);
+    let ctx = run_context(&inner.paths, instance, credential);
+    let adapter = inner.adapter(instance.engine());
+    let ctx_for_shutdown = ctx.clone();
+    let graceful = blocking(move || adapter.shutdown(&ctx_for_shutdown)).await;
+    if let Err(err) = &graceful {
+        tracing::info!(instance = %instance.id(), %err, "stopping through the process layer");
+    }
+    let graceful_ok = graceful.is_ok();
+
+    // The engine accepted its shutdown request, so it is on its way out: give it
+    // the whole grace period to finish and exit before any signal. Without the
+    // wait, `terminate` ran straight after the request, which on Windows is an
+    // immediate `TerminateProcess` over a shutdown that was still flushing, and
+    // on every platform could report "stopped" while the process still held its
+    // files. Only a process that outlives the grace is escalated.
+    let escalation_grace = match (&identity, graceful_ok) {
+        (Some(identity), true) => {
+            let identity = identity.clone();
+            let terminator = Arc::clone(&inner.terminator);
+            let limit = Duration::from_secs(crate::consts::STOP_GRACE_SECS);
+            let _ = blocking(move || Ok(terminator.await_exit(&identity, limit))).await;
+            Duration::from_secs(crate::consts::STOP_ESCALATION_SECS)
+        }
+        _ => Duration::from_secs(crate::consts::STOP_GRACE_SECS),
+    };
+    let mut terminated = terminate_verified(inner, identity, escalation_grace).await;
+    let hard_kill = inner.adapter(instance.engine()).signal_stop_is_forced();
+    terminated.forced |= hard_kill && terminated.signalled;
+
+    Shutdown {
+        graceful_ok,
+        terminated,
     }
 }
 

@@ -418,7 +418,7 @@ pub const DIAGNOSIS_UNKNOWN: &str = "Unrecognized cause, see the log";
 /// Toast shown when a stop had to escalate to a forced kill (F-INS-03 AC3):
 /// the engine ignored the graceful shutdown within the grace period.
 pub const UI_TOAST_STOP_FORCED: &str =
-    "The instance ignored a normal stop, so it was force-stopped";
+    "The instance could not be stopped cleanly, so it was force-stopped";
 
 // --- Workspace chrome (D-25 prototype port) ---------------------------------
 

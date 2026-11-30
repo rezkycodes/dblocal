@@ -515,12 +515,20 @@ async fn run_delete(
 async fn stop_for_delete(inner: &Arc<Inner>, instance: &Instance) -> OpResult<()> {
     let identity = identity_of(instance);
     let had_identity = identity.is_some();
-    let terminated = super::helpers::terminate_verified(
-        inner,
-        identity,
-        std::time::Duration::from_secs(crate::consts::STOP_GRACE_SECS),
-    )
-    .await;
+    // Where the signal is a hard kill the engine is asked to shut down first:
+    // an archived data directory must be left consistent.
+    let terminated = if inner.adapter(instance.engine()).signal_stop_is_forced() {
+        super::stop::shut_down(inner, instance, identity)
+            .await
+            .terminated
+    } else {
+        super::helpers::terminate_verified(
+            inner,
+            identity,
+            std::time::Duration::from_secs(crate::consts::STOP_GRACE_SECS),
+        )
+        .await
+    };
 
     if had_identity && terminated.state == super::helpers::Stopped::StillAlive {
         return Err(crate::DblError::Engine {

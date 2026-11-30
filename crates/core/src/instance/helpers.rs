@@ -742,6 +742,8 @@ pub(crate) struct Terminated {
     /// Only ever `true` when `TerminateOutcome::Forced` was returned, so the UI
     /// is never told "kill paksa" for a signal that never landed.
     pub forced: bool,
+    /// Whether a signal reached the process.
+    pub signalled: bool,
 }
 
 /// What a verified termination produced.
@@ -770,6 +772,7 @@ pub(crate) async fn terminate_verified(
         return Terminated {
             state: Stopped::Gone,
             forced: false,
+            signalled: false,
         };
     };
 
@@ -784,11 +787,12 @@ pub(crate) async fn terminate_verified(
     })
     .await;
 
-    let (forced, state) = match outcome {
+    let (forced, signalled, state) = match outcome {
         Ok((result, observed)) => {
             let forced = result
                 .as_ref()
                 .is_ok_and(|outcome| matches!(outcome, TerminateOutcome::Forced));
+            let signalled = result.as_ref().is_ok_and(|outcome| outcome.signalled());
             if let Err(err) = &result {
                 tracing::warn!(error = %err, "termination reported an error; re-probing");
             }
@@ -801,12 +805,16 @@ pub(crate) async fn terminate_verified(
                     Stopped::Gone
                 }
             };
-            (forced, state)
+            (forced, signalled, state)
         }
         Err(err) => {
             tracing::warn!(error = %err, "termination probe failed");
-            (false, Stopped::StillAlive)
+            (false, false, Stopped::StillAlive)
         }
     };
-    Terminated { state, forced }
+    Terminated {
+        state,
+        forced,
+        signalled,
+    }
 }
