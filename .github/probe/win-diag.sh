@@ -34,6 +34,14 @@ sleep 45;  probe "T+45s"
 sleep 45;  probe "T+90s"
 sleep 45;  probe "T+135s"
 
+echo "== start the created instance and capture why it fails"
+"$BINW" start "$N" >"$W/start.out" 2>"$W/start.err"
+echo "start rc=$?"
+echo "-- start.err"; sed -E 's#(://[^:/@]*:)[^@]*@#\1***@#g' "$W/start.err" | tail -20
+echo "-- start.out"; sed -E 's#(://[^:/@]*:)[^@]*@#\1***@#g' "$W/start.out" | tail -10
+for f in "$inst"/logs/*; do [ -f "$f" ] && { echo "-- $(basename "$f") tail"; tail -25 "$f" | sed -E 's#(://[^:/@]*:)[^@]*@#\1***@#g'; }; done
+echo "-- data dir files:"; ls -la "$inst/data" 2>/dev/null | head
+
 echo "== killing create $CPID"
 kill "$CPID" 2>/dev/null || true
 sleep 3
