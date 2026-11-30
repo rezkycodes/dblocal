@@ -26,7 +26,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dblocal_core::admin::mongo::MongoTarget;
-use dblocal_core::admin::{Identifier, PrivilegeLevel};
+use dblocal_core::admin::{AdminError, Identifier, PrivilegeLevel, SchemaOwner};
 use dblocal_core::engine::{EngineAdapter, MongodbAdapter};
 use dblocal_core::model::{AuthMode, Port};
 use dblocal_core::secret::SecretString;
@@ -92,6 +92,27 @@ fn read_log_tail(path: &Path, max: usize) -> String {
     lines[start..].join("\n")
 }
 
+/// `mongod`'s own line for a data directory that was not shut down.
+const UNCLEAN_LINE: &str = "Detected unclean shutdown";
+
+/// The temporary first-user server exited by itself: quickly, with the lock file
+/// released and the shutdown recorded in its log.
+fn assert_clean_bootstrap(data: &Path, log: &Path, elapsed: Duration) {
+    assert!(
+        elapsed < Duration::from_secs(dblocal_core::consts::STOP_GRACE_SECS),
+        "initialize waited out the stop grace period: {elapsed:?}"
+    );
+    let lock = fs::metadata(data.join("mongod.lock")).expect("mongod.lock");
+    assert_eq!(lock.len(), 0, "mongod.lock is still set");
+    let text = fs::read_to_string(log).expect("bootstrap log");
+    assert!(
+        text.contains("mongod shutdown complete") || text.contains("Shutting down"),
+        "no shutdown line:\n{}",
+        read_log_tail(log, 15)
+    );
+    assert!(!text.contains(UNCLEAN_LINE));
+}
+
 #[test]
 #[ignore = "e2e: requires the cached MongoDB 8.0 tarball; run with DBLOCAL_E2E_MONGODB=1 under flock"]
 fn mongodb_80_full_cycle() {
@@ -111,7 +132,7 @@ fn mongodb_80_full_cycle() {
     fs::create_dir_all(&logs).unwrap();
     fs::create_dir_all(&run).unwrap();
 
-    let port = 42070u16;
+    let port = 47190u16;
     let pw = "e2e-mongo-secret-password";
     let init = dblocal_core::engine::InitContext {
         instance_name: "mongo-e2e".into(),
@@ -124,9 +145,13 @@ fn mongodb_80_full_cycle() {
     };
 
     // Bootstrap the first user through the localhost exception.
+    let started = Instant::now();
     MongodbAdapter
         .initialize(&init)
         .expect("initialize mongodb");
+    let elapsed = started.elapsed();
+    eprintln!("initialize took {elapsed:?}");
+    assert_clean_bootstrap(&data, &logs.join("mongod.log"), elapsed);
     assert!(
         data.join("WiredTiger").exists(),
         "WiredTiger files must exist after bootstrap"
@@ -177,6 +202,13 @@ fn mongodb_80_full_cycle() {
         ),
     }
 
+    assert!(
+        !fs::read_to_string(logs.join("mongod.log"))
+            .expect("log")
+            .contains(UNCLEAN_LINE),
+        "the first start must not recover from an unclean shutdown"
+    );
+
     // Unauthenticated listDatabases must be refused.
     {
         let mut conn = dblocal_core::admin::mongo::MongoConnection::connect(
@@ -207,6 +239,16 @@ fn mongodb_80_full_cycle() {
 
     let db = Identifier::new("appdb").unwrap();
     admin.create_database(&db).expect("create database");
+    // The server's own refusals map to the messages users read.
+    let other_case = Identifier::new("APPDB").unwrap();
+    assert_eq!(
+        admin.create_database(&other_case),
+        Err(AdminError::DatabaseExistsOtherCase)
+    );
+    assert_eq!(
+        admin.drop_database(&Identifier::new("local").unwrap(), false),
+        Err(AdminError::SystemSchema(SchemaOwner::Mongodb))
+    );
     let user = Identifier::role("app_user").unwrap();
     let user_pw = admin.create_user(&user).expect("create user");
     admin
