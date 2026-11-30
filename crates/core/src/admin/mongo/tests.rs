@@ -604,6 +604,29 @@ fn create_database_refuses_an_existing_name() {
 }
 
 #[test]
+fn drop_database_reports_a_missing_database_as_not_found() {
+    // The server answers `ok` to `dropDatabase` for a name it never had.
+    let server = FakeServer::start();
+    let admin = MongoAdmin::new(target(server.port()));
+    for name in ["missing", "APPDB"] {
+        let db = Identifier::new(name).expect("identifier");
+        assert_eq!(
+            admin.drop_database(&db, false),
+            Err(AdminError::DatabaseNotFound),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn drop_database_drops_one_that_exists() {
+    let server = FakeServer::start();
+    let admin = MongoAdmin::new(target(server.port()));
+    let db = Identifier::new("appdb").expect("identifier");
+    assert_eq!(admin.drop_database(&db, false), Ok(()));
+}
+
+#[test]
 fn drop_database_refuses_a_system_database() {
     let server = FakeServer::start();
     let admin = MongoAdmin::new(target(server.port()));

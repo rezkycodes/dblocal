@@ -169,19 +169,7 @@ impl MongoAdmin {
 
     /// Whether `db` exists according to `listDatabases`.
     pub fn database_exists(&self, db: &Identifier) -> AdminResult<bool> {
-        let mut conn = self.target.connect()?;
-        let reply = conn
-            .command(AUTH_DB, bson::doc! { "listDatabases": 1, "nameOnly": true })
-            .map_err(map_wire)?;
-        let databases = reply
-            .get_array("databases")
-            .map_err(|_| AdminError::QueryFailed(None))?;
-        Ok(databases.iter().any(|entry| {
-            entry
-                .as_document()
-                .and_then(|doc| doc.get_str("name").ok())
-                .is_some_and(|name| name == db.as_str())
-        }))
+        exists_on(&mut self.target.connect()?, db)
     }
 
     /// Creates `db` by creating its initial collection.
@@ -216,6 +204,11 @@ impl MongoAdmin {
             return Err(AdminError::SystemSchema(SchemaOwner::Mongodb));
         }
         let mut conn = self.target.connect()?;
+        // The server answers `ok` for a database it never had, so existence is
+        // checked first: the other engines report that as not found.
+        if !exists_on(&mut conn, db)? {
+            return Err(AdminError::DatabaseNotFound);
+        }
         conn.command(db.as_str(), bson::doc! { "dropDatabase": 1 })
             .map_err(map_wire)?;
         Ok(())
@@ -475,6 +468,22 @@ fn users_from_reply(reply: &bson::Document) -> AdminResult<Vec<UserInfo>> {
         out.push(UserInfo::new(name, true, is_superuser));
     }
     Ok(out)
+}
+
+/// Whether the server lists a database named exactly `db`.
+fn exists_on(conn: &mut MongoConnection, db: &Identifier) -> AdminResult<bool> {
+    let reply = conn
+        .command(AUTH_DB, bson::doc! { "listDatabases": 1, "nameOnly": true })
+        .map_err(map_wire)?;
+    let databases = reply
+        .get_array("databases")
+        .map_err(|_| AdminError::QueryFailed(None))?;
+    Ok(databases.iter().any(|entry| {
+        entry
+            .as_document()
+            .and_then(|doc| doc.get_str("name").ok())
+            .is_some_and(|name| name == db.as_str())
+    }))
 }
 
 /// Maps a [`WireError`] to the typed [`AdminError`].
