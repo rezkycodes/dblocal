@@ -229,8 +229,13 @@ pub async fn refresh<F: CatalogFetcher>(
     }
     let url = state.catalog.source_url();
     if !is_https(url) {
+        // An empty (or non-HTTPS) `source_url` means "this build has no refresh
+        // source configured", not "the network failed": keep the current
+        // snapshot and its status instead of degrading it to `Offline` on every
+        // start. A fetched or regenerated catalog that names an HTTPS source
+        // refreshes normally.
         tracing::debug!("toolchain catalog has no HTTPS refresh URL; keeping the current snapshot");
-        return degrade(state);
+        return state.clone();
     }
     match fetcher.fetch(url, state.etag()).await {
         Ok(RefreshOutcome::NotModified) => {

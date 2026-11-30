@@ -86,6 +86,19 @@ pub fn diagnosis_line(diagnosis: &str) -> String {
     format!("{LABEL_DIAGNOSIS} {diagnosis}")
 }
 
+/// The diagnosis line to print, or `None` when the engine learned nothing.
+///
+/// `unknown` is not a diagnosis: printing `diagnosis: unknown` under the real
+/// error says nothing and reads as a failure to diagnose. A code or message
+/// that names the cause is always shown; `--json` is unaffected because it
+/// carries the typed diagnosis, not this line.
+pub fn diagnosis_output(diagnosis: dblocal_core::model::StartFailure) -> Option<String> {
+    if diagnosis == dblocal_core::model::StartFailure::Unknown {
+        return None;
+    }
+    Some(diagnosis_line(diagnosis.as_str()))
+}
+
 /// One download-progress line.
 pub fn download_progress(percent: u64, done: u64, total: u64) -> String {
     format!("{PROGRESS_DOWNLOAD} {percent}% ({done}/{total})")

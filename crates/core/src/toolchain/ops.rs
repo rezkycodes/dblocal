@@ -233,6 +233,30 @@ impl ToolchainService {
         &self.catalog
     }
 
+    /// Refreshes the toolchain catalog if it is stale (or when `force`), silently.
+    ///
+    /// Mirrors the engine catalog's refresh: the caller passes a TTL-honouring
+    /// fetcher, a failure keeps the last good snapshot and only downgrades the
+    /// freshness, and nothing is reported. A catalog with no HTTPS `source_url`
+    /// (the shipped file today) returns unchanged, so this is safe to call on
+    /// every startup and on a user event without a timer.
+    pub async fn refresh_catalog<F: crate::catalog::CatalogFetcher>(
+        &mut self,
+        fetcher: &F,
+        force: bool,
+    ) -> CatalogStatus {
+        let next = crate::toolchain::catalog::refresh(
+            &self.catalog,
+            &self.paths,
+            fetcher,
+            force,
+            std::time::SystemTime::now(),
+        )
+        .await;
+        self.catalog = next;
+        self.catalog.status()
+    }
+
     /// The active registry.
     pub fn registry(&self) -> Registry {
         read_registry(&self.paths)
@@ -651,6 +675,7 @@ mod tests {
 
     use super::*;
     use crate::toolchain::catalog::{CatalogState, CatalogStatus, parse_catalog};
+    use std::time::SystemTime;
 
     #[test]
     fn list_hides_versions_unavailable_on_this_platform() {
@@ -879,5 +904,78 @@ mod tests {
         assert!(svc.is_busy(ToolId::Composer, "2.11.3", None));
         drop(held);
         assert!(!svc.is_busy(ToolId::Composer, "2.11.3", None));
+    }
+
+    /// A fetcher that records its calls and answers `NotModified`.
+    #[derive(Clone, Default)]
+    struct RecordFetcher(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+    impl crate::catalog::CatalogFetcher for RecordFetcher {
+        async fn fetch(
+            &self,
+            _url: &str,
+            _etag: Option<&str>,
+        ) -> crate::Result<crate::catalog::RefreshOutcome> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(crate::catalog::RefreshOutcome::NotModified)
+        }
+    }
+
+    fn doc_with_source(source_url: &str) -> String {
+        format!(
+            r#"{{"schema":1,"generated_at":"2020-01-01T00:00:00Z","source_url":"{source_url}",
+               "tools":[]}}"#
+        )
+    }
+
+    fn service_with_catalog(
+        doc: &str,
+        generated_at: SystemTime,
+    ) -> (ToolchainService, tempfile::TempDir) {
+        let dir = tempfile::tempdir().expect("tmp");
+        let paths = ToolchainPaths::with_root(dir.path());
+        let (catalog, skips) = parse_catalog(doc).expect("parse");
+        let state = CatalogState::new(
+            catalog,
+            doc,
+            CatalogStatus::Stale,
+            None,
+            generated_at,
+            skips,
+        );
+        let svc = ToolchainService::new(paths, dir.path()).with_catalog(state);
+        (svc, dir)
+    }
+
+    #[tokio::test]
+    async fn refresh_catalog_refreshes_a_stale_snapshot_with_an_https_source() {
+        // Point 4: `refresh` was never called in production, so a toolchain
+        // catalog could never be refreshed. The service method must fetch a
+        // stale snapshot and become fresh.
+        let fetcher = RecordFetcher::default();
+        let calls = std::sync::Arc::clone(&fetcher.0);
+        let (mut svc, _dir) = service_with_catalog(
+            &doc_with_source("https://example.test/toolchains-v1.json"),
+            SystemTime::UNIX_EPOCH,
+        );
+        let status = svc.refresh_catalog(&fetcher, false).await;
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(status, CatalogStatus::Fresh);
+    }
+
+    #[tokio::test]
+    async fn refresh_catalog_without_a_source_keeps_the_snapshot_untouched() {
+        // The shipped catalog carries no `source_url`; refreshing must neither
+        // reach the network nor degrade the status.
+        let fetcher = RecordFetcher::default();
+        let calls = std::sync::Arc::clone(&fetcher.0);
+        let (mut svc, _dir) = service_with_catalog(&doc_with_source(""), SystemTime::UNIX_EPOCH);
+        let status = svc.refresh_catalog(&fetcher, false).await;
+        assert_eq!(
+            calls.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "no fetch without a source"
+        );
+        assert_eq!(status, CatalogStatus::Stale);
     }
 }

@@ -1,5 +1,5 @@
-//! The instances dock: engine groups with counts, collapsible rows, the
-//! runtime list and the primary "New instance" button (D-25 prototype).
+//! The instances dock: engine groups with counts, collapsible rows and the
+//! runtime list (D-25 prototype).
 //!
 //! Rendering only. The groups, the filter and the runtime rows all come from
 //! [`crate::format`], so the decisions are unit-tested without a window.
@@ -59,6 +59,7 @@ impl Workspace {
 
         v_flex()
             .id("sidebar")
+            .debug_selector(|| "sidebar".to_owned())
             .w(px(DOCK_WIDTH))
             .h_full()
             .flex_none()
@@ -80,6 +81,7 @@ impl Workspace {
                     .child(div().flex_1())
                     .child(
                         Button::new("dock-new")
+                            .debug_selector(|| "dock-new".to_owned())
                             .ghost()
                             .xsmall()
                             .compact()
@@ -102,23 +104,6 @@ impl Workspace {
             .child(tree)
             .child(self.render_toolchains(&theme, window, cx))
             .child(self.render_runtimes(&theme, cx))
-            .child(
-                Button::new("dock-create")
-                    .outline()
-                    .small()
-                    .w_full()
-                    .icon(IconName::Plus)
-                    .label(strings::UI_NEW_INSTANCE_FOOTER)
-                    .child(div().flex_1())
-                    .child(design::kbd(
-                        "dock-create",
-                        &[super::actions::modifier_label(), "N"],
-                        &theme,
-                    ))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.open_new_instance(window, cx);
-                    })),
-            )
     }
 
     /// One engine group: a collapsible header with its instance count.
@@ -371,6 +356,7 @@ impl Workspace {
         let rows = format::runtime_rows(self.runtimes(), &self.state.instances);
         let mut list = v_flex()
             .id("runtime-list")
+            .debug_selector(|| "sidebar-runtimes".to_owned())
             .gap_0p5()
             .pt(px(10.))
             .border_t_1()

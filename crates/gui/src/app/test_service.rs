@@ -111,6 +111,9 @@ pub(crate) struct QuietService {
     /// Ids a delete removed, hidden from later `list_instances` reads so the
     /// sidebar refresh after a delete shows the row gone (as the real store does).
     removed: Arc<Mutex<Vec<InstanceId>>>,
+    /// Every `refresh_catalog` request `(force)`, in order (F-CAT-01: the create
+    /// dialog must refresh-if-stale without a timer).
+    refreshed: Arc<Mutex<Vec<bool>>>,
     tx: broadcast::Sender<ServiceEvent>,
 }
 
@@ -151,6 +154,7 @@ impl QuietService {
             uris: Arc::new(Mutex::new(Vec::new())),
             deleted: Arc::new(Mutex::new(Vec::new())),
             removed: Arc::new(Mutex::new(Vec::new())),
+            refreshed: Arc::new(Mutex::new(Vec::new())),
             tx,
         }
     }
@@ -178,6 +182,11 @@ impl QuietService {
     /// Every `connection_uri` request, in call order.
     pub(crate) fn uris(&self) -> Vec<(InstanceId, UriFormat)> {
         self.uris.lock().expect("uris lock").clone()
+    }
+
+    /// Every `refresh_catalog` request `(force)`, in call order.
+    pub(crate) fn refreshed(&self) -> Vec<bool> {
+        self.refreshed.lock().expect("refreshed lock").clone()
     }
 
     /// Every `delete_instance` request `(id, mode)`, in call order.
@@ -218,8 +227,9 @@ impl DblService for QuietService {
             engines: test_catalog(),
         })
     }
-    fn refresh_catalog(&self, _force: bool) -> Result<OperationId> {
+    fn refresh_catalog(&self, force: bool) -> Result<OperationId> {
         self.bump();
+        self.refreshed.lock().expect("refreshed lock").push(force);
         Ok(OperationId::new("op-refresh"))
     }
     fn validate_spec(&self, _spec: &InstanceSpec) -> Result<()> {

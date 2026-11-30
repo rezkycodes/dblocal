@@ -144,8 +144,6 @@ pub const UI_STAT_STATUS: &str = "Status";
 pub const UI_SETTINGS_SUBTITLE: &str = "Updates and how DBLocal starts with your session";
 /// Instances panel header.
 pub const UI_INSTANCES: &str = "INSTANCES";
-/// Instances panel footer button.
-pub const UI_NEW_INSTANCE_FOOTER: &str = "New instance";
 /// Overview tab label.
 pub const UI_TAB_OVERVIEW: &str = "Overview";
 /// Logs tab label.

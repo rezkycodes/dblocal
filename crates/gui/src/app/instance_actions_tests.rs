@@ -34,6 +34,28 @@ fn fixture(
 }
 
 #[gpui_kit::test]
+fn open_create_dialog_refreshes_a_stale_catalog_without_a_timer(cx: &mut TestAppContext) {
+    // F-CAT-01 AC2: a GUI that stays open longer than the TTL must refresh on a
+    // user event, never on a timer. Opening the create dialog is that event, and
+    // it must ask the service to refresh (non-forced, so the service honours the
+    // TTL and the call is a no-op while the snapshot is fresh).
+    let (view, service, cx) = fixture(cx);
+    view.update_in(cx, |this, window, cx| this.open_create_dialog(window, cx));
+    for _ in 0..50 {
+        cx.run_until_parked();
+        if !service.refreshed().is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(
+        service.refreshed(),
+        vec![false],
+        "opening the create dialog must refresh-if-stale, never force"
+    );
+}
+
+#[gpui_kit::test]
 fn open_tab_loads_the_uri_masked(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     let id = service.id_with(InstanceStatus::Stopped);

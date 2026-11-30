@@ -137,10 +137,9 @@ fn wait_cross_process(ctx: &mut Ctx<'_>, id: &InstanceId, timeout: Duration) -> 
                                     ctx.err,
                                     &messages::code_line(&failure.code, &failure.message),
                                 );
-                                output::stderr_line(
-                                    ctx.err,
-                                    &messages::diagnosis_line(failure.diagnosis.as_str()),
-                                );
+                                if let Some(line) = messages::diagnosis_output(failure.diagnosis) {
+                                    output::stderr_line(ctx.err, &line);
+                                }
                             }
                             return EXIT_ENGINE_FAILED;
                         }
@@ -164,8 +163,10 @@ fn wait_cross_process(ctx: &mut Ctx<'_>, id: &InstanceId, timeout: Duration) -> 
 /// the user message and the diagnosis, exit 4").
 fn report_start_failure(ctx: &mut Ctx<'_>, e: &dblocal_core::service::UserFacingError) -> u8 {
     output::stderr_line(ctx.err, &messages::code_line(&e.code, &e.message));
-    if let Some(diag) = e.diagnosis {
-        output::stderr_line(ctx.err, &messages::diagnosis_line(diag.as_str()));
+    if let Some(diag) = e.diagnosis
+        && let Some(line) = messages::diagnosis_output(diag)
+    {
+        output::stderr_line(ctx.err, &line);
     }
     if e.code == "DBL-1002" {
         EXIT_NOT_FOUND

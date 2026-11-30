@@ -47,6 +47,9 @@ mod delete_dialog;
 mod design;
 mod dialog_focus;
 mod dock;
+#[cfg(test)]
+#[path = "app/dock_layout_tests.rs"]
+mod dock_layout_tests;
 mod events;
 mod failure_notice;
 mod instance_actions;
@@ -482,6 +485,8 @@ impl Workspace {
         });
         workspace.tray_note_shown = true;
         workspace.tray_note = Some(SharedString::from(strings::UI_TRAY_UNAVAILABLE_NOTE));
+        // Previews and tests never hit the network for the toolchain catalog.
+        workspace.toolchain_backend.network_refresh = false;
         // The same activation re-read the live window installs (`F7a`), so a
         // test can prove the return-to-window path.
         workspace._activation = Some(cx.observe_window_activation(window, |this, window, cx| {

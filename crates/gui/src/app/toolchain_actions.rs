@@ -38,6 +38,9 @@ pub(crate) struct ToolchainBackend {
     pub arch: Arch,
     pub catalog_override: Option<CatalogState>,
     pub path_var_override: Option<String>,
+    /// Whether `refresh_toolchains_bg` may reach the network for a stale catalog.
+    /// Production sets this; previews and tests turn it off so they never fetch.
+    pub network_refresh: bool,
     #[cfg(any(test, debug_assertions))]
     pub loopback_http: bool,
 }
@@ -63,9 +66,22 @@ impl ToolchainBackend {
             arch: Arch::current(),
             catalog_override: None,
             path_var_override: None,
+            network_refresh: true,
             #[cfg(any(test, debug_assertions))]
             loopback_http: false,
         }
+    }
+
+    /// The catalog fetcher to refresh with, or `None` when this backend must stay
+    /// offline (a preview or a test).
+    pub fn catalog_fetcher(&self) -> Option<dblocal_core::catalog::HttpCatalogFetcher> {
+        if !self.network_refresh {
+            return None;
+        }
+        let timeout = std::time::Duration::from_secs(
+            dblocal_core::toolchain::consts::CATALOG_REFRESH_TIMEOUT_SECS,
+        );
+        dblocal_core::catalog::HttpCatalogFetcher::with_timeout(timeout).ok()
     }
 
     /// Builds a [`ToolchainService`] with the configured paths, platform and
@@ -105,12 +121,18 @@ impl Workspace {
     }
 
     /// Re-scans installed toolchains, active registry, PATH doctor, and PHP
-    /// settings off the GPUI thread. Called on startup, on selecting a toolchain
-    /// page, and on window activation (no polling timers).
+    /// settings off the GPUI thread, after refreshing a stale catalog. Called on
+    /// startup, on selecting a toolchain page, and on window activation (no
+    /// polling timers). The refresh honours the TTL, so it only reaches the
+    /// network when the snapshot is stale; a catalog with no HTTPS source (the
+    /// shipped file today) is left untouched.
     pub(crate) fn refresh_toolchains_bg(&mut self, cx: &mut Context<Self>) {
         let backend = self.toolchain_backend.clone();
         self.bg(cx, move || {
-            let svc = backend.build_service();
+            let mut svc = backend.build_service();
+            if let Some(fetcher) = backend.catalog_fetcher() {
+                let _ = run_async(async { Ok(svc.refresh_catalog(&fetcher, false).await) });
+            }
             let path_var = backend.path_var();
             let snap = ToolchainSnapshot::capture(&svc, backend.arch, &path_var);
             move |this: &mut Workspace, cx: &mut Context<Workspace>| {
