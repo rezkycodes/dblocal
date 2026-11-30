@@ -28,11 +28,17 @@ run() { local label="$1"; shift; "$BINW" "$@" >"$W/out.txt" 2>"$W/err.txt"; loca
 db() { "$BINW" "$@"; }
 
 # mongod is launched with the instance data directory on its command line; find
-# the PID whose command line contains it (never a name-based kill).
-server_pid() {
+# the PID whose command line contains the *Windows* form of that path (the MSYS
+# path never appears in Win32_Process.CommandLine). Never a name-based kill.
+server_pid() { # <windows-data-path>
   powershell -NoProfile -Command \
     "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*$1*' -and \$_.Name -like 'mongod*' } | Select-Object -ExpandProperty ProcessId" \
     2>/dev/null | tr -d '\r' | head -1
+}
+count_procs() { # <windows-substring>
+  powershell -NoProfile -Command \
+    "@(Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*$1*' -and \$_.Name -like 'mongod*' }).Count" \
+    2>/dev/null | tr -d '\r'
 }
 lock_bytes() { stat -c %s "$1" 2>/dev/null || echo "missing"; }
 log_count() { grep -cF -- "$2" "$1" 2>/dev/null || true; }
@@ -151,8 +157,9 @@ PY
 
   # kill -9 equivalent (taskkill /F on the exact PID), then status and start.
   run "[$V] db create before drop" db create "$N" appdb
-  pid=$(server_pid "$inst/data")
-  if [ -n "$pid" ]; then
+  instw="$(cygpath -w "$inst/data")"
+  pid=$(server_pid "$instw")
+  if [ -n "$pid" ] && [ "$pid" != "0" ]; then
     echo "   taskkill /F $pid"
     taskkill //F //PID "$pid" >/dev/null 2>&1
     sleep 2
@@ -169,7 +176,7 @@ PY
 
   run "[$V] stop before delete" stop "$N"
   run "[$V] delete --purge" delete "$N" --yes --purge
-  left=$(powershell -NoProfile -Command "(Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*$inst*' }).Count" 2>/dev/null | tr -d '\r')
+  left=$(count_procs "$instw")
   echo "   processes left for $N: ${left:-?}"
   check "[$V] delete left no process" "$([ "${left:-1}" = 0 ] && echo 0 || echo 1)"
 done
