@@ -16,6 +16,7 @@
 //! with the same keys cannot collide in the a11y tree (the W2-B2 trap).
 
 use dblocal_core::config::ConfigSetting;
+use dblocal_core::model::EngineKey;
 use dblocal_core::service::InstanceView;
 use dblocal_core::strings;
 use gpui_kit::assets::IconName;
@@ -307,17 +308,18 @@ impl Workspace {
             );
         }
 
-        if view.engine == dblocal_core::model::EngineKey::Mongodb && config.editable().is_empty() {
+        if let Some(note) = no_file_note(view.engine).filter(|_| config.editable().is_empty()) {
+            let selector = config_action_id("config-no-file-note", &view.id);
             body = body.child(
-                Label::new(strings::UI_CONFIG_MONGODB_UNSUPPORTED)
-                    .id(SharedString::from(config_action_id(
-                        "config-mongodb-unsupported",
-                        &view.id,
-                    )))
+                v_flex()
+                    .debug_selector(|| selector)
                     .px(px(18.))
                     .py(px(10.))
-                    .text_xs()
-                    .text_color(theme.muted_foreground),
+                    .child(
+                        Label::new(note)
+                            .text_xs()
+                            .text_color(theme.muted_foreground),
+                    ),
             );
         }
 
@@ -703,6 +705,15 @@ fn field_selector(view: &InstanceView, key: &str) -> String {
 /// A stable debug selector for one row's default/unit (or read-only reason) cell.
 fn side_selector(view: &InstanceView, key: &str) -> String {
     config_row_id("config-side-cell", &view.id, key)
+}
+
+/// The note for an engine DBLocal does not configure through a file.
+fn no_file_note(engine: EngineKey) -> Option<&'static str> {
+    match engine {
+        EngineKey::Mongodb => Some(strings::UI_CONFIG_MONGODB_UNSUPPORTED),
+        EngineKey::Rustfs => Some(strings::UI_CONFIG_RUSTFS_UNSUPPORTED),
+        _ => None,
+    }
 }
 
 /// Why a read-only row cannot be edited here (`docs/architecture/config.md` §4).

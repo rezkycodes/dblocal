@@ -113,7 +113,10 @@ pub(crate) fn view(inner: &Inner, id: &InstanceId) -> ServiceResult<ConfigView> 
     }
 
     let store = BackupStore::for_instance(inner.paths.root(), instance.name().as_str());
-    let backup_available = store.newest(config_file_name(engine));
+    // A leftover backup of a hand-written file is not something to restore.
+    let backup_available = has_config_file(engine)
+        .then(|| store.newest(config_file_name(engine)))
+        .flatten();
 
     Ok(ConfigView {
         id: id.clone(),
@@ -293,6 +296,9 @@ pub(crate) fn record_last_good(inner: &Inner, instance: &Instance) {
 /// True when a backup exists and the file changed since the last successful
 /// start (the recorded hash differs from the current one).
 pub(crate) fn restore_available(inner: &Inner, instance: &Instance) -> bool {
+    if !has_config_file(instance.engine()) {
+        return false;
+    }
     let path = config_path(inner, instance);
     let Some(current) = crate::config::backup::file_sha256(&path) else {
         return false;

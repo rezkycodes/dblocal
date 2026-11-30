@@ -291,12 +291,13 @@ fn only_an_engine_with_a_config_file_offers_the_file_actions(cx: &mut TestAppCon
     };
     let postgres = seed("pg", EngineKey::Postgresql, "17.4", 45432);
     let mongodb = seed("mongo", EngineKey::Mongodb, "8.0.38", 47017);
+    let rustfs = seed("objects", EngineKey::Rustfs, "1.0.7", 49000);
     let service: Arc<dyn DblService> = Arc::new(mock);
     let (view, cx) =
         cx.add_window_view(|window, cx| Workspace::preview_product_config(service, window, cx));
     cx.simulate_resize(size(px(1280.), px(820.)));
 
-    for (id, has_file) in [(postgres, true), (mongodb, false)] {
+    for (id, has_file) in [(postgres, true), (mongodb, false), (rustfs, false)] {
         view.update(cx, |this, cx| this.open_tab(id.clone(), cx));
         cx.run_until_parked();
         view.update(cx, |this, cx| this.set_inner_tab(InnerTab::Config, cx));
@@ -304,6 +305,11 @@ fn only_an_engine_with_a_config_file_offers_the_file_actions(cx: &mut TestAppCon
         assert!(
             bounds_of(cx, &config_action_id("config-card", &id)).is_some(),
             "the Config card is drawn"
+        );
+        assert_eq!(
+            bounds_of(cx, &config_action_id("config-no-file-note", &id)).is_some(),
+            !has_file,
+            "an engine without a file says so"
         );
         for action in FILE_ACTIONS {
             assert_eq!(

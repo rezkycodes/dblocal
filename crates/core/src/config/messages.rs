@@ -26,7 +26,7 @@ pub const ERR_LAUNCHER: &str =
     "The system's default editor could not be opened. Open the file manually.";
 /// `DBL-8609`: the engine is not configured through a file.
 pub const ERR_NO_CONFIG_FILE: &str =
-    "This engine has no configuration file. DBLocal configures it with command-line options.";
+    "This engine has no configuration file. DBLocal sets it up when it starts the server.";
 
 // --- One-line descriptions for the editable settings -------------------------
 

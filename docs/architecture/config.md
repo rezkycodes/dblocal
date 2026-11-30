@@ -44,12 +44,13 @@ parse-and-re-render (`crate::config::editor`):
 `data_directory`, `pid-file`, `pidfile`, `log`, `log-error`, `logfile`. `port`
 goes through the existing `change_port`.
 
-**MongoDB has no configuration file** (`config::has_config_file`): `mongod` is
-configured with command-line flags only. `config path`, `config open`, `config
-set` and `config restore` are refused with `DBL-8609` (CLI exit 2), the read model
-carries no raw path (`"raw_path": null` in `config show --json`), and the GUI
-Config tab shows the read-only port without the open, copy-path and restore
-actions.
+**MongoDB and RustFS have no configuration file** (`config::has_config_file`):
+`mongod` is configured with command-line flags, RustFS with flags and environment
+variables, and neither reads a file DBLocal could manage. `config path`, `config
+open`, `config set` and `config restore` are refused with `DBL-8609` (CLI exit 2),
+the read model carries no raw path (`"raw_path": null` in `config show --json`)
+and offers no restore, and the GUI Config tab shows the read-only port without
+the open, copy-path and restore actions.
 
 ## 3. Defaults and units
 
