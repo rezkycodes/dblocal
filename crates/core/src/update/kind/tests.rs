@@ -430,3 +430,35 @@ fn is_per_user_windows_msi_handles_mixed_separators() {
         r"C:\Program Files\DBLocal\dblocal.exe"
     )));
 }
+
+/// A binary replaced from outside the app is reported by `/proc/self/exe` as
+/// `<path> (deleted)`; the relaunch must target the real path (finding 6).
+#[cfg(unix)]
+#[test]
+fn real_exe_path_strips_the_deleted_suffix() {
+    let path = Path::new("/home/me/.local/bin/dblocal");
+    let deleted = PathBuf::from("/home/me/.local/bin/dblocal (deleted)");
+    assert_eq!(real_exe_path(&deleted), path);
+    // A path without the marker is returned unchanged.
+    assert_eq!(real_exe_path(path), path);
+    // A path that merely contains "(deleted)" but does not end with it is kept.
+    let middle = PathBuf::from("/x/(deleted)/dblocal");
+    assert_eq!(real_exe_path(&middle), middle);
+}
+
+/// Detection from the stripped path recognises the real portable install, and a
+/// literal `... (deleted)` path would not be a portable install (its file name
+/// does not end in `dblocal`).
+#[cfg(unix)]
+#[test]
+fn a_deleted_marker_path_is_detected_only_after_stripping() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let exe = dir.path().join("dblocal");
+    std::fs::write(&exe, b"x").expect("file");
+    let real = real_exe_path(&PathBuf::from(format!("{} (deleted)", exe.display())));
+    assert_eq!(real, exe);
+    assert!(matches!(
+        detect_for_os(&real, crate::platform::Os::Linux),
+        InstallKind::PortableTarball { .. }
+    ));
+}

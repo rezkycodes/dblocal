@@ -396,23 +396,56 @@ pub(crate) fn cleanup_stale_update_staging(paths: &DblPaths) {
 
 /// Spawns the updated binary (or Windows helper) so the caller can exit cleanly.
 pub(crate) fn restart_for_update(inner: &Inner) -> ServiceResult<()> {
+    let current_exe = std::env::current_exe().map_err(|source| {
+        UserFacingError::new(
+            crate::update::CODE_UPDATE_APPLY_FAILED,
+            format!("could not determine the current executable path: {source}"),
+        )
+    })?;
+    let action = restart_action_for(inner, &current_exe)?;
+    execute_restart(&action).map_err(to_facing)
+}
+
+/// Decides what to relaunch: the staged update if one is pending, else the real
+/// on-disk binary at `current_exe`.
+///
+/// Split out so the "binary replaced from outside the app" case is testable
+/// without spawning. After a replace, Linux reports `current_exe()` as
+/// `<path> (deleted)`; a relaunch of that literal path fails, so the marker is
+/// stripped and the install kind is detected from the real path.
+fn restart_action_for(
+    inner: &Inner,
+    current_exe: &std::path::Path,
+) -> ServiceResult<RestartAction> {
     let pending = inner
         .pending_restart
         .lock()
         .ok()
         .and_then(|mut slot| slot.take());
-    let action = match pending {
-        Some(action) => action,
+    match pending {
+        Some(action) => Ok(action),
         None => {
-            let kind = inner
-                .install_kind_or_detect()
-                .map_err(|err| UserFacingError::from(&err))?;
-            RestartAction::Relaunch {
+            let exe = crate::update::real_exe_path(current_exe);
+            let kind = crate::update::detect_install_kind_with(
+                exe,
+                &crate::update::SystemPackageOwnership,
+            )
+            .map_err(to_facing)?;
+            Ok(RestartAction::Relaunch {
                 exe_path: kind.path().to_path_buf(),
-            }
+            })
         }
-    };
-    execute_restart(&action).map_err(to_facing)
+    }
+}
+
+/// The restart decision, exposed to this module's tests so the path choice is
+/// provable without spawning a process.
+#[cfg(all(test, unix))]
+pub(crate) fn restart_action_for_for_test(
+    inner: &Inner,
+    current_exe: &std::path::Path,
+) -> ServiceResult<RestartAction> {
+    restart_action_for(inner, current_exe)
 }
 
 fn resolve_for_apply(inner: &Inner) -> ServiceResult<Checked> {

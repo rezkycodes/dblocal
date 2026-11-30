@@ -177,7 +177,15 @@ impl UpdateState {
     /// Called when a newer launcher hands off to this (older) app. It never
     /// downloads anything and never kills a process: the only action is the
     /// existing restart UI.
+    ///
+    /// A live update (downloading, verifying, installing) is **not** overridden:
+    /// that phase already owns the dialog and "Restart now", and switching to the
+    /// notice mid-install would offer a restart that quits before the files are in
+    /// place. `Ready` likewise keeps holding its own pending restart.
     pub fn notice_restart_required(&mut self, version: impl Into<String>) {
+        if self.phase.is_running() || matches!(self.phase, UpdatePhase::Ready { .. }) {
+            return;
+        }
         self.phase = UpdatePhase::RestartRequired {
             version: version.into(),
         };
@@ -693,6 +701,58 @@ mod tests {
         state.dismiss_dialog();
         assert!(!state.restart_required());
         assert_eq!(state.phase, UpdatePhase::Hidden);
+    }
+
+    /// The "restart required" notice never overrides a running update: switching
+    /// to it mid-download would offer a "Restart now" that quits before the files
+    /// are in place (finding 7).
+    #[test]
+    fn the_restart_notice_does_not_override_a_running_update() {
+        let mut state = UpdateState {
+            available: Some(view(true)),
+            ..UpdateState::default()
+        };
+        let op = OperationId::new("op");
+        state.begin_operation(op.clone());
+        state.apply_progress(
+            &op,
+            &UpdateProgress::Downloading {
+                received_bytes: 1024,
+                total_bytes: Some(4096),
+            },
+        );
+        assert!(state.running());
+        state.notice_restart_required("0.5.0");
+        assert!(
+            state.running(),
+            "a running download must not be replaced by the notice"
+        );
+        assert!(!state.restart_required());
+
+        state.apply_progress(&op, &UpdateProgress::Verifying);
+        state.notice_restart_required("0.5.0");
+        assert_eq!(state.phase, UpdatePhase::Verifying, "verify is untouched");
+
+        state.apply_progress(&op, &UpdateProgress::Installing);
+        state.notice_restart_required("0.5.0");
+        assert_eq!(state.phase, UpdatePhase::Installing, "install is untouched");
+
+        // `Ready` holds its own pending restart; the notice must not clobber it.
+        state.apply_progress(
+            &op,
+            &UpdateProgress::ReadyToRestart {
+                version: "0.9.0".to_owned(),
+                restart_target: "/opt/dblocal/dblocal".into(),
+            },
+        );
+        state.notice_restart_required("0.5.0");
+        assert_eq!(
+            state.phase,
+            UpdatePhase::Ready {
+                version: "0.9.0".to_owned()
+            },
+            "a ready update keeps its own restart action"
+        );
     }
 
     /// Failure carries the code and message and offers a retry.
