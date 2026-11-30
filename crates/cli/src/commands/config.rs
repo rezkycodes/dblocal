@@ -246,7 +246,7 @@ pub fn format_config_json(view: &ConfigView) -> String {
         "engine": view.engine.as_str(),
         "settings": settings,
         "backup_available": backup,
-        "raw_path": view.raw_path.display().to_string(),
+        "raw_path": view.raw_path.as_ref().map(|path| path.display().to_string()),
         "restart_required": view.restart_required,
     })
     .to_string()

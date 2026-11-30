@@ -297,3 +297,45 @@ fn open_on_an_unknown_instance_is_not_found() {
     );
     assert_eq!(code, EXIT_NOT_FOUND);
 }
+
+#[test]
+fn an_engine_without_a_config_file_says_so_and_prints_no_path() {
+    use crate::cli::ConfigCommand;
+
+    let svc = MockService::deterministic();
+    svc.seed_instance(
+        spec("docs", EngineKey::Mongodb, "8.0.38", 47017),
+        InstanceStatus::Stopped,
+    );
+    let name = || "docs".to_owned();
+    for command in [
+        ConfigCommand::Path { name: name() },
+        ConfigCommand::Open { name: name() },
+        ConfigCommand::Restore { name: name() },
+        ConfigCommand::Set {
+            name: name(),
+            changes: vec!["port=1".to_owned()],
+        },
+    ] {
+        let label = format!("{command:?}");
+        let (code, out, err) = run_cmd(&svc, &Command::Config { command }, false);
+        assert_eq!(code, EXIT_BAD_ARGS, "{label}: {err}");
+        assert_eq!(out, "", "{label}: no path to a file that does not exist");
+        assert!(err.contains("DBL-8609"), "{label}: {err}");
+        assert!(err.contains("no configuration file"), "{label}: {err}");
+    }
+
+    let (code, out, err) = run_cmd(
+        &svc,
+        &Command::Config {
+            command: ConfigCommand::Show {
+                name: name(),
+                json: true,
+            },
+        },
+        false,
+    );
+    assert_eq!(code, EXIT_OK, "{err}");
+    let parsed: serde_json::Value = serde_json::from_str(out.trim()).expect("json");
+    assert!(parsed["raw_path"].is_null(), "{out}");
+}

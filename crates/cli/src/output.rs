@@ -50,6 +50,8 @@ pub fn code_for_facing(err: &UserFacingError) -> u8 {
         .and_then(|digits| digits.parse::<u16>().ok());
     match number {
         Some(8101..=8111) => EXIT_BAD_ARGS,
+        // The engine has no configuration file, so the request cannot apply.
+        Some(8609) => EXIT_BAD_ARGS,
         Some(8301) => EXIT_NOT_FOUND,
         Some(8303) => EXIT_BAD_ARGS,
         Some(8300) => EXIT_BAD_ARGS,

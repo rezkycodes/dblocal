@@ -32,6 +32,8 @@ pub const CODE_REFUSED: &str = "DBL-8606";
 pub const CODE_MISSING_FILE: &str = "DBL-8607";
 /// `DBL-8608`: the OS default handler could not be started.
 pub const CODE_LAUNCHER: &str = "DBL-8608";
+/// `DBL-8609`: the engine is not configured through a file at all.
+pub const CODE_NO_CONFIG_FILE: &str = "DBL-8609";
 
 /// Why a config operation failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +56,8 @@ pub enum ConfigError {
     MissingFile,
     /// The OS default handler could not be started.
     LauncherFailed,
+    /// The engine has no configuration file (see [`super::has_config_file`]).
+    NoConfigFile,
 }
 
 impl ConfigError {
@@ -69,6 +73,7 @@ impl ConfigError {
             Self::Refused => CODE_REFUSED,
             Self::MissingFile => CODE_MISSING_FILE,
             Self::LauncherFailed => CODE_LAUNCHER,
+            Self::NoConfigFile => CODE_NO_CONFIG_FILE,
         }
     }
 
@@ -84,6 +89,7 @@ impl ConfigError {
             Self::Refused => messages::ERR_REFUSED,
             Self::MissingFile => messages::ERR_MISSING_FILE,
             Self::LauncherFailed => messages::ERR_LAUNCHER,
+            Self::NoConfigFile => messages::ERR_NO_CONFIG_FILE,
         }
     }
 }
@@ -123,6 +129,7 @@ mod tests {
             ConfigError::Refused,
             ConfigError::MissingFile,
             ConfigError::LauncherFailed,
+            ConfigError::NoConfigFile,
         ]
     }
 

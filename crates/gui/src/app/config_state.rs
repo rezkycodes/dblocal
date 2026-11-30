@@ -368,7 +368,7 @@ mod tests {
                 setting("port", Some("5432"), "5432", true),
             ],
             backup_available: None,
-            raw_path: PathBuf::from("/data/postgresql.conf"),
+            raw_path: Some(PathBuf::from("/data/postgresql.conf")),
             restart_required: false,
         }
     }

@@ -17,8 +17,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::config::{
     BackupStore, ConfigApplied, ConfigError, ConfigSetting, ConfigView, Edit, apply_edit,
-    config_file_name, dialect_for, insertion_for, is_managed_key, read_value_of, settings_for,
-    validate_value,
+    config_file_name, dialect_for, has_config_file, insertion_for, is_managed_key, read_value_of,
+    settings_for, validate_value,
 };
 use crate::model::{EngineKey, Instance, InstanceId};
 use crate::service::{ServiceEvent, ServiceResult, UserFacingError};
@@ -43,6 +43,18 @@ pub fn config_path(inner: &Inner, instance: &Instance) -> PathBuf {
             .run_dir(instance.name())
             .join(config_file_name(instance.engine())),
     }
+}
+
+/// [`config_path`] for an action that needs the file to be a real one.
+///
+/// # Errors
+///
+/// [`ConfigError::NoConfigFile`] for an engine that is not configured by a file.
+fn file_path(inner: &Inner, instance: &Instance) -> ServiceResult<PathBuf> {
+    if !has_config_file(instance.engine()) {
+        return Err(ConfigError::NoConfigFile.into());
+    }
+    Ok(config_path(inner, instance))
 }
 
 /// Reads the current config text, or `None` when the file does not exist yet.
@@ -108,7 +120,7 @@ pub(crate) fn view(inner: &Inner, id: &InstanceId) -> ServiceResult<ConfigView> 
         engine,
         settings,
         backup_available,
-        raw_path: path,
+        raw_path: has_config_file(engine).then_some(path),
         restart_required: false,
     })
 }
@@ -153,6 +165,7 @@ pub(crate) fn apply(
     let instance = load(inner, id)?;
     let engine = instance.engine();
     let dialect = dialect_for(engine);
+    let path = file_path(inner, &instance)?;
 
     // Validate everything first, so a single bad entry cannot half-write.
     let mut edits: Vec<Edit<'_>> = Vec::with_capacity(changes.len());
@@ -172,7 +185,6 @@ pub(crate) fn apply(
     }
 
     let _lock = lock_for(inner, id)?;
-    let path = config_path(inner, &instance);
     let original = read_config(&path)?.ok_or(ConfigError::Io)?;
 
     // One backup of the file as it is now, then one atomic write.
@@ -200,8 +212,8 @@ pub(crate) fn apply(
 /// Restores the newest backup, keeping the file it replaces as a backup too.
 pub(crate) fn restore(inner: &Inner, id: &InstanceId) -> ServiceResult<()> {
     let instance = load(inner, id)?;
+    let path = file_path(inner, &instance)?;
     let _lock = lock_for(inner, id)?;
-    let path = config_path(inner, &instance);
     let store = BackupStore::for_instance(inner.paths.root(), instance.name().as_str());
     let file = config_file_name(instance.engine());
     let newest = store
@@ -222,7 +234,7 @@ pub(crate) fn restore(inner: &Inner, id: &InstanceId) -> ServiceResult<()> {
 /// Returns the config file path (`F-CFG-02` AC1).
 pub(crate) fn raw_path(inner: &Inner, id: &InstanceId) -> ServiceResult<PathBuf> {
     let instance = load(inner, id)?;
-    Ok(config_path(inner, &instance))
+    file_path(inner, &instance)
 }
 
 /// Opens the raw config file in the OS default handler (`F-CFG-02` AC1).
@@ -236,7 +248,7 @@ pub(crate) fn open_raw(
     id: &InstanceId,
 ) -> ServiceResult<crate::config::OpenCommand> {
     let instance = load(inner, id)?;
-    let path = config_path(inner, &instance);
+    let path = file_path(inner, &instance)?;
     if !path.is_file() {
         return Err(ConfigError::MissingFile.into());
     }

@@ -42,8 +42,9 @@ pub struct ConfigView {
     pub settings: Vec<ConfigSetting>,
     /// The newest backup, if a change has ever been made.
     pub backup_available: Option<BackupInfo>,
-    /// The raw file the "open in editor" action opens.
-    pub raw_path: PathBuf,
+    /// The raw file the "open in editor" action opens, or `None` for an engine
+    /// without a configuration file ([`crate::config::has_config_file`]).
+    pub raw_path: Option<PathBuf>,
     /// Whether a restart is needed for an applied change to take effect.
     pub restart_required: bool,
 }
@@ -67,7 +68,7 @@ impl ConfigView {
             engine,
             settings: Vec::new(),
             backup_available: None,
-            raw_path,
+            raw_path: Some(raw_path),
             restart_required: false,
         }
     }

@@ -9,7 +9,9 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::{InstanceId, InstanceStatus, StartFailure};
+use dblocal_core::model::{
+    AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port, StartFailure,
+};
 use dblocal_core::service::{DblService, FailureInfo, mock::MockService};
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
@@ -265,5 +267,50 @@ fn applied() -> dblocal_core::config::ConfigApplied {
             path: std::path::PathBuf::from("/mock/backups/postgresql.conf.1700000000.bak"),
         },
         changed: 1,
+    }
+}
+
+/// The footer actions that only make sense when there is a file.
+const FILE_ACTIONS: [&str; 3] = ["config-open", "config-copy-path", "config-restore-backup"];
+
+#[gpui_kit::test]
+fn only_an_engine_with_a_config_file_offers_the_file_actions(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::theme::init);
+    let mock = MockService::deterministic();
+    let seed = |name: &str, engine, version: &str, port| {
+        let spec = InstanceSpec::new(
+            InstanceName::new(name).expect("name"),
+            engine,
+            version,
+            Some(Port::new(port).expect("port")),
+            AuthMode::Password,
+        )
+        .expect("spec");
+        mock.seed_instance(spec, InstanceStatus::Stopped)
+    };
+    let postgres = seed("pg", EngineKey::Postgresql, "17.4", 45432);
+    let mongodb = seed("mongo", EngineKey::Mongodb, "8.0.38", 47017);
+    let service: Arc<dyn DblService> = Arc::new(mock);
+    let (view, cx) =
+        cx.add_window_view(|window, cx| Workspace::preview_product_config(service, window, cx));
+    cx.simulate_resize(size(px(1280.), px(820.)));
+
+    for (id, has_file) in [(postgres, true), (mongodb, false)] {
+        view.update(cx, |this, cx| this.open_tab(id.clone(), cx));
+        cx.run_until_parked();
+        view.update(cx, |this, cx| this.set_inner_tab(InnerTab::Config, cx));
+        settle(cx);
+        assert!(
+            bounds_of(cx, &config_action_id("config-card", &id)).is_some(),
+            "the Config card is drawn"
+        );
+        for action in FILE_ACTIONS {
+            assert_eq!(
+                bounds_of(cx, &config_action_id(action, &id)).is_some(),
+                has_file,
+                "{action}, engine with a file: {has_file}"
+            );
+        }
     }
 }

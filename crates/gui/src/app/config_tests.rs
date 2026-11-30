@@ -353,7 +353,10 @@ fn a_launcher_failure_is_typed_and_keeps_the_path(cx: &mut TestAppContext) {
         let config = this.config_state_for(&id).expect("config state");
         (
             config.error.as_ref().map(|e| e.code.clone()),
-            config.view().map(|v| v.raw_path.display().to_string()),
+            config
+                .view()
+                .and_then(|v| v.raw_path.as_ref())
+                .map(|path| path.display().to_string()),
         )
     });
     assert_eq!(code.as_deref(), Some("DBL-8608"));

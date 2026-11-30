@@ -49,6 +49,15 @@ fn loaded(
     Ok((state, instance.engine(), path))
 }
 
+/// The same refusal the real service gives an engine without a config file.
+fn require_file(engine: crate::model::EngineKey) -> ServiceResult<()> {
+    if config::has_config_file(engine) {
+        Ok(())
+    } else {
+        Err(UserFacingError::from(ConfigError::NoConfigFile))
+    }
+}
+
 pub(crate) fn view(inner: &Arc<Mutex<Inner>>, id: &InstanceId) -> ServiceResult<ConfigView> {
     let guard = inner.lock().map_err(|_| io())?;
     let (state, engine, path) = loaded(&guard, id)?;
@@ -81,7 +90,7 @@ pub(crate) fn view(inner: &Arc<Mutex<Inner>>, id: &InstanceId) -> ServiceResult<
         engine,
         settings,
         backup_available: state.backups.last().cloned(),
-        raw_path: path,
+        raw_path: config::has_config_file(engine).then_some(path),
         restart_required: false,
     })
 }
@@ -93,6 +102,7 @@ pub(crate) fn apply(
 ) -> ServiceResult<ConfigApplied> {
     let mut guard = inner.lock().map_err(|_| io())?;
     let (mut state, engine, path) = loaded(&guard, id)?;
+    require_file(engine)?;
     let dialect = dialect_for(engine);
     let mut edits: Vec<Edit<'_>> = Vec::new();
     for (key, value) in changes {
@@ -135,7 +145,8 @@ pub(crate) fn apply(
 
 pub(crate) fn restore(inner: &Arc<Mutex<Inner>>, id: &InstanceId) -> ServiceResult<()> {
     let guard = inner.lock().map_err(|_| io())?;
-    let (state, _engine, _path) = loaded(&guard, id)?;
+    let (state, engine, _path) = loaded(&guard, id)?;
+    require_file(engine)?;
     if state.backups.is_empty() {
         return Err(UserFacingError::from(ConfigError::NoBackup));
     }
@@ -145,7 +156,8 @@ pub(crate) fn restore(inner: &Arc<Mutex<Inner>>, id: &InstanceId) -> ServiceResu
 
 pub(crate) fn raw_path(inner: &Arc<Mutex<Inner>>, id: &InstanceId) -> ServiceResult<PathBuf> {
     let guard = inner.lock().map_err(|_| io())?;
-    let (_state, _engine, path) = loaded(&guard, id)?;
+    let (_state, engine, path) = loaded(&guard, id)?;
+    require_file(engine)?;
     Ok(path)
 }
 
@@ -156,7 +168,8 @@ pub(crate) fn open_raw(
     id: &InstanceId,
 ) -> ServiceResult<crate::config::OpenCommand> {
     let guard = inner.lock().map_err(|_| io())?;
-    let (_state, _engine, path) = loaded(&guard, id)?;
+    let (_state, engine, path) = loaded(&guard, id)?;
+    require_file(engine)?;
     let os = crate::platform::Os::current();
     Ok(crate::config::OpenCommand::for_os(os, &path))
 }

@@ -288,7 +288,8 @@ The I/O contract is unchanged: stdout is data, stderr the rest, module-local
   through the service.
 - **Exit codes.** A module-local `DBL-8101..8111` (admin validation/engine gate)
   maps to exit 2, `DBL-8301` (a detected client vanished) to exit 3, `DBL-8300/8303`
-  to exit 2, everything else to exit 1.
+  and `DBL-8609` (the engine has no configuration file) to exit 2, everything else
+  to exit 1.
 
 ## Tests
 

@@ -24,6 +24,9 @@ pub const ERR_MISSING_FILE: &str =
 /// `DBL-8608`: the OS handler could not be started.
 pub const ERR_LAUNCHER: &str =
     "The system's default editor could not be opened. Open the file manually.";
+/// `DBL-8609`: the engine is not configured through a file.
+pub const ERR_NO_CONFIG_FILE: &str =
+    "This engine has no configuration file. DBLocal configures it with command-line options.";
 
 // --- One-line descriptions for the editable settings -------------------------
 

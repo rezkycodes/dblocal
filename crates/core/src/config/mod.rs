@@ -47,6 +47,15 @@ pub fn config_file_name(engine: crate::model::EngineKey) -> &'static str {
     }
 }
 
+/// Whether DBLocal configures `engine` through a file.
+///
+/// `mongod` is given command-line flags only, so MongoDB has no file to show,
+/// open, edit or restore; [`config_file_name`] still names the file such an
+/// engine would use, but nothing ever writes it.
+pub fn has_config_file(engine: crate::model::EngineKey) -> bool {
+    engine != crate::model::EngineKey::Mongodb
+}
+
 /// The syntax family an engine's config uses.
 pub fn dialect_for(engine: crate::model::EngineKey) -> Dialect {
     match engine {

@@ -453,7 +453,8 @@ impl Workspace {
             .config
             .get(id)
             .and_then(|config| config.view())
-            .map(|view| view.raw_path.display().to_string())
+            .and_then(|view| view.raw_path.as_ref())
+            .map(|path| path.display().to_string())
             .unwrap_or_default();
         if path.is_empty() {
             return;

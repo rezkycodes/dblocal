@@ -88,7 +88,8 @@ impl Workspace {
         let retry_id = view.id.clone();
         let path = config
             .view()
-            .map(|v| v.raw_path.display().to_string())
+            .and_then(|v| v.raw_path.as_ref())
+            .map(|path| path.display().to_string())
             .unwrap_or_default();
         let mut row = banner(theme.danger)
             .items_center()
@@ -555,7 +556,59 @@ impl Workspace {
         }
     }
 
-    /// The card footer: open file, restore, reset, apply.
+    /// Open, copy path and restore: the actions on the raw config file.
+    fn render_config_file_actions(
+        &self,
+        view: &InstanceView,
+        config: &InstanceConfig,
+        cx: &mut Context<Self>,
+    ) -> [Button; 3] {
+        let busy = config.any_busy();
+        let can_restore = config.can_restore();
+        let id_open = view.id.clone();
+        let id_copy = view.id.clone();
+        let id_restore = view.id.clone();
+        [
+            Button::new(SharedString::from(config_action_id(
+                "config-open",
+                &view.id,
+            )))
+            .debug_selector(|| config_action_id("config-open", &view.id))
+            .icon(IconName::ExternalLink)
+            .label(strings::UI_CONFIG_OPEN_FILE)
+            .small()
+            .loading(config.is_busy(crate::app::config_state::ConfigAction::OpenRaw))
+            .disabled(busy)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.open_config_raw(&id_open, cx);
+            })),
+            Button::new(SharedString::from(config_action_id(
+                "config-copy-path",
+                &view.id,
+            )))
+            .debug_selector(|| config_action_id("config-copy-path", &view.id))
+            .icon(IconName::Copy)
+            .label(strings::UI_CONFIG_COPY_PATH)
+            .small()
+            .compact()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.copy_config_path(&id_copy, cx);
+            })),
+            Button::new(SharedString::from(config_action_id(
+                "config-restore-backup",
+                &view.id,
+            )))
+            .debug_selector(|| config_action_id("config-restore-backup", &view.id))
+            .label(strings::UI_CONFIG_RESTORE)
+            .small()
+            .disabled(!can_restore)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.open_config_restore(&id_restore, cx);
+            })),
+        ]
+    }
+
+    /// The card footer: the file actions (when there is a file), reset, apply.
     fn render_config_footer(
         &self,
         view: &InstanceView,
@@ -563,18 +616,14 @@ impl Workspace {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let busy = config.any_busy();
         let can_apply = config.can_apply();
         let can_reset = config.can_reset();
-        let can_restore = config.can_restore();
-        let id_open = view.id.clone();
-        let id_copy = view.id.clone();
-        let id_restore = view.id.clone();
         let id_reset = view.id.clone();
         let id_apply = view.id.clone();
         let path = config
             .view()
-            .map(|v| v.raw_path.display().to_string())
+            .and_then(|v| v.raw_path.as_ref())
+            .map(|path| path.display().to_string())
             .unwrap_or_default();
 
         let mut footer = h_flex()
@@ -583,47 +632,13 @@ impl Workspace {
             .py(px(12.))
             .border_t_1()
             .border_color(theme.border)
-            .flex_wrap()
-            .child(
-                Button::new(SharedString::from(config_action_id(
-                    "config-open",
-                    &view.id,
-                )))
-                .icon(IconName::ExternalLink)
-                .label(strings::UI_CONFIG_OPEN_FILE)
-                .small()
-                .loading(config.is_busy(crate::app::config_state::ConfigAction::OpenRaw))
-                .disabled(busy)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_config_raw(&id_open, cx);
-                })),
-            )
-            .child(
-                Button::new(SharedString::from(config_action_id(
-                    "config-copy-path",
-                    &view.id,
-                )))
-                .icon(IconName::Copy)
-                .label(strings::UI_CONFIG_COPY_PATH)
-                .small()
-                .compact()
-                .disabled(path.is_empty())
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.copy_config_path(&id_copy, cx);
-                })),
-            )
-            .child(
-                Button::new(SharedString::from(config_action_id(
-                    "config-restore-backup",
-                    &view.id,
-                )))
-                .label(strings::UI_CONFIG_RESTORE)
-                .small()
-                .disabled(!can_restore)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_config_restore(&id_restore, cx);
-                })),
-            )
+            .flex_wrap();
+        // An engine without a configuration file has nothing to open, copy or
+        // restore.
+        if !path.is_empty() {
+            footer = footer.children(self.render_config_file_actions(view, config, cx));
+        }
+        footer = footer
             .child(div().flex_1())
             .child(
                 Button::new(SharedString::from(config_action_id(
