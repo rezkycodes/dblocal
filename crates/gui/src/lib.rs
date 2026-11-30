@@ -66,7 +66,7 @@ pub fn verify_theme_contrast() -> std::result::Result<String, String> {
 /// This is the *unguarded* entry: previews, the demo and tests use it. The real
 /// binary calls [`run_guarded`], which first takes the data home.
 pub fn run() -> Result<()> {
-    run_inner(false).map(|_| ())
+    run_inner().map(|_| ())
 }
 
 /// Launches the DBLocal GUI as the single app for its data home.
@@ -85,7 +85,7 @@ pub fn run_guarded(restart: bool) -> RunOutcome {
     }
     #[cfg(feature = "demo")]
     if std::env::var_os("DBLOCAL_DEMO").is_some() {
-        return match run_inner(restart) {
+        return match run_inner() {
             Ok(outcome) => outcome,
             Err(err) => RunOutcome::Failed(err.diagnostic()),
         };
@@ -144,10 +144,13 @@ pub fn run_autostart_guarded() -> RunOutcome {
             return RunOutcome::Failed(message);
         }
     };
-    match guard::run_guarded(&paths, false, guard::ShowPolicy::Quiet) {
+    match guard::run_guarded(&paths, false, guard::ShowPolicy::Autostart) {
         guard::GuardDecision::HandedOff | guard::GuardDecision::AlreadyRunning => {
-            // A GUI app already runs (maybe tray-only). Start no second app and
-            // do not pop the window: flagged instances belong to that app.
+            // A GUI app already runs (maybe tray-only). Start no second app,
+            // pop no window, and tell the running app to run its flagged-instance
+            // pass: the login item itself cannot, because the systemd unit is
+            // `Type=simple` with the default `KillMode`, so its children would die
+            // when it exits.
             eprintln!("{}", dblocal_core::autostart::messages::GUI_ALREADY_RUNNING);
             RunOutcome::HandedOff
         }
@@ -159,8 +162,7 @@ pub fn run_autostart_guarded() -> RunOutcome {
     }
 }
 
-fn run_inner(restart: bool) -> Result<RunOutcome> {
-    let _ = restart;
+fn run_inner() -> Result<RunOutcome> {
     if let Some(reason) = gui_unavailable_reason() {
         tracing::warn!("dblocal-gui: not starting the window: {reason}");
         return Ok(RunOutcome::Ran);

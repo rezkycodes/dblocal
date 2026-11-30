@@ -219,13 +219,18 @@ fn run_with_service_mode(
     Ok(())
 }
 
-/// Watches the single-instance "show" signal and brings the window up.
+/// Watches the single-instance channel and acts on each request.
 ///
-/// A second launch sends `show <version>`; the running app opens its window (if
-/// it was closed to the tray) and activates it. When the sender's version is
-/// newer than this binary (the file was replaced from outside the app), the
-/// window also carries a one-time notice that DBLocal must be restarted to use
-/// the new version — never a remote quit, never a second process.
+/// A second launch sends `show <version>` or `autostart <version>`:
+///
+/// - `show`: open the window (if it was closed to the tray) and activate it. When
+///   the sender's version is newer than this binary (the file was replaced from
+///   outside the app), the window also carries a one-time notice that DBLocal must
+///   be restarted to use the new version — never a remote quit, never a second
+///   process.
+/// - `autostart`: run the login-instance pass for the flagged instances **without
+///   opening or raising a window**. This is what a login item does when it finds
+///   the app already running and cannot start children of its own.
 fn start_show_loop(cx: &mut App) {
     let Some(signal) = cx
         .try_global::<AppRuntime>()
@@ -234,14 +239,36 @@ fn start_show_loop(cx: &mut App) {
         return;
     };
     let rx = signal.receiver();
+    let service = cx.global::<AppRuntime>().service.clone();
     cx.spawn(async move |cx: &mut gpui_kit::AsyncApp| {
         while let Ok(request) = rx.recv_async().await {
             cx.update(|cx| {
-                show_for_peer(&request.version, cx);
+                handle_show_request(&request, service.clone(), cx);
             });
         }
     })
     .detach();
+}
+
+/// Acts on one request from another launch. Split out so a test can drive it
+/// without a spawned async task.
+///
+/// Choosing by verb keeps a `show` from ever starting engines and an `autostart`
+/// from ever popping a window.
+pub(crate) fn handle_show_request(
+    request: &dblocal_core::single_instance::ShowRequest,
+    service: Arc<dyn DblService>,
+    cx: &mut App,
+) {
+    match request {
+        dblocal_core::single_instance::ShowRequest::Autostart { version } => {
+            eprintln!("single-instance: autostart request received (peer {version})");
+            start_flagged_instances(service, cx);
+        }
+        dblocal_core::single_instance::ShowRequest::Show { version } => {
+            show_for_peer(version, cx);
+        }
+    }
 }
 
 /// Handles one accepted show request on the GPUI thread.

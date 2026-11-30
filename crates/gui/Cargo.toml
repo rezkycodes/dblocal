@@ -32,6 +32,9 @@ wgpu = { version = "30.0.1", default-features = true }
 dblocal-core = { workspace = true, features = ["mock"] }
 gpui-kit = { workspace = true, features = ["test-support"] }
 image = "0.25"
+# The guard tests poke the local channel directly (a bad peer, a silent peer)
+# against the real transport, so they need the same crate the guard uses.
+interprocess = "2.4"
 # The a11y harness (tests/support/a11y_platform.rs) wraps a gpui PlatformWindow,
 # so it needs the same raw-window-handle gpui uses, and futures' oneshot.
 futures = "0.3"

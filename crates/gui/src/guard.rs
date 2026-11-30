@@ -1,61 +1,80 @@
 //! GUI-side single-instance guard: take the data home or hand off to its owner.
 //!
-//! `dblocal_gui::run_guarded` calls [`run_guarded`] before building the service.
-//! It is the one place the GUI decides whether this process is *the* app for its
-//! data home:
+//! [`run_guarded`] runs before building the service. It is the one place the GUI
+//! decides whether this process is *the* app for its data home:
 //!
-//! - It acquires the per-home lock + "show" socket from
+//! - It acquires the per-home lock and local channel from
 //!   [`dblocal_core::single_instance`].
-//! - If another app owns the home it sends one `show <version>` request and exits
-//!   (`Handoff`), or, for a restart relaunch, waits out and then retries.
-//! - If it owns the home it keeps the guard for the process lifetime and hands
-//!   the listener to a thread that asks the live app to bring its window up.
+//! - If another app owns the home it sends one `show` or `autostart` request and
+//!   exits (`HandedOff` / `AlreadyRunning`), or, for a restart relaunch, waits out
+//!   and then retries.
+//! - If it owns the home it keeps the guard for the process lifetime and hands the
+//!   listener to a thread that asks the live app to bring its window up or to run
+//!   its autostart pass.
 //!
-//! The window-raising itself lives in [`crate::app::bootstrap`]; the listener
-//! only signals it through [`ShowSignal`], so the I/O thread never touches GPUI.
+//! The window-raising itself lives in [`crate::app::bootstrap`]; the listener only
+//! signals it through [`ShowSignal`], so the I/O thread never touches GPUI.
 
 use std::sync::Arc;
 
 use dblocal_core::paths::DblPaths;
 use dblocal_core::single_instance::{
-    self, AppGuard, AppGuardOutcome, ShowRequest, SingleInstanceError,
+    self, ACCEPT_BACKOFF, AcceptOutcome, AppGuard, AppGuardOutcome, ShowRequest,
+    SingleInstanceError,
 };
 
 /// What [`run_guarded`] decided for this launch.
+#[derive(Debug)]
 pub enum GuardDecision {
     /// This process owns the data home; it may start the GUI.
     Primary(Arc<AppGuardHandle>),
     /// Another app owns the data home and was asked to show itself; exit 0.
     HandedOff,
-    /// Another app already owns the data home and was *not* asked to show
-    /// itself (autostart): exit 0 without popping a window.
+    /// Another app already owns the data home and was *not* asked to show itself
+    /// (autostart): exit 0 without popping a window.
     AlreadyRunning,
     /// The running app did not answer; report and exit non-zero.
     Unreachable(SingleInstanceError),
 }
 
-/// Whether a handoff should ask the running app to show its window.
+/// Which request a handoff should send to the running app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShowPolicy {
-    /// Ask the running app to show (a user launched the app from the menu).
+    /// `show`: a user launched the app from the menu; ask it to raise its window.
     Show,
-    /// Do not ask the running app to show (a login-item launch must not pop the
-    /// window on top of whatever the user is doing).
-    Quiet,
+    /// `autostart`: the login item found a running app; ask it to run its flagged
+    /// instances without opening or raising a window.
+    Autostart,
 }
 
-/// Keeps the guard alive for the process lifetime and serves show requests.
+/// Keeps the guard alive for the process lifetime and serves requests.
 ///
-/// Dropping it releases the lock (the kernel does the rest) and stops the
-/// listener thread.
+/// Dropping it releases the lock (the kernel does the rest) and stops the listener
+/// thread.
 pub struct AppGuardHandle {
     guard: std::sync::Mutex<Option<AppGuard>>,
     signal: ShowSignal,
     _thread: Option<std::thread::JoinHandle<()>>,
 }
 
+impl std::fmt::Debug for AppGuardHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AppGuardHandle")
+            .field("locked", &self.locked())
+            .finish_non_exhaustive()
+    }
+}
+
 impl AppGuardHandle {
-    /// A channel the GUI event loop can watch for "show the window" requests.
+    fn locked(&self) -> bool {
+        self.guard
+            .lock()
+            .ok()
+            .and_then(|guard| guard.as_ref().map(AppGuard::is_locked))
+            .unwrap_or(false)
+    }
+
+    /// A channel the GUI event loop can watch for incoming requests.
     pub fn signal(&self) -> &ShowSignal {
         &self.signal
     }
@@ -77,16 +96,16 @@ impl AppGuardHandle {
 
 impl Drop for AppGuardHandle {
     fn drop(&mut self) {
-        // Dropping the guard releases the lock and unlinks the socket (while
-        // the lock is still held). The listener thread exits when its accept
-        // fails after the socket is gone.
+        // Dropping the guard releases the lock and unlinks the socket (while the
+        // lock is still held). The listener thread exits when its accept fails
+        // after the socket is gone.
         if let Ok(mut slot) = self.guard.lock() {
             *slot = None;
         }
     }
 }
 
-/// One side of the "a second launch asked us to show" channel.
+/// One side of the "another launch asked us something" channel.
 #[derive(Clone)]
 pub struct ShowSignal {
     tx: flume::Sender<ShowRequest>,
@@ -112,46 +131,43 @@ impl ShowSignal {
 /// Takes the data home or hands off to its owner.
 ///
 /// `restart` marks a post-update relaunch (see [`single_instance::RESTART_ARG`]).
-/// `show` decides whether a handoff asks the running app to raise its window.
+/// `show` decides which request a handoff sends to the running app.
 pub fn run_guarded(paths: &DblPaths, restart: bool, show: ShowPolicy) -> GuardDecision {
-    let runtime_dir = single_instance::resolve_runtime_dir(paths);
+    let ipc_dir = single_instance::ipc_dir(paths);
     decide(
         single_instance::acquire_app_guard(paths, restart),
-        &runtime_dir,
+        &ipc_dir,
         show,
     )
 }
 
-/// A guard used by tests, over an explicit runtime dir.
-pub fn run_guarded_at(
-    runtime_dir: &std::path::Path,
-    restart: bool,
-    show: ShowPolicy,
-) -> GuardDecision {
+/// A guard used by tests, over an explicit IPC dir.
+pub fn run_guarded_at(ipc_dir: &std::path::Path, restart: bool, show: ShowPolicy) -> GuardDecision {
     decide(
-        single_instance::acquire_app_guard_at(runtime_dir, restart),
-        runtime_dir,
+        single_instance::acquire_app_guard_at(ipc_dir, restart),
+        ipc_dir,
         show,
     )
 }
 
-fn decide(
-    outcome: AppGuardOutcome,
-    runtime_dir: &std::path::Path,
-    show: ShowPolicy,
-) -> GuardDecision {
+fn decide(outcome: AppGuardOutcome, ipc_dir: &std::path::Path, show: ShowPolicy) -> GuardDecision {
     match outcome {
         AppGuardOutcome::Primary(guard) => GuardDecision::Primary(start_serving(guard)),
-        AppGuardOutcome::AlreadyRunning { .. } => match show {
-            ShowPolicy::Quiet => GuardDecision::AlreadyRunning,
-            ShowPolicy::Show => handoff_or_unreachable(runtime_dir, version()),
-        },
+        AppGuardOutcome::AlreadyRunning { .. } => handoff(ipc_dir, show),
     }
 }
 
-fn handoff_or_unreachable(runtime_dir: &std::path::Path, version: &str) -> GuardDecision {
-    match single_instance::request_show(runtime_dir, version) {
-        Ok(()) => GuardDecision::HandedOff,
+fn handoff(ipc_dir: &std::path::Path, show: ShowPolicy) -> GuardDecision {
+    let version = version();
+    let delivered = match show {
+        ShowPolicy::Show => single_instance::request_show(ipc_dir, version),
+        ShowPolicy::Autostart => single_instance::request_autostart(ipc_dir, version),
+    };
+    match delivered {
+        Ok(()) => match show {
+            ShowPolicy::Show => GuardDecision::HandedOff,
+            ShowPolicy::Autostart => GuardDecision::AlreadyRunning,
+        },
         Err(err) => GuardDecision::Unreachable(err),
     }
 }
@@ -160,13 +176,17 @@ fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// Wraps a guard in a handle and starts a thread that forwards show requests to
-/// the GUI through the signal.
+/// Wraps a guard in a handle and starts a thread that forwards requests to the
+/// GUI through the signal.
+///
+/// The loop keeps serving after a bad peer and after a transient accept error:
+/// one client that connects and closes, or sends junk, must never take the
+/// channel down and make every later launch fail.
 fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
     for warning in guard.warnings() {
-        // Both a structured log line and a plain stderr line: the release GUI
-        // has no tracing subscriber, and "start normally, log a warning" must
-        // be observable (journald/stderr) rather than silently swallowed.
+        // Both a structured log line and a plain stderr line: the release GUI has
+        // no tracing subscriber, and "start normally, log a warning" must be
+        // observable (journald/stderr) rather than silently swallowed.
         tracing::warn!("single-instance guard: {warning}");
         eprintln!("single-instance guard: {warning}");
     }
@@ -176,11 +196,28 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
         let builder = std::thread::Builder::new().name("dblocal-show-listener".to_owned());
         builder
             .spawn(move || {
-                // The request is not secret; the sender's version is only used
-                // for the "restart required" notice.
-                while let Ok(Some(request)) = listener.accept_request() {
-                    if tx.send(request).is_err() {
-                        break;
+                // The request is not secret; the sender's version is only used for
+                // the "restart required" notice.
+                loop {
+                    match listener.accept_request() {
+                        Ok(AcceptOutcome::Served(Some(request))) => {
+                            if tx.send(request).is_err() {
+                                break;
+                            }
+                        }
+                        Ok(AcceptOutcome::Served(None)) => {
+                            // A bad peer was answered and ignored: keep serving.
+                        }
+                        Ok(AcceptOutcome::Transient) => {
+                            // No client was waiting or the call was interrupted:
+                            // pause briefly so a permanently failing accept does
+                            // not spin the CPU, then keep serving.
+                            std::thread::sleep(ACCEPT_BACKOFF);
+                        }
+                        Err(err) => {
+                            tracing::warn!("single-instance listener stopped: {err}");
+                            break;
+                        }
                     }
                 }
             })
@@ -199,6 +236,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn a_second_guarded_launch_hands_off_and_signals_show() {
@@ -218,13 +256,15 @@ mod tests {
         );
         // The first app receives the show request.
         let request = rx
-            .recv_timeout(std::time::Duration::from_secs(2))
+            .recv_timeout(Duration::from_secs(2))
             .expect("the first app is signalled to show");
-        assert_eq!(request.version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(request, ShowRequest::show(env!("CARGO_PKG_VERSION")));
     }
 
     #[test]
-    fn an_autostart_handoff_does_not_ask_to_show() {
+    fn a_bad_peer_does_not_take_the_listener_down() {
+        // A client that connects and closes (or sends junk) must be answered and
+        // ignored, and a later good launch must still reach the app.
         let home = tempfile::tempdir().expect("home");
         let dir = home.path().join("ipc");
         let first = run_guarded_at(&dir, false, ShowPolicy::Show);
@@ -233,16 +273,42 @@ mod tests {
         };
         let rx = handle.signal().receiver();
 
-        let second = run_guarded_at(&dir, false, ShowPolicy::Quiet);
+        // Poke the channel directly: one empty connection, one junk line.
+        poke(&dir, b"");
+        poke(&dir, b"hello\n");
+        std::thread::sleep(Duration::from_millis(200));
+
+        // A real second launch must still be served.
+        let second = run_guarded_at(&dir, false, ShowPolicy::Show);
+        assert!(
+            matches!(second, GuardDecision::HandedOff),
+            "the listener must survive a bad peer: {second:?}"
+        );
+        let request = rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the good launch is served after the bad ones");
+        assert_eq!(request, ShowRequest::show(env!("CARGO_PKG_VERSION")));
+    }
+
+    #[test]
+    fn an_autostart_handoff_requests_the_pass_without_showing() {
+        let home = tempfile::tempdir().expect("home");
+        let dir = home.path().join("ipc");
+        let first = run_guarded_at(&dir, false, ShowPolicy::Show);
+        let GuardDecision::Primary(handle) = first else {
+            panic!("first launch must own the home");
+        };
+        let rx = handle.signal().receiver();
+
+        let second = run_guarded_at(&dir, false, ShowPolicy::Autostart);
         assert!(
             matches!(second, GuardDecision::AlreadyRunning),
             "an autostart launch that finds an owner stops quietly"
         );
-        assert!(
-            rx.recv_timeout(std::time::Duration::from_millis(300))
-                .is_err(),
-            "an autostart launch must not pop the window"
-        );
+        let request = rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the login item still asks the running app to run the pass");
+        assert_eq!(request, ShowRequest::autostart(env!("CARGO_PKG_VERSION")));
     }
 
     #[test]
@@ -270,5 +336,28 @@ mod tests {
             matches!(decision, GuardDecision::Primary(_)),
             "with no owner the launch becomes primary"
         );
+    }
+
+    /// Connects to the home's channel and sends `bytes`, then closes.
+    fn poke(dir: &std::path::Path, bytes: &[u8]) {
+        use interprocess::local_socket::ToNsName as _;
+        use interprocess::os::unix::local_socket::AbstractNsUdSocket;
+        use std::io::Write as _;
+        let home = dir.parent().expect("home");
+        let name = dblocal_core::single_instance::abstract_name_from_key(
+            &dblocal_core::single_instance::home_key(home),
+        );
+        let ns = name
+            .to_ns_name::<AbstractNsUdSocket>()
+            .expect("abstract name");
+        let mut stream = interprocess::local_socket::ConnectOptions::new()
+            .name(ns)
+            .connect_sync()
+            .expect("connect to the channel");
+        if !bytes.is_empty() {
+            let _ = stream.write_all(bytes);
+        }
+        // Dropping closes; for the empty case that is the whole point.
+        drop(stream);
     }
 }

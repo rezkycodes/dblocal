@@ -1692,6 +1692,7 @@ dependencies = [
  "futures",
  "gpui-kit",
  "image",
+ "interprocess",
  "ksni",
  "raw-window-handle",
  "serde_json",
