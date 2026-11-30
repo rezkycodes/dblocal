@@ -5,6 +5,7 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+#[cfg(test)]
 use dblocal_core::DblError;
 use dblocal_core::paths::DblPaths;
 use dblocal_core::service::{DblService, LocalService, ServiceOptions};
@@ -431,6 +432,10 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
     {
         return run_apply_update_helper(&args[1..]);
     }
+    // A post-update relaunch is a bare app launch that announces itself so the
+    // single-instance guard may wait out the exiting parent. It is not a
+    // subcommand, so it is peeled off before clap sees it.
+    let (restart, args) = take_restart_flag(args);
     let args = normalize_autostart_flag(args);
     let cli = match Cli::try_parse_from(std::iter::once(OsString::from("dblocal")).chain(args)) {
         Ok(cli) => cli,
@@ -438,10 +443,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
     };
 
     match cli.command {
-        None => match dblocal_gui::run() {
-            Ok(()) => ExitCode::from(EXIT_OK),
-            Err(err) => report(err),
-        },
+        None => gui_exit(dblocal_gui::run_guarded(restart)),
         Some(Command::AutostartRun { headless }) => run_autostart_mode(headless),
         // `autostart` is a pure login-item operation: it needs no state database,
         // so it is dispatched before the service is built (a first run on a
@@ -451,6 +453,43 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         // dispatched without the state database too.
         Some(Command::Toolchain { command }) => run_toolchain_command(&command),
         Some(command) => run_command(command),
+    }
+}
+
+/// Removes a leading [`dblocal_core::single_instance::RESTART_ARG`] and reports
+/// whether it was present.
+fn take_restart_flag(args: Vec<OsString>) -> (bool, Vec<OsString>) {
+    let restart = dblocal_core::single_instance::RESTART_ARG;
+    let mut seen = false;
+    let kept = args
+        .into_iter()
+        .filter(|arg| {
+            if arg == restart {
+                seen = true;
+                false
+            } else {
+                true
+            }
+        })
+        .collect();
+    (seen, kept)
+}
+
+/// Maps a GUI launch outcome to an exit code.
+///
+/// A handoff to the running app is success (`EXIT_OK`); an unreachable owner or
+/// a startup failure is a general error. The messages a failure already printed
+/// are not repeated here.
+fn gui_exit(outcome: dblocal_gui::RunOutcome) -> ExitCode {
+    match outcome {
+        dblocal_gui::RunOutcome::Ran | dblocal_gui::RunOutcome::HandedOff => {
+            ExitCode::from(EXIT_OK)
+        }
+        dblocal_gui::RunOutcome::Unreachable(err) => {
+            eprintln!("{}", err.diagnostic());
+            ExitCode::from(EXIT_GENERAL)
+        }
+        dblocal_gui::RunOutcome::Failed(_) => ExitCode::from(EXIT_GENERAL),
     }
 }
 
@@ -480,6 +519,7 @@ fn parse_windows_helper_args(
     let mut target: Option<std::path::PathBuf> = None;
     let mut version: Option<String> = None;
     let mut error_file: Option<std::path::PathBuf> = None;
+    let mut relaunch_arg: Option<String> = None;
 
     let mut i = 0;
     while i < args.len() {
@@ -502,6 +542,7 @@ fn parse_windows_helper_args(
                 version = Some(next.to_string_lossy().into_owned());
             }
             "--error-file" => error_file = Some(std::path::PathBuf::from(next)),
+            "--relaunch-arg" => relaunch_arg = Some(next.to_string_lossy().into_owned()),
             other => return Err(format!("unknown --apply-update argument: {other}")),
         }
         i += 2;
@@ -519,6 +560,7 @@ fn parse_windows_helper_args(
         target,
         version,
         error_file,
+        relaunch_arg,
     })
 }
 
@@ -675,11 +717,6 @@ fn clap_exit(err: clap::Error) -> ExitCode {
     };
     let _ = err.print();
     ExitCode::from(code)
-}
-
-fn report(err: DblError) -> ExitCode {
-    eprintln!("{}", err.diagnostic());
-    ExitCode::from(output::code_for(&err))
 }
 
 /// Maps an error to the exit code contract in `F-CLI`.

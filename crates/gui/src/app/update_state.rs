@@ -52,6 +52,14 @@ pub enum UpdatePhase {
     },
     /// The user cancelled while downloading. Nothing was changed.
     Cancelled,
+    /// The binary on disk is newer than this running app (it was replaced from
+    /// outside the app, e.g. by the CLI or a package upgrade), and a newer
+    /// launcher asked this app to show itself. The app must be restarted to run
+    /// the new version; the dialog offers "Restart now".
+    RestartRequired {
+        /// Version that is now on disk (from the launcher that asked to show).
+        version: String,
+    },
 }
 
 impl UpdatePhase {
@@ -154,7 +162,27 @@ impl UpdateState {
     /// newer release whether or not this install can replace itself: a
     /// package-manager install still needs to point at its release page.
     pub fn icon_visible(&self) -> bool {
-        self.available.is_some() && !matches!(self.phase, UpdatePhase::Hidden)
+        self.available.is_some()
+            && !matches!(self.phase, UpdatePhase::Hidden)
+    }
+
+    /// Whether a "restart required" notice is showing (the binary on disk is
+    /// newer than this process).
+    pub fn restart_required(&self) -> bool {
+        matches!(self.phase, UpdatePhase::RestartRequired { .. })
+    }
+
+    /// Records that the binary on disk is newer than this running app, opening
+    /// the update dialog so the notice and "Restart now" are visible.
+    ///
+    /// Called when a newer launcher hands off to this (older) app. It never
+    /// downloads anything and never kills a process: the only action is the
+    /// existing restart UI.
+    pub fn notice_restart_required(&mut self, version: impl Into<String>) {
+        self.phase = UpdatePhase::RestartRequired {
+            version: version.into(),
+        };
+        self.dialog_open = true;
     }
 
     /// Whether this install may replace its own binary right now.
@@ -301,6 +329,9 @@ impl UpdateState {
             UpdatePhase::Ready { version } => strings::update_ready(version),
             UpdatePhase::Failed { .. } => strings::UI_UPDATE_FAILED.to_owned(),
             UpdatePhase::Cancelled => strings::UI_UPDATE_CANCELLED.to_owned(),
+            UpdatePhase::RestartRequired { version } => {
+                strings::update_restart_required(version)
+            }
         }
     }
 
@@ -339,7 +370,10 @@ impl UpdateState {
 
     /// Whether the dialog offers "Restart now".
     pub fn can_restart(&self) -> bool {
-        matches!(self.phase, UpdatePhase::Ready { .. })
+        matches!(
+            self.phase,
+            UpdatePhase::Ready { .. } | UpdatePhase::RestartRequired { .. }
+        )
     }
 
     /// Whether the dialog offers "Open release page".
@@ -348,6 +382,7 @@ impl UpdateState {
     /// one action that matters there.
     pub fn offer_release_page(&self) -> bool {
         !self.running()
+            && !self.restart_required()
             && (self.release_url().is_some()
                 || matches!(
                     self.phase,
@@ -633,6 +668,34 @@ mod tests {
         assert!(state.blocks_new_update());
         assert!(!state.running(), "installing finished");
         assert_eq!(state.operation, None);
+    }
+
+    /// A newer launcher handed off to this older app: the notice opens the
+    /// dialog with a restart and no release page.
+    #[test]
+    fn a_newer_launcher_opens_a_restart_notice() {
+        let mut state = UpdateState::default();
+        assert!(!state.restart_required());
+        state.notice_restart_required("0.5.0");
+        assert!(state.restart_required());
+        assert_eq!(
+            state.phase,
+            UpdatePhase::RestartRequired {
+                version: "0.5.0".to_owned()
+            }
+        );
+        assert!(state.can_restart(), "the existing restart UI is reused");
+        assert!(!state.can_retry(), "there is nothing to download");
+        assert!(
+            !state.offer_release_page(),
+            "the release page is not what a restart needs"
+        );
+        assert!(state.dialog_visible());
+        assert!(state.headline().contains("0.5.0"));
+        // Dismissing with no known release returns to hidden.
+        state.dismiss_dialog();
+        assert!(!state.restart_required());
+        assert_eq!(state.phase, UpdatePhase::Hidden);
     }
 
     /// Failure carries the code and message and offers a retry.

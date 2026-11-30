@@ -15,6 +15,7 @@ bson = { workspace = true }
 directories = { workspace = true }
 flate2 = { workspace = true }
 hmac = { workspace = true }
+interprocess = "2.4"
 jiff = { workspace = true }
 keyring = { workspace = true }
 liblzma = { workspace = true }

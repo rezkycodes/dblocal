@@ -25,6 +25,9 @@ pub struct AppRuntime {
     pub main_window: Option<WindowHandle<Root>>,
     pub workspace: Option<gpui_kit::Entity<Workspace>>,
     window_closed_sub: Option<gpui_kit::Subscription>,
+    /// The single-instance guard, held for the process lifetime so the data
+    /// home stays owned. `None` for an unguarded (demo/preview) launch.
+    guard: Option<Arc<crate::guard::AppGuardHandle>>,
 }
 
 impl Global for AppRuntime {}
@@ -68,6 +71,15 @@ pub fn quit_requests(cx: &App) -> usize {
 
 impl AppRuntime {
     pub fn new(service: Arc<dyn DblService>) -> Self {
+        Self::with_guard(service, None)
+    }
+
+    /// The guarded production constructor: the runtime holds the single-instance
+    /// guard so the data home stays owned, and serves show requests.
+    pub fn with_guard(
+        service: Arc<dyn DblService>,
+        guard: Option<Arc<crate::guard::AppGuardHandle>>,
+    ) -> Self {
         crate::tray::enable_for_app();
         let events = crate::service_bridge::spawn_bridge(service.clone());
         let tray_start = crate::tray::start_tray();
@@ -78,6 +90,7 @@ impl AppRuntime {
             main_window: None,
             workspace: None,
             window_closed_sub: None,
+            guard,
         }
     }
 
@@ -105,6 +118,7 @@ impl AppRuntime {
             main_window: None,
             workspace: None,
             window_closed_sub: None,
+            guard: None,
         }
     }
 
@@ -114,6 +128,11 @@ impl AppRuntime {
 
     pub fn refresh_tray(&mut self, views: &[dblocal_core::service::InstanceView]) -> bool {
         self.tray.refresh(views)
+    }
+
+    /// The single-instance show signal, when this launch holds the guard.
+    pub fn show_signal(&self) -> Option<crate::guard::ShowSignal> {
+        self.guard.as_ref().map(|guard| guard.signal().clone())
     }
 }
 
@@ -126,7 +145,15 @@ pub(crate) fn run_with_mock() -> dblocal_core::Result<()> {
 
 /// Opens the GUI against any [`DblService`] implementation.
 pub fn run_with_service(service: Arc<dyn DblService>) -> dblocal_core::Result<()> {
-    run_with_service_mode(service, LaunchMode::Normal)
+    run_with_service_mode(service, LaunchMode::Normal, None)
+}
+
+/// Opens the GUI already holding the single-instance guard for this data home.
+pub fn run_with_service_guarded(
+    service: Arc<dyn DblService>,
+    guard: Arc<crate::guard::AppGuardHandle>,
+) -> dblocal_core::Result<()> {
+    run_with_service_mode(service, LaunchMode::Normal, Some(guard))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,12 +168,21 @@ enum LaunchMode {
 /// least one flagged instance was started; otherwise it exits with a clear
 /// message instead of surprising the user with a window.
 pub fn run_autostart_with_service(service: Arc<dyn DblService>) -> dblocal_core::Result<()> {
-    run_with_service_mode(service, LaunchMode::LoginAutostart)
+    run_with_service_mode(service, LaunchMode::LoginAutostart, None)
+}
+
+/// Opens the GUI as a login item already holding the single-instance guard.
+pub fn run_autostart_with_service_guarded(
+    service: Arc<dyn DblService>,
+    guard: Arc<crate::guard::AppGuardHandle>,
+) -> dblocal_core::Result<()> {
+    run_with_service_mode(service, LaunchMode::LoginAutostart, Some(guard))
 }
 
 fn run_with_service_mode(
     service: Arc<dyn DblService>,
     mode: LaunchMode,
+    guard: Option<Arc<crate::guard::AppGuardHandle>>,
 ) -> dblocal_core::Result<()> {
     gpui_kit::platform::application()
         .with_assets(crate::assets::DblocalAssets)
@@ -155,7 +191,7 @@ fn run_with_service_mode(
             crate::theme::init(cx);
             super::actions::bind_keys(cx);
 
-            let runtime = AppRuntime::new(service.clone());
+            let runtime = AppRuntime::with_guard(service.clone(), guard);
             let tray_available = runtime.tray_available();
             cx.set_global(runtime);
             cx.set_global(QuitLedger::default());
@@ -166,6 +202,7 @@ fn run_with_service_mode(
             });
 
             start_app_loops(cx);
+            start_show_loop(cx);
 
             match mode {
                 LaunchMode::Normal => {
@@ -180,6 +217,50 @@ fn run_with_service_mode(
             }
         });
     Ok(())
+}
+
+/// Watches the single-instance "show" signal and brings the window up.
+///
+/// A second launch sends `show <version>`; the running app opens its window (if
+/// it was closed to the tray) and activates it. When the sender's version is
+/// newer than this binary (the file was replaced from outside the app), the
+/// window also carries a one-time notice that DBLocal must be restarted to use
+/// the new version — never a remote quit, never a second process.
+fn start_show_loop(cx: &mut App) {
+    let Some(signal) = cx
+        .try_global::<AppRuntime>()
+        .and_then(AppRuntime::show_signal)
+    else {
+        return;
+    };
+    let rx = signal.receiver();
+    cx.spawn(async move |cx: &mut gpui_kit::AsyncApp| {
+        while let Ok(request) = rx.recv_async().await {
+            cx.update(|cx| {
+                show_for_peer(&request.version, cx);
+            });
+        }
+    })
+    .detach();
+}
+
+/// Handles one accepted show request on the GPUI thread.
+fn show_for_peer(peer_version: &str, cx: &mut App) {
+    if let Err(err) = open_main_window(cx) {
+        tracing::warn!("could not show the window for a second launch: {err:#}");
+    }
+    // A newer launcher means the file was replaced from outside the app.
+    if dblocal_core::single_instance::newer_version(peer_version, env!("CARGO_PKG_VERSION")) {
+        if let Some(ws) = cx
+            .try_global::<AppRuntime>()
+            .and_then(|runtime| runtime.workspace.clone())
+        {
+            ws.update(cx, |this, cx| {
+                this.notice_restart_required(peer_version, cx);
+                cx.notify();
+            });
+        }
+    }
 }
 
 fn handle_login_autostart(service: Arc<dyn DblService>, tray_available: bool, cx: &mut App) {

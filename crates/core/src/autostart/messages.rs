@@ -45,6 +45,10 @@ pub const GUI_TRAY_ONLY: &str = "Autostart: tray active, no window.";
 pub const GUI_WINDOW_OPENED: &str = "Autostart: the tray is unavailable, the window was opened.";
 /// GUI login mode: the window could not be opened.
 pub const GUI_WINDOW_FAILED: &str = "Autostart: could not open the window";
+/// GUI login mode: another DBLocal app already owns this data home, so the
+/// login item started nothing and popped no window.
+pub const GUI_ALREADY_RUNNING: &str =
+    "Autostart: DBLocal is already running for this data home; nothing to start.";
 
 #[cfg(test)]
 mod tests {
@@ -75,6 +79,7 @@ mod tests {
             GUI_TRAY_ONLY,
             GUI_WINDOW_OPENED,
             GUI_WINDOW_FAILED,
+            GUI_ALREADY_RUNNING,
         ] {
             assert!(!text.is_empty());
         }

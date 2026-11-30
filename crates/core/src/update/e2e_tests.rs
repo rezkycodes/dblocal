@@ -1159,6 +1159,7 @@ fn windows_helper_handles_timeout_3010_and_failure_relaunch_with_persisted_error
         target: target.clone(),
         version: None,
         error_file: Some(err_file.clone()),
+        relaunch_arg: None,
     };
     let err = super::install::run_windows_apply_helper_with(
         &args,
@@ -1410,6 +1411,7 @@ fn windows_zip_swap_rollback_restores_original_bytes_on_smoke_failure() {
         target: target.clone(),
         version: Some("0.2.0".to_owned()),
         error_file: Some(err_file.clone()),
+        relaunch_arg: None,
     };
 
     let err = super::install::run_windows_apply_helper_with(
@@ -1515,6 +1517,7 @@ fn startup_cleanup_protects_pending_and_locked_staging_and_reclaims_completed_or
         target,
         version: None,
         error_file: Some(staging.join(LAST_UPDATE_ERROR_FILE)),
+        relaunch_arg: None,
     };
     super::install::run_windows_apply_helper_with(
         &args,

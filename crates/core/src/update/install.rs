@@ -1031,9 +1031,17 @@ pub fn cleanup_backup(current_exe: &Path) -> UpdateResult<()> {
 
 /// Spawns the updated binary (or detached Windows helper) so the caller can exit
 /// cleanly without signalling or disrupting any running database servers.
+///
+/// A direct relaunch is passed [`crate::single_instance::RESTART_ARG`] so the
+/// new process knows it is replacing its parent and may wait out the exiting
+/// lock holder instead of concluding "already running" and quitting.
 pub fn execute_restart(action: &RestartAction) -> UpdateResult<()> {
-    let mut cmd = match action {
-        RestartAction::Relaunch { exe_path } => std::process::Command::new(exe_path),
+    let cmd = match action {
+        RestartAction::Relaunch { exe_path } => {
+            let mut c = std::process::Command::new(exe_path);
+            c.arg(crate::single_instance::RESTART_ARG);
+            c
+        }
         RestartAction::RunWindowsMsi {
             helper_exe,
             msi_path,
@@ -1048,7 +1056,9 @@ pub fn execute_restart(action: &RestartAction) -> UpdateResult<()> {
             ])
             .arg(msi_path)
             .arg("--target")
-            .arg(relaunch_exe);
+            .arg(relaunch_exe)
+            .arg("--relaunch-arg")
+            .arg(crate::single_instance::RESTART_ARG);
             if let Some(error_file) = helper_error_file_for(helper_exe) {
                 c.arg("--error-file").arg(error_file);
             }
@@ -1071,7 +1081,9 @@ pub fn execute_restart(action: &RestartAction) -> UpdateResult<()> {
             .arg("--target")
             .arg(target_exe)
             .arg("--version")
-            .arg(version.to_string());
+            .arg(version.to_string())
+            .arg("--relaunch-arg")
+            .arg(crate::single_instance::RESTART_ARG);
             if let Some(error_file) = helper_error_file_for(helper_exe) {
                 c.arg("--error-file").arg(error_file);
             }
@@ -1079,6 +1091,11 @@ pub fn execute_restart(action: &RestartAction) -> UpdateResult<()> {
         }
     };
 
+    execute_restart_command(cmd)
+}
+
+/// Wires detached stdio, the Windows process flags and spawns `cmd`.
+fn execute_restart_command(mut cmd: std::process::Command) -> UpdateResult<()> {
     cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
@@ -1120,6 +1137,10 @@ pub struct WindowsHelperArgs {
     pub version: Option<String>,
     /// Optional path where a failure message is persisted for the next start.
     pub error_file: Option<PathBuf>,
+    /// Argument the helper adds when it relaunches the app, so the restarted
+    /// process announces itself as a replacement (the single-instance restart
+    /// marker). `None` keeps the old behaviour of a bare relaunch.
+    pub relaunch_arg: Option<String>,
 }
 
 /// Executes the detached post-exit helper (`dblocal --apply-update ...`).
@@ -1135,12 +1156,18 @@ pub fn run_windows_apply_helper(args: &WindowsHelperArgs) -> UpdateResult<()> {
         args,
         |pid| wait_for_pid_exit(pid, WINDOWS_HELPER_WAIT_TIMEOUT),
         run_msiexec_command,
-        |target| {
-            execute_restart(&RestartAction::Relaunch {
-                exe_path: target.to_path_buf(),
-            })
-        },
+        |target| relaunch_with_marker(target, args.relaunch_arg.as_deref()),
     )
+}
+
+/// Relaunches `target`, adding `relaunch_arg` when one was supplied so the new
+/// process knows it replaces its parent.
+fn relaunch_with_marker(target: &Path, relaunch_arg: Option<&str>) -> UpdateResult<()> {
+    let mut cmd = std::process::Command::new(target);
+    if let Some(arg) = relaunch_arg {
+        cmd.arg(arg);
+    }
+    execute_restart_command(cmd)
 }
 
 fn run_msiexec_command(msi: &Path) -> UpdateResult<Option<i32>> {

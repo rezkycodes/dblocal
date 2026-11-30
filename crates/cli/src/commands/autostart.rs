@@ -126,12 +126,13 @@ pub fn run_login_mode(_headless: bool) -> u8 {
             let service = build_login_service().map_err(|e| e.to_string())?;
             report_pass(&service, err)
         },
-        &|| match dblocal_gui::run_autostart() {
-            Ok(()) => EXIT_OK,
-            Err(err) => {
+        &|| match dblocal_gui::run_autostart_guarded() {
+            dblocal_gui::RunOutcome::Ran | dblocal_gui::RunOutcome::HandedOff => EXIT_OK,
+            dblocal_gui::RunOutcome::Unreachable(err) => {
                 eprintln!("{}", err.diagnostic());
                 EXIT_GENERAL
             }
+            dblocal_gui::RunOutcome::Failed(_) => EXIT_GENERAL,
         },
     )
 }
