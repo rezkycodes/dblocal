@@ -250,16 +250,15 @@ fn show_for_peer(peer_version: &str, cx: &mut App) {
         tracing::warn!("could not show the window for a second launch: {err:#}");
     }
     // A newer launcher means the file was replaced from outside the app.
-    if dblocal_core::single_instance::newer_version(peer_version, env!("CARGO_PKG_VERSION")) {
-        if let Some(ws) = cx
+    if dblocal_core::single_instance::newer_version(peer_version, env!("CARGO_PKG_VERSION"))
+        && let Some(ws) = cx
             .try_global::<AppRuntime>()
             .and_then(|runtime| runtime.workspace.clone())
-        {
-            ws.update(cx, |this, cx| {
-                this.notice_restart_required(peer_version, cx);
-                cx.notify();
-            });
-        }
+    {
+        ws.update(cx, |this, cx| {
+            this.notice_restart_required(peer_version, cx);
+            cx.notify();
+        });
     }
 }
 

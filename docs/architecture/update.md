@@ -208,3 +208,14 @@ not executed here.
 - End-to-end update through real package-manager installs (dpkg/rpm/Homebrew) is
   not executed; detection is trait-tested and command-probe logic is exercised by
   unit paths where possible.
+
+## Restart and the single-instance guard
+
+A relaunch after an in-app update is this app replacing itself. Every restart
+path (`execute_restart`, the MSI helper, the zip helper) passes the new binary
+`--restart` (`dblocal_core::single_instance::RESTART_ARG`); the guard
+(`docs/architecture/single-instance.md`) then waits for the exiting parent to
+release the per-data-home lock and becomes the single app. A launch that finds a
+running app whose on-disk binary is newer shows a "restart required" notice and
+reuses the update dialog's **Restart now**. If the relaunch spawn fails, the old
+app stays usable and "Restart now" retries.

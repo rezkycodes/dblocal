@@ -49,6 +49,9 @@ nix = { workspace = true, features = ["fs", "user"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true }
+# Builds the named-pipe security descriptor from its SDDL string safely (the
+# audit-log string form), without an `unsafe` FFI call.
+widestring = "1"
 
 [dev-dependencies]
 tempfile = { workspace = true }

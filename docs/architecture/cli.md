@@ -252,6 +252,14 @@ broadcast events; GUI reflection within 2s (F-CLI-02 AC2) therefore depends on
 GUI-side polling/refresh of store state or a future cross-process notification
 mechanism. This worker does not implement GUI behaviour.
 
+**Single-instance guard (post-0.4.4).** A bare `dblocal` (no subcommand) and
+`autostart-run` go through the single-instance guard
+(`docs/architecture/single-instance.md`); a second GUI launch hands off to the
+running app and exits. **CLI subcommands never take the app lock**, so `list`,
+`start`, `update apply` and friends behave as before while the GUI runs. A
+post-update relaunch passes the hidden `--restart` marker, which `cli::run`
+peels off before clap and never treats as a subcommand.
+
 ## W4-A commands: `db`, `user`, `password`, `update`, `open`
 
 W4-A put the admin, update and open-in-client surface behind `DblService` and

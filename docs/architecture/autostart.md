@@ -375,5 +375,14 @@ assertion `left == right` failed
  right: Window
 ```
 
+## Login launch while DBLocal already runs
+
+A GUI login launch goes through the single-instance guard with
+`ShowPolicy::Quiet` (`docs/architecture/single-instance.md`). If an app already
+owns the data home, the login item starts no second app and **does not pop the
+window**; it prints `GUI_ALREADY_RUNNING` and exits 0. Flagged instances are
+already owned by the running app, so they are started exactly as before. The
+headless login pass (no display) is unchanged and does not take the lock.
+
 
 

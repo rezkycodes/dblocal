@@ -15,18 +15,18 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use interprocess::local_socket::traits::Listener as _;
-use interprocess::local_socket::{
-    ConnectOptions, GenericFilePath, Listener, ListenerOptions, Name, prelude::*,
-};
 use interprocess::ConnectWaitMode;
+#[cfg(unix)]
+use interprocess::local_socket::GenericFilePath;
+use interprocess::local_socket::traits::Listener as _;
+use interprocess::local_socket::{ConnectOptions, Listener, ListenerOptions, Name, prelude::*};
 
+#[cfg(windows)]
+use super::PIPE_PREFIX;
 use super::error::SingleInstanceError;
 use super::policy;
 use super::protocol::{MAX_MESSAGE_BYTES, RECEIVE_TIMEOUT, SHOW_REQUEST_TIMEOUT, ShowRequest};
 use super::{LOCK_FILE, SOCKET_FILE};
-#[cfg(windows)]
-use super::PIPE_PREFIX;
 use crate::paths::DblPaths;
 
 /// How long a restart relaunch waits for its exiting parent to release the lock.
@@ -204,16 +204,13 @@ pub fn acquire_app_guard_at(runtime_dir: &Path, restart: bool) -> AppGuardOutcom
 ///
 /// Connects, sends `show <version>`, and waits a short bound for the `ok`
 /// reply. Returns [`SingleInstanceError::NoAnswer`] when nobody answers.
-pub fn request_show(
-    runtime_dir: &Path,
-    version: &str,
-) -> Result<(), SingleInstanceError> {
+pub fn request_show(runtime_dir: &Path, version: &str) -> Result<(), SingleInstanceError> {
     let request = ShowRequest {
         version: version.to_owned(),
     };
-    let name = socket_name(runtime_dir)?;
+    let address = SocketAddress::resolve(runtime_dir)?;
     let options = ConnectOptions::new()
-        .name(name)
+        .name(address.to_name()?)
         .wait_mode(ConnectWaitMode::Timeout(SHOW_REQUEST_TIMEOUT));
     let mut stream = options
         .connect_sync()
@@ -246,9 +243,11 @@ fn ensure_private_dir(dir: &Path) -> Result<(), SingleInstanceError> {
         use std::os::unix::fs::DirBuilderExt;
         builder.mode(0o700);
     }
-    builder.create(dir).map_err(|source| SingleInstanceError::LockFailed {
-        reason: format!("could not create the runtime directory: {source}"),
-    })?;
+    builder
+        .create(dir)
+        .map_err(|source| SingleInstanceError::LockFailed {
+            reason: format!("could not create the runtime directory: {source}"),
+        })?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -297,32 +296,94 @@ fn try_lock(file: &File, restart: bool) -> bool {
 
 // --- platform transport ------------------------------------------------------
 
-#[cfg(unix)]
-fn socket_name(runtime_dir: &Path) -> Result<Name<'_>, SingleInstanceError> {
-    let path = runtime_dir.join(SOCKET_FILE);
-    if !policy::sun_path_fits(&path) {
-        return Err(SingleInstanceError::SocketFailed {
-            reason: "the data home path is too long for a Unix socket".to_owned(),
-        });
+/// The per-home socket address, owning its storage so a borrowed [`Name`] can be
+/// produced for the duration of one bind/connect.
+///
+/// On Unix it is a filesystem socket path; on Windows a named pipe name. The
+/// lifetime of the borrowed `Name` is tied to `&self`, so a helper can build it
+/// locally and hand it to `ListenerOptions`/`ConnectOptions` immediately.
+enum SocketAddress {
+    #[cfg(unix)]
+    Path(PathBuf),
+    #[cfg(windows)]
+    Pipe(String),
+}
+
+impl SocketAddress {
+    fn resolve(runtime_dir: &Path) -> Result<Self, SingleInstanceError> {
+        #[cfg(unix)]
+        {
+            let path = runtime_dir.join(SOCKET_FILE);
+            if !policy::sun_path_fits(&path) {
+                return Err(SingleInstanceError::SocketFailed {
+                    reason: "the data home path is too long for a Unix socket".to_owned(),
+                });
+            }
+            Ok(Self::Path(path))
+        }
+        #[cfg(windows)]
+        {
+            // A named pipe is not a file: encode the runtime directory (always
+            // derived from the data home) into a short, path-length-independent
+            // pipe name so two homes never share one.
+            Ok(Self::Pipe(format!(
+                "{PIPE_PREFIX}-{}",
+                home_key(runtime_dir)
+            )))
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            let _ = runtime_dir;
+            Err(SingleInstanceError::SocketFailed {
+                reason: "no local socket transport on this platform".to_owned(),
+            })
+        }
     }
-    path.to_fs_name::<GenericFilePath>()
-        .map_err(|source| SingleInstanceError::SocketFailed {
-            reason: format!("could not map the socket path: {source}"),
-        })
+
+    fn to_name(&self) -> Result<Name<'_>, SingleInstanceError> {
+        match self {
+            #[cfg(unix)]
+            Self::Path(path) => path
+                .as_path()
+                .to_fs_name::<GenericFilePath>()
+                .map_err(|source| SingleInstanceError::SocketFailed {
+                    reason: format!("could not map the socket path: {source}"),
+                }),
+            #[cfg(windows)]
+            Self::Pipe(name) => {
+                use interprocess::local_socket::GenericNamespaced;
+                name.as_str()
+                    .to_ns_name::<GenericNamespaced>()
+                    .map_err(|source| SingleInstanceError::SocketFailed {
+                        reason: format!("could not map the pipe name: {source}"),
+                    })
+            }
+        }
+    }
+
+    /// The Unix socket file to unlink before binding / on release.
+    #[cfg(unix)]
+    fn unix_path(&self) -> Option<&Path> {
+        match self {
+            Self::Path(path) => Some(path),
+        }
+    }
 }
 
 #[cfg(unix)]
-fn bind_listener(runtime_dir: &Path, socket_path: &Path) -> Result<Listener, SingleInstanceError> {
+fn bind_listener(runtime_dir: &Path, _socket_path: &Path) -> Result<Listener, SingleInstanceError> {
+    let address = SocketAddress::resolve(runtime_dir)?;
     // Stale file from a crash: we hold the lock, so removing it is safe.
-    match std::fs::remove_file(socket_path) {
-        Ok(()) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(err) => {
-            tracing::warn!(%err, "could not remove a stale single-instance socket");
+    if let Some(path) = address.unix_path() {
+        match std::fs::remove_file(path) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                tracing::warn!(%err, "could not remove a stale single-instance socket");
+            }
         }
     }
-    let name = socket_name(runtime_dir)?;
-    let options = ListenerOptions::new().name(name);
+    let options = ListenerOptions::new().name(address.to_name()?);
     let options = {
         use interprocess::os::unix::local_socket::ListenerOptionsExt as _;
         options.mode(0o600)
@@ -335,27 +396,12 @@ fn bind_listener(runtime_dir: &Path, socket_path: &Path) -> Result<Listener, Sin
 }
 
 #[cfg(windows)]
-fn socket_name(runtime_dir: &Path) -> Result<Name<'_>, SingleInstanceError> {
-    // A named pipe is not a file; its name carries the home key, not the path.
-    let key = runtime_dir
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let key = key.strip_prefix("dblocal-").unwrap_or(&key).to_owned();
-    let name = format!("{PIPE_PREFIX}-{key}");
-    Ok(name.to_ns_name::<GenericNamespaced>())
-}
-
-#[cfg(windows)]
-fn bind_listener(
-    runtime_dir: &Path,
-    _socket_path: &Path,
-) -> Result<Listener, SingleInstanceError> {
+fn bind_listener(runtime_dir: &Path, _socket_path: &Path) -> Result<Listener, SingleInstanceError> {
     use interprocess::os::windows::local_socket::ListenerOptionsExt as _;
     use interprocess::os::windows::security_descriptor::SecurityDescriptor;
 
-    let name = socket_name(runtime_dir)?;
-    let mut options = ListenerOptions::new().name(name);
+    let address = SocketAddress::resolve(runtime_dir)?;
+    let mut options = ListenerOptions::new().name(address.to_name()?);
     // `D:P(A;;GA;;;OW)` grants full access to the pipe's owner only: a protected
     // DACL with one ACE for OWNER RIGHTS, so no other local user can connect.
     // Building the descriptor is best-effort; on failure we keep the system
@@ -365,9 +411,7 @@ fn bind_listener(
     {
         options = options.security_descriptor(descriptor);
     } else {
-        tracing::warn!(
-            "could not build the current-user pipe DACL; using the default descriptor"
-        );
+        tracing::warn!("could not build the current-user pipe DACL; using the default descriptor");
     }
     options
         .create_sync()
@@ -393,5 +437,9 @@ fn read_line_bounded(stream: &mut impl Read) -> Option<Vec<u8>> {
             Err(_) => break,
         }
     }
-    if buffer.is_empty() { None } else { Some(buffer) }
+    if buffer.is_empty() {
+        None
+    } else {
+        Some(buffer)
+    }
 }

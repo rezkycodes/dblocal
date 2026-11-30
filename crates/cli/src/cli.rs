@@ -829,6 +829,18 @@ mod tests {
     }
 
     #[test]
+    fn the_restart_marker_is_peeled_off_before_parsing() {
+        let restart = dblocal_core::single_instance::RESTART_ARG;
+        let (seen, kept) = take_restart_flag(vec![OsString::from(restart)]);
+        assert!(seen, "the marker is recognised");
+        assert!(kept.is_empty(), "the marker is not passed to clap");
+
+        let (seen, kept) = take_restart_flag(vec![OsString::from("list")]);
+        assert!(!seen);
+        assert_eq!(kept, vec![OsString::from("list")]);
+    }
+
+    #[test]
     fn help_succeeds() {
         let code = run(vec![OsString::from("--help")]);
         assert_eq!(code, ExitCode::from(EXIT_OK));

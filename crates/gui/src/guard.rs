@@ -27,8 +27,21 @@ pub enum GuardDecision {
     Primary(Arc<AppGuardHandle>),
     /// Another app owns the data home and was asked to show itself; exit 0.
     HandedOff,
+    /// Another app already owns the data home and was *not* asked to show
+    /// itself (autostart): exit 0 without popping a window.
+    AlreadyRunning,
     /// The running app did not answer; report and exit non-zero.
     Unreachable(SingleInstanceError),
+}
+
+/// Whether a handoff should ask the running app to show its window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShowPolicy {
+    /// Ask the running app to show (a user launched the app from the menu).
+    Show,
+    /// Do not ask the running app to show (a login-item launch must not pop the
+    /// window on top of whatever the user is doing).
+    Quiet,
 }
 
 /// Keeps the guard alive for the process lifetime and serves show requests.
@@ -99,23 +112,40 @@ impl ShowSignal {
 /// Takes the data home or hands off to its owner.
 ///
 /// `restart` marks a post-update relaunch (see [`single_instance::RESTART_ARG`]).
-pub fn run_guarded(paths: &DblPaths, restart: bool) -> GuardDecision {
+/// `show` decides whether a handoff asks the running app to raise its window.
+pub fn run_guarded(paths: &DblPaths, restart: bool, show: ShowPolicy) -> GuardDecision {
     let runtime_dir = single_instance::resolve_runtime_dir(paths);
-    match single_instance::acquire_app_guard(paths, restart) {
-        AppGuardOutcome::Primary(guard) => GuardDecision::Primary(start_serving(guard)),
-        AppGuardOutcome::AlreadyRunning { .. } => {
-            handoff_or_unreachable(&runtime_dir, version())
-        }
-    }
+    decide(
+        single_instance::acquire_app_guard(paths, restart),
+        &runtime_dir,
+        show,
+    )
 }
 
 /// A guard used by tests, over an explicit runtime dir.
-pub fn run_guarded_at(runtime_dir: &std::path::Path, restart: bool) -> GuardDecision {
-    match single_instance::acquire_app_guard_at(runtime_dir, restart) {
+pub fn run_guarded_at(
+    runtime_dir: &std::path::Path,
+    restart: bool,
+    show: ShowPolicy,
+) -> GuardDecision {
+    decide(
+        single_instance::acquire_app_guard_at(runtime_dir, restart),
+        runtime_dir,
+        show,
+    )
+}
+
+fn decide(
+    outcome: AppGuardOutcome,
+    runtime_dir: &std::path::Path,
+    show: ShowPolicy,
+) -> GuardDecision {
+    match outcome {
         AppGuardOutcome::Primary(guard) => GuardDecision::Primary(start_serving(guard)),
-        AppGuardOutcome::AlreadyRunning { .. } => {
-            handoff_or_unreachable(runtime_dir, version())
-        }
+        AppGuardOutcome::AlreadyRunning { .. } => match show {
+            ShowPolicy::Quiet => GuardDecision::AlreadyRunning,
+            ShowPolicy::Show => handoff_or_unreachable(runtime_dir, version()),
+        },
     }
 }
 
@@ -171,13 +201,13 @@ mod tests {
         let home = tempfile::tempdir().expect("home");
         let dir = home.path().join("ipc");
 
-        let first = run_guarded_at(&dir, false);
+        let first = run_guarded_at(&dir, false, ShowPolicy::Show);
         let GuardDecision::Primary(handle) = first else {
             panic!("first launch must own the home");
         };
         let rx = handle.signal().receiver();
 
-        let second = run_guarded_at(&dir, false);
+        let second = run_guarded_at(&dir, false, ShowPolicy::Show);
         assert!(
             matches!(second, GuardDecision::HandedOff),
             "a second launch must hand off"
@@ -190,11 +220,33 @@ mod tests {
     }
 
     #[test]
+    fn an_autostart_handoff_does_not_ask_to_show() {
+        let home = tempfile::tempdir().expect("home");
+        let dir = home.path().join("ipc");
+        let first = run_guarded_at(&dir, false, ShowPolicy::Show);
+        let GuardDecision::Primary(handle) = first else {
+            panic!("first launch must own the home");
+        };
+        let rx = handle.signal().receiver();
+
+        let second = run_guarded_at(&dir, false, ShowPolicy::Quiet);
+        assert!(
+            matches!(second, GuardDecision::AlreadyRunning),
+            "an autostart launch that finds an owner stops quietly"
+        );
+        assert!(
+            rx.recv_timeout(std::time::Duration::from_millis(300))
+                .is_err(),
+            "an autostart launch must not pop the window"
+        );
+    }
+
+    #[test]
     fn a_degraded_guard_still_starts_the_app() {
         let home = tempfile::tempdir().expect("home");
         let blocker = home.path().join("file");
         std::fs::write(&blocker, b"x").expect("file");
-        let decision = run_guarded_at(&blocker.join("ipc"), false);
+        let decision = run_guarded_at(&blocker.join("ipc"), false, ShowPolicy::Show);
         let GuardDecision::Primary(handle) = decision else {
             panic!("a broken guard must still start the app");
         };
@@ -209,7 +261,7 @@ mod tests {
         let home = tempfile::tempdir().expect("home");
         let dir = home.path().join("ipc");
         std::fs::create_dir_all(&dir).expect("dir");
-        let decision = run_guarded_at(&dir, false);
+        let decision = run_guarded_at(&dir, false, ShowPolicy::Show);
         assert!(
             matches!(decision, GuardDecision::Primary(_)),
             "with no owner the launch becomes primary"

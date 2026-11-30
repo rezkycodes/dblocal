@@ -99,9 +99,10 @@ pub fn run_guarded(restart: bool) -> RunOutcome {
             return RunOutcome::Failed(message);
         }
     };
-    let decision = guard::run_guarded(&paths, restart);
+    let decision = guard::run_guarded(&paths, restart, guard::ShowPolicy::Show);
     let handle = match decision {
         guard::GuardDecision::HandedOff => return RunOutcome::HandedOff,
+        guard::GuardDecision::AlreadyRunning => return RunOutcome::HandedOff,
         guard::GuardDecision::Unreachable(err) => return RunOutcome::Unreachable(err),
         guard::GuardDecision::Primary(handle) => handle,
     };
@@ -143,8 +144,8 @@ pub fn run_autostart_guarded() -> RunOutcome {
             return RunOutcome::Failed(message);
         }
     };
-    match guard::run_guarded(&paths, false) {
-        guard::GuardDecision::HandedOff => {
+    match guard::run_guarded(&paths, false, guard::ShowPolicy::Quiet) {
+        guard::GuardDecision::HandedOff | guard::GuardDecision::AlreadyRunning => {
             // A GUI app already runs (maybe tray-only). Start no second app and
             // do not pop the window: flagged instances belong to that app.
             eprintln!("{}", dblocal_core::autostart::messages::GUI_ALREADY_RUNNING);

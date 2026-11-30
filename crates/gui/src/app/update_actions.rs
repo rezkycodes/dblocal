@@ -260,11 +260,7 @@ impl Workspace {
     /// replaced from outside the app). It reuses the update dialog's `Restart
     /// now`, which spawns the on-disk binary with the restart marker; it never
     /// downloads, never kills another process and adds no remote command.
-    pub(crate) fn notice_restart_required(
-        &mut self,
-        version: &str,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn notice_restart_required(&mut self, version: &str, cx: &mut Context<Self>) {
         self.update.notice_restart_required(version.to_owned());
         cx.notify();
     }

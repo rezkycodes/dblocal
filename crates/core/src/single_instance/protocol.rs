@@ -111,9 +111,12 @@ mod tests {
 
     #[test]
     fn the_version_token_is_bounded_and_printable() {
-        assert_eq!(ShowRequest::decode(b"show 0.4.4-rc.1+build_7"), Some(ShowRequest {
-            version: "0.4.4-rc.1+build_7".to_owned()
-        }));
+        assert_eq!(
+            ShowRequest::decode(b"show 0.4.4-rc.1+build_7"),
+            Some(ShowRequest {
+                version: "0.4.4-rc.1+build_7".to_owned()
+            })
+        );
         let long = format!("show {}", "1".repeat(41));
         assert_eq!(ShowRequest::decode(long.as_bytes()), None);
         assert_eq!(ShowRequest::decode(b"show tab\there"), None);
@@ -121,7 +124,9 @@ mod tests {
 
     #[test]
     fn bounds_are_small() {
-        assert!(MAX_MESSAGE_BYTES <= 64);
+        const {
+            assert!(MAX_MESSAGE_BYTES <= 64);
+        }
         assert!(RECEIVE_TIMEOUT <= Duration::from_secs(2));
         assert!(SHOW_REQUEST_TIMEOUT <= Duration::from_secs(3));
     }

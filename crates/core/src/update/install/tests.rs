@@ -166,7 +166,8 @@ fn a_direct_relaunch_passes_the_restart_marker() {
     }
     let argv = fs::read_to_string(&record).unwrap_or_default();
     assert!(
-        argv.lines().any(|line| line == crate::single_instance::RESTART_ARG),
+        argv.lines()
+            .any(|line| line == crate::single_instance::RESTART_ARG),
         "the relaunch must advertise itself as a restart: {argv:?}"
     );
 }

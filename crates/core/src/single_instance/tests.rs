@@ -12,9 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::paths::DblPaths;
-use crate::single_instance::guard::{
-    self, AppGuardOutcome, acquire_app_guard_at, request_show,
-};
+use crate::single_instance::guard::{self, AppGuardOutcome, acquire_app_guard_at, request_show};
 use crate::single_instance::protocol::ShowRequest;
 
 /// A runtime directory under a fresh temp home, independent of the environment.
@@ -126,7 +124,10 @@ fn a_request_with_no_listener_reports_no_answer() {
     let started = std::time::Instant::now();
     let err = request_show(&dir, "0.4.5").expect_err("nobody is listening");
     assert_eq!(err.code(), crate::single_instance::CODE_NO_ANSWER);
-    assert!(started.elapsed() < Duration::from_secs(5), "bounded, never hangs");
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "bounded, never hangs"
+    );
 }
 
 #[test]

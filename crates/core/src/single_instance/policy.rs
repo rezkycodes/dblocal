@@ -119,6 +119,13 @@ pub fn sun_path_fits(path: &Path) -> bool {
     path.as_os_str().as_bytes().len() <= SUN_PATH_MAX
 }
 
+/// Non-Unix hosts have no `sun_path`; a filesystem path bound is never used, so
+/// this is always true there (Windows uses a hashed pipe name).
+#[cfg(not(unix))]
+pub fn sun_path_fits(_path: &Path) -> bool {
+    true
+}
+
 /// Environment variable pointing at a per-user runtime directory.
 pub const ENV_XDG_RUNTIME_DIR: &str = "XDG_RUNTIME_DIR";
 /// Fallback directory under the data home when no runtime directory is usable.

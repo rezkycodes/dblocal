@@ -162,8 +162,7 @@ impl UpdateState {
     /// newer release whether or not this install can replace itself: a
     /// package-manager install still needs to point at its release page.
     pub fn icon_visible(&self) -> bool {
-        self.available.is_some()
-            && !matches!(self.phase, UpdatePhase::Hidden)
+        self.available.is_some() && !matches!(self.phase, UpdatePhase::Hidden)
     }
 
     /// Whether a "restart required" notice is showing (the binary on disk is
@@ -329,9 +328,7 @@ impl UpdateState {
             UpdatePhase::Ready { version } => strings::update_ready(version),
             UpdatePhase::Failed { .. } => strings::UI_UPDATE_FAILED.to_owned(),
             UpdatePhase::Cancelled => strings::UI_UPDATE_CANCELLED.to_owned(),
-            UpdatePhase::RestartRequired { version } => {
-                strings::update_restart_required(version)
-            }
+            UpdatePhase::RestartRequired { version } => strings::update_restart_required(version),
         }
     }
 
