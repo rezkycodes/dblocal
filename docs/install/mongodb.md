@@ -56,9 +56,12 @@ mongod --bind_ip 127.0.0.1 --nounixsocket --port <port> --dbpath <data> \
        --setParameter diagnosticDataCollectionEnabled=false
 ```
 
+(On Windows the `--nounixsocket` flag is omitted: `mongod.exe` rejects it, and
+there are no Unix-domain sockets to suppress.)
+
 - `--bind_ip 127.0.0.1` — loopback IPv4 only. After ready, DBLocal also verifies
   from `/proc/net/tcp{,6}` that the real process opened no non-loopback socket.
-- `--nounixsocket` — no stray `/tmp/mongodb-*.sock`.
+- `--nounixsocket` (Unix only) — no stray `/tmp/mongodb-*.sock`.
 - `--auth` — authentication is on from the very first start.
 - `--wiredTigerCacheSizeGB 0.25` — the smallest cache the server accepts; the
   default is half of RAM, far too much for a laptop.

@@ -8,7 +8,8 @@
 //! Startup flags are chosen for a small local developer instance and are
 //! documented in `docs/install/mongodb.md`:
 //! - `--bind_ip 127.0.0.1` — loopback IPv4 only (AGENTS.md invariant 1);
-//! - `--nounixsocket` — no stray `/tmp/mongodb-*.sock`;
+//! - `--nounixsocket` (Unix only) — no stray `/tmp/mongodb-*.sock`; `mongod.exe`
+//!   rejects the flag, so it is omitted on Windows;
 //! - `--auth` — authentication on from the very first start;
 //! - `--wiredTigerCacheSizeGB 0.25` — the smallest WiredTiger cache (the default
 //!   is half of RAM);
@@ -108,10 +109,9 @@ impl EngineAdapter for MongodbAdapter {
 
     fn spawn_command(&self, ctx: &RunContext) -> Command {
         let mut cmd = Command::new(binary_path(&ctx.runtime_dir));
-        cmd.arg("--bind_ip")
-            .arg("127.0.0.1")
-            .arg("--nounixsocket")
-            .arg("--port")
+        cmd.arg("--bind_ip").arg("127.0.0.1");
+        without_unix_socket(&mut cmd);
+        cmd.arg("--port")
             .arg(ctx.port.get().to_string())
             .arg("--dbpath")
             .arg(&ctx.data_dir)
@@ -200,6 +200,19 @@ pub fn prepare_run(ctx: &RunContext) -> Result<()> {
 /// The runtime binary path: `bin/mongod` relative to the runtime root.
 pub fn binary_path(runtime_dir: &Path) -> PathBuf {
     runtime_dir.join("bin").join(exe_name(SERVER_BIN))
+}
+
+/// Adds `--nounixsocket` where `mongod` accepts it.
+///
+/// The flag stops a stray `/tmp/mongodb-*.sock`, but it is Unix-only: `mongod.exe`
+/// rejects it with "unrecognised option", so passing it on Windows makes the
+/// server exit immediately and no instance can be created or started. Windows has
+/// no Unix-domain sockets to suppress in the first place, so it is omitted there.
+fn without_unix_socket(cmd: &mut Command) {
+    #[cfg(unix)]
+    cmd.arg("--nounixsocket");
+    #[cfg(not(unix))]
+    let _ = cmd;
 }
 
 /// Sibling directory of `data_dir` with the given leaf name.
@@ -299,10 +312,9 @@ fn bootstrap_first_user(
 /// Builds the temporary bootstrap `mongod` command.
 fn bootstrap_command(ctx: &InitContext, port: u16, log: &Path) -> Command {
     let mut cmd = Command::new(binary_path(&ctx.runtime_dir));
-    cmd.arg("--bind_ip")
-        .arg(BIND)
-        .arg("--nounixsocket")
-        .arg("--port")
+    cmd.arg("--bind_ip").arg(BIND);
+    without_unix_socket(&mut cmd);
+    cmd.arg("--port")
         .arg(port.to_string())
         .arg("--dbpath")
         .arg(&ctx.data_dir)
@@ -545,7 +557,12 @@ mod tests {
             .collect();
         assert!(args.windows(2).any(|w| w == ["--bind_ip", "127.0.0.1"]));
         assert!(args.contains(&"--auth".to_owned()));
-        assert!(args.contains(&"--nounixsocket".to_owned()));
+        // `--nounixsocket` is Unix-only; mongod.exe rejects it on Windows.
+        if cfg!(unix) {
+            assert!(args.contains(&"--nounixsocket".to_owned()));
+        } else {
+            assert!(!args.iter().any(|a| a == "--nounixsocket"));
+        }
         assert!(args.contains(&"--logappend".to_owned()));
         assert!(!args.iter().any(|a| a == "--fork"));
         assert!(!args.iter().any(|a| a.contains("0.0.0.0")));
@@ -581,6 +598,34 @@ mod tests {
             args.windows(2)
                 .any(|w| w[0] == "--logpath" && w[1] == logpath)
         );
+    }
+
+    #[test]
+    fn bootstrap_command_omits_the_unix_only_socket_flag_on_windows() {
+        // `mongod.exe` rejects `--nounixsocket`, so the bootstrap mongod would
+        // exit immediately and every Windows `create` would hang at
+        // "initializing". The flag must be absent off Unix.
+        let dir = tempdir().expect("tempdir");
+        let ctx = InitContext {
+            instance_name: "mongo-dev".into(),
+            runtime_dir: dir.path().join("rt"),
+            data_dir: dir.path().join("data"),
+            port: Port::new(47017).expect("port"),
+            superuser: "admin".into(),
+            auth: AuthMode::Password,
+            password: Some(SecretString::from("pw")),
+        };
+        let cmd = bootstrap_command(&ctx, 47123, &dir.path().join("m.log"));
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        if cfg!(unix) {
+            assert!(args.contains(&"--nounixsocket".to_owned()));
+        } else {
+            assert!(!args.iter().any(|a| a == "--nounixsocket"), "{args:?}");
+        }
+        assert!(args.windows(2).any(|w| w == ["--bind_ip", "127.0.0.1"]));
     }
 
     #[test]
