@@ -30,9 +30,11 @@
 //!   this user. A long home that would not fit `sun_path` binds through
 //!   `/proc/self/fd/<ipc dir>/app.sock` on Linux (still short and still a file);
 //!   where that route does not exist the app starts without the channel and
-//!   warns. Windows uses a named pipe with a DACL for the current user. An
-//!   abstract-namespace socket was tried first and rejected: it has no
+//!   warns. An abstract-namespace socket was tried first and rejected: it has no
 //!   permissions, so any local user could reach it.
+//! - Windows uses a named pipe with a DACL for the current user. Pipe names are
+//!   machine-wide, so the owner records its process id in the data home and a
+//!   second launch sends nothing to a pipe another process serves (`owner`).
 //! - The channel carries exactly one small message of two fixed verbs; no other
 //!   commands, paths or secrets. Size is bounded; time is bounded by serving
 //!   each connection on its own thread (a silent peer holds only its thread) and
@@ -56,6 +58,8 @@
 
 mod error;
 mod guard;
+#[cfg(windows)]
+mod owner;
 mod policy;
 pub mod protocol;
 
