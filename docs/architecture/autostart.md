@@ -382,10 +382,102 @@ A GUI login launch goes through the single-instance guard with
 already owns the data home, the login item starts no second app and **does not
 pop the window**; it asks the running app to run its flagged-instance pass
 (`start_flagged_instances`) over the channel and exits 0, printing
-`GUI_ALREADY_RUNNING`. The login item cannot run the pass itself: its systemd
-unit is `Type=simple` with the default `KillMode`, so a child it started would die
-when it exits. The headless login pass (no display) is unchanged and does not
-take the lock.
+`GUI_ALREADY_RUNNING`. The pass runs in the app that already exists so the login
+item itself stays short-lived and starts no second window. (Before round 3 it
+also ran there because the unit's default kill behaviour would have taken any
+child the login item started with it; with `ExitType=cgroup` that is no longer
+forced, but the pass still belongs to the single running app.) The headless login
+pass (no display) is unchanged and does not take the lock.
+
+## Keeping the servers alive across the app's exit (round 3)
+
+A login-started app runs **inside its unit's cgroup**. With the default
+`Type=simple` + `ExitType=main` + `KillMode=control-group`, the moment the main
+process exits systemd considers the unit finished and SIGKILLs every process
+left in the cgroup — which included the database servers the app or the headless
+pass had started (engines only call `process_group(0)`, so they stay in the
+cgroup). The same mechanism killed a login-started app's in-app-update restart:
+the relaunched child died with the parent's cgroup.
+
+The current unit body fixes this without changing what a quit does:
+
+```ini
+[Service]
+Type=simple
+ExitType=cgroup
+KillMode=mixed
+ExecStart="<abs path>" "--autostart"
+Restart=no
+```
+
+- **`ExitType=cgroup`** keeps the unit `active` until its **last** process is
+  gone, so exiting the main process no longer ends the unit or SIGKILLs what it
+  left behind. A quit therefore leaves exactly what a hand-started app leaves:
+  the servers keep running.
+- **`KillMode=mixed`** keeps the stop path correct: an explicit `systemctl --user
+  stop` (or session end) sends **SIGTERM to every process** in the cgroup and
+  SIGKILL only after `TimeoutStopSec`. `KillMode=process` alone would leave the
+  servers unattended in a stopped unit, and they would then be SIGKILLed when
+  `user@.service` ends — a clean shutdown must never become a SIGKILL.
+
+No product code assumes "unit active means the app is running": the app is
+tracked by its single-instance lock and its own process identity, and the login
+item never stops or starts the unit.
+
+### Refreshing a unit enabled by an older version
+
+A login item enabled by 0.4.4 or an earlier build keeps that build's unit body.
+The first time a newer binary runs (a normal GUI launch, or the login pass) it
+calls `autostart::refresh_host_login_item`, which rewrites the observed unit
+**only** when all of these hold:
+
+- the item is enabled (a `.wants` symlink points at our unit);
+- the body on disk is byte-identical to a body a shipped build wrote (the two
+  historical templates are pinned in `autostart/linux/upgrade.rs`);
+- the body differs from the current one.
+
+On a rewrite it runs `systemctl --user daemon-reload`. It **never writes a
+`.wants` symlink and never calls `systemctl enable`**, so it cannot create or
+enable a login item. A unit a user or packager edited is left untouched and
+reported as `Unrecognised` (a warning on stderr); it is never overwritten. The
+same logic is exposed explicitly as `dblocal autostart refresh-unit [--json]`.
+
+**First update from 0.4.4 (unproven end-to-end).** In 0.4.4 the old code does
+the in-app restart, and it runs under the *old* unit body: the relaunched child
+is SIGKILLed with the parent's cgroup, so the app can be gone until the next
+login. On that next login the **new** binary runs, refreshes the unit, and from
+then on the restart survives. This follows from the cgroup mechanism proven with
+`review/cgroup-probe.sh` and the new body proven below, but the exact 0.4.4 →
+new transition was **not** driven end-to-end here (no released 0.4.4 binary with a
+fresh update to apply); it is marked unproven rather than claimed.
+
+### systemd 249 (Ubuntu 22.04)
+
+`ExitType=` was added in systemd **v250**; it does not exist in v249 (verified
+against the upstream `load-fragment-gperf.gperf.in` for v245–v250). On a v249 user
+manager the directive is unknown and ignored, leaving `ExitType=main`, so a quit
+of a login-started app still takes the servers with it there. This is stated as a
+**known, unproven-on-249 gap**, not fixed: making 22.04 safe would need a
+different mechanism (for example not running the servers in the unit's cgroup at
+all), which this round does not take on. The unit is otherwise valid on 249
+(`systemd-analyze verify` accepts it; the unknown key only logs a warning).
+
+### XDG `.desktop` fallback, macOS and Windows
+
+- **XDG `.desktop` (no user systemd):** the desktop environment starts the app as
+  an ordinary session process, not inside a service cgroup, so the app's exit does
+  not signal anything else. The detached engines already outlive a hand quit. No
+  change.
+- **macOS LaunchAgent:** launchd **kills the job's process group** when the job's
+  main process exits unless the plist sets `AbandonProcessGroup`. The direct
+  relaunch after an update sets no process group, so a login-started app's
+  relaunch (and any child in its group) would be killed. The plist now sets
+  `AbandonProcessGroup=true`. (Engines escape because they call
+  `process_group(0)`; the fix keeps the app's own relaunch alive too.) Not run on
+  macOS here — see "Not verified".
+- **Windows `Run` value:** Windows has no per-login cgroup and does not kill a
+  process group when the launcher exits, so the MSI/zip launcher exiting does not
+  take the app or its engines down. No change; not run on Windows here.
 
 
 
