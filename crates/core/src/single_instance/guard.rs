@@ -200,8 +200,8 @@ impl ShowListener {
             let spawned = std::thread::Builder::new()
                 .name("dblocal-show-peer".to_owned())
                 .spawn(move || {
-                    let request =
-                        read_bounded(&stream).and_then(|bytes| ShowRequest::decode(&bytes));
+                    let request = read_bounded(&stream, RECEIVE_TIMEOUT)
+                        .and_then(|bytes| ShowRequest::decode(&bytes));
                     // Always answer, so the sender's bounded wait never hangs on
                     // a bad peer.
                     write_reply(&stream, b"ok\n");
@@ -343,7 +343,10 @@ fn deliver(channel: &Channel, request: &ShowRequest) -> Result<(), SingleInstanc
         .write_all(&request.encode())
         .and_then(|()| writer.flush())
         .map_err(|_| no_answer())?;
-    match read_bounded(&stream) {
+    // Wait for the reply within the same bound the `DBL-8703` message names, so a
+    // frozen owner that accepts the connection and never answers is reported as
+    // 3000 ms after 3000 ms, not 2 s (the server's request-read timeout).
+    match read_bounded(&stream, SHOW_REQUEST_TIMEOUT) {
         Some(bytes) if bytes.starts_with(b"ok") => Ok(()),
         _ => Err(no_answer()),
     }
@@ -668,15 +671,24 @@ pub(super) fn connect_stream(channel: &Channel) -> std::io::Result<Stream> {
 /// Blocking on purpose: this runs on a per-connection thread, never on the
 /// accept loop, so a silent peer holds its own thread and not the channel. On
 /// Windows, blocking mode is what makes a not-yet-arrived request distinguishable
-/// from end of stream (`PIPE_NOWAIT` would report it as EOF). On Unix the read
-/// timeout is set where the socket supports it, so a silent peer frees its thread
-/// after [`RECEIVE_TIMEOUT`]; the per-thread read is the bound that also works on
-/// Windows pipes.
-fn read_bounded(stream: &Stream) -> Option<Vec<u8>> {
+/// from end of stream (`PIPE_NOWAIT` would report it as EOF). On Unix `timeout` is
+/// applied as the socket read timeout, so a silent peer frees its thread after it.
+///
+/// The bound is a parameter, not a constant: the server reads a *request* within
+/// [`RECEIVE_TIMEOUT`], while a second launch waits for the *reply* within
+/// [`SHOW_REQUEST_TIMEOUT`]. Using one for the other made the client give up after
+/// 2 s while its `DBL-8703` message claimed 3000 ms (round-3 cosmetic bug).
+fn read_bounded(stream: &Stream, timeout: Duration) -> Option<Vec<u8>> {
     #[cfg(unix)]
     {
         use interprocess::local_socket::traits::Stream as _;
-        let _ = stream.set_recv_timeout(Some(RECEIVE_TIMEOUT));
+        let _ = stream.set_recv_timeout(Some(timeout));
+    }
+    #[cfg(not(unix))]
+    {
+        // Windows pipe timeouts are unsupported; the per-peer thread's blocking
+        // read is the bound, and the caller runs it under its own deadline.
+        let _ = timeout;
     }
     let mut reader = stream;
     let mut buffer = Vec::with_capacity(MAX_MESSAGE_BYTES);

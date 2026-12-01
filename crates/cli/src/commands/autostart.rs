@@ -59,6 +59,19 @@ pub fn run_action_with_exe(
             }
         },
         "disable" => backend.disable(),
+        "refresh-unit" => match resolve_exe() {
+            Ok(exe) => match LoginItem::for_exe(exe) {
+                Ok(item) => match backend.refresh_existing(&item) {
+                    Ok(outcome) => {
+                        print_refresh(out, err, outcome, json);
+                        return EXIT_OK;
+                    }
+                    Err(e) => Err(e),
+                },
+                Err(e) => Err(e),
+            },
+            Err(e) => Err(e),
+        },
         _ => {
             let _ = writeln!(
                 err,
@@ -107,6 +120,47 @@ fn print_status(
         crate::messages::AUTOSTART_LOCATION,
         status.location.display()
     );
+}
+
+/// Prints the outcome of `autostart refresh-unit`.
+///
+/// The label goes to stdout (a one-word state), and an unrecognised unit also
+/// gets one stderr warning line, because leaving a foreign unit untouched is
+/// something the user should see rather than a silent no-op. JSON prints a single
+/// `{"outcome":"..."}` line and nothing on stderr.
+fn print_refresh(
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+    outcome: dblocal_core::autostart::UpgradeOutcome,
+    json: bool,
+) {
+    use dblocal_core::autostart::UpgradeOutcome;
+    let (label, warn) = match outcome {
+        UpgradeOutcome::Upgraded => (crate::messages::AUTOSTART_REFRESH_UPGRADED, false),
+        UpgradeOutcome::UpToDate => (crate::messages::AUTOSTART_REFRESH_UP_TO_DATE, false),
+        UpgradeOutcome::NotApplicable => (crate::messages::AUTOSTART_REFRESH_NONE, false),
+        UpgradeOutcome::Unrecognised => (crate::messages::AUTOSTART_REFRESH_UNRECOGNISED, true),
+    };
+    if json {
+        let value = serde_json::json!({ "outcome": outcome_str(outcome) });
+        let _ = writeln!(out, "{value}");
+        return;
+    }
+    let _ = writeln!(out, "{label}");
+    if warn {
+        let _ = writeln!(err, "{label}");
+    }
+}
+
+/// The stable JSON token for a refresh outcome.
+fn outcome_str(outcome: dblocal_core::autostart::UpgradeOutcome) -> &'static str {
+    use dblocal_core::autostart::UpgradeOutcome;
+    match outcome {
+        UpgradeOutcome::Upgraded => "upgraded",
+        UpgradeOutcome::UpToDate => "up-to-date",
+        UpgradeOutcome::NotApplicable => "not-applicable",
+        UpgradeOutcome::Unrecognised => "unrecognised",
+    }
 }
 
 /// Runs the hidden login-item mode (`autostart-run`, or raw `--autostart`).
@@ -176,6 +230,37 @@ pub fn run_login_mode_with(
     }
 }
 
+/// Refreshes an outdated login item with this binary during a login pass, and
+/// reports a warning when the item was left unchanged because it is not ours.
+///
+/// Non-fatal by design: the instance pass must run whether or not the unit could
+/// be refreshed, so this only writes to `err` and never changes the pass result.
+/// `refresh` is injected so tests never touch the host's real login item.
+fn report_login_item_refresh(
+    err: &mut dyn Write,
+    refresh: &dyn Fn() -> dblocal_core::autostart::AutostartResult<
+        dblocal_core::autostart::UpgradeOutcome,
+    >,
+) {
+    match refresh() {
+        Ok(dblocal_core::autostart::UpgradeOutcome::Upgraded) => {
+            let _ = writeln!(err, "{}", autostart::messages::REFRESH_UPGRADED);
+        }
+        Ok(dblocal_core::autostart::UpgradeOutcome::Unrecognised) => {
+            let _ = writeln!(err, "{}", autostart::messages::REFRESH_UNRECOGNISED);
+        }
+        Ok(dblocal_core::autostart::UpgradeOutcome::UpToDate)
+        | Ok(dblocal_core::autostart::UpgradeOutcome::NotApplicable) => {}
+        Err(e) => {
+            let _ = writeln!(
+                err,
+                "{}",
+                autostart::messages::refresh_failed(&e.to_string())
+            );
+        }
+    }
+}
+
 /// Starts flagged instances, prints one stderr line per instance, and returns
 /// an exit code that reflects the real outcome (D1).
 ///
@@ -188,6 +273,27 @@ fn report_pass(
     service: &Arc<dyn dblocal_core::service::DblService>,
     err: &mut dyn Write,
 ) -> Result<u8, String> {
+    report_pass_with(
+        service,
+        err,
+        &dblocal_core::autostart::refresh_host_login_item,
+    )
+}
+
+/// The injectable form of [`report_pass`]: `refresh` reports the login-item
+/// refresh outcome, and tests pass a stub so no unit file is ever written.
+fn report_pass_with(
+    service: &Arc<dyn dblocal_core::service::DblService>,
+    err: &mut dyn Write,
+    refresh: &dyn Fn() -> dblocal_core::autostart::AutostartResult<
+        dblocal_core::autostart::UpgradeOutcome,
+    >,
+) -> Result<u8, String> {
+    // A login pass may be the first run of a *new* binary under an old unit; make
+    // sure an outdated login item is refreshed with this binary before doing any
+    // work, so the next login already uses the fixed unit. Failures are logged,
+    // never fatal to the pass.
+    report_login_item_refresh(err, refresh);
     let pass = autostart::run_pass(service, false).map_err(|e| e.to_string())?;
 
     // With nothing flagged and no tray there is nothing to run: say so and exit 0.
@@ -267,6 +373,12 @@ mod tests {
 
     use super::*;
     use dblocal_core::autostart::{AutostartResult, LoginItemStatus};
+
+    /// A login-item refresh stub that reports "nothing to do", so the pass tests
+    /// never touch the host's real login item.
+    fn no_refresh() -> AutostartResult<dblocal_core::autostart::UpgradeOutcome> {
+        Ok(dblocal_core::autostart::UpgradeOutcome::NotApplicable)
+    }
     use std::path::PathBuf;
 
     /// A backend that returns a fixed status or error without touching the host.
@@ -274,6 +386,7 @@ mod tests {
         enabled: bool,
         location: PathBuf,
         fail: bool,
+        refresh: dblocal_core::autostart::UpgradeOutcome,
     }
 
     impl FakeBackend {
@@ -282,6 +395,7 @@ mod tests {
                 enabled: true,
                 location: PathBuf::from("/tmp/fake/dblocal.service"),
                 fail: false,
+                refresh: dblocal_core::autostart::UpgradeOutcome::UpToDate,
             }
         }
         fn disabled() -> Self {
@@ -289,6 +403,7 @@ mod tests {
                 enabled: false,
                 location: PathBuf::from("/tmp/fake/dblocal.service"),
                 fail: false,
+                refresh: dblocal_core::autostart::UpgradeOutcome::NotApplicable,
             }
         }
         fn failing() -> Self {
@@ -296,7 +411,12 @@ mod tests {
                 enabled: false,
                 location: PathBuf::from("/tmp/fake"),
                 fail: true,
+                refresh: dblocal_core::autostart::UpgradeOutcome::NotApplicable,
             }
+        }
+        fn with_refresh(mut self, refresh: dblocal_core::autostart::UpgradeOutcome) -> Self {
+            self.refresh = refresh;
+            self
         }
     }
 
@@ -318,6 +438,18 @@ mod tests {
                 enabled: self.enabled,
                 location: self.location.clone(),
             })
+        }
+        fn refresh_existing(
+            &self,
+            _item: &LoginItem,
+        ) -> AutostartResult<dblocal_core::autostart::UpgradeOutcome> {
+            if self.fail {
+                return Err(AutostartError::CommandFailed {
+                    program: "systemctl",
+                    detail: "no bus".to_owned(),
+                });
+            }
+            Ok(self.refresh)
         }
     }
 
@@ -390,6 +522,72 @@ mod tests {
         assert_eq!(code, EXIT_BAD_ARGS);
         assert!(out.is_empty());
         assert!(err.contains(crate::messages::ERR_AUTOSTART_ACTION));
+    }
+
+    #[test]
+    fn refresh_unit_reports_each_outcome_on_stdout() {
+        use dblocal_core::autostart::UpgradeOutcome;
+        for (outcome, expected) in [
+            (
+                UpgradeOutcome::Upgraded,
+                crate::messages::AUTOSTART_REFRESH_UPGRADED,
+            ),
+            (
+                UpgradeOutcome::UpToDate,
+                crate::messages::AUTOSTART_REFRESH_UP_TO_DATE,
+            ),
+            (
+                UpgradeOutcome::NotApplicable,
+                crate::messages::AUTOSTART_REFRESH_NONE,
+            ),
+        ] {
+            let (code, out, err) = run_with(
+                &FakeBackend::enabled().with_refresh(outcome),
+                "refresh-unit",
+                false,
+            );
+            assert_eq!(code, EXIT_OK, "outcome {outcome:?}");
+            assert!(out.contains(expected), "outcome {outcome:?}: {out:?}");
+            assert!(err.is_empty(), "no warning for {outcome:?}: {err:?}");
+        }
+    }
+
+    #[test]
+    fn refresh_unit_warns_on_stderr_for_an_unrecognised_unit() {
+        use dblocal_core::autostart::UpgradeOutcome;
+        let (code, out, err) = run_with(
+            &FakeBackend::enabled().with_refresh(UpgradeOutcome::Unrecognised),
+            "refresh-unit",
+            false,
+        );
+        assert_eq!(code, EXIT_OK);
+        assert!(out.contains(crate::messages::AUTOSTART_REFRESH_UNRECOGNISED));
+        assert!(
+            err.contains(crate::messages::AUTOSTART_REFRESH_UNRECOGNISED),
+            "a foreign unit is surfaced, not silently skipped: {err:?}"
+        );
+    }
+
+    #[test]
+    fn refresh_unit_json_is_one_line_and_quiet_on_stderr() {
+        use dblocal_core::autostart::UpgradeOutcome;
+        let (code, out, err) = run_with(
+            &FakeBackend::enabled().with_refresh(UpgradeOutcome::Unrecognised),
+            "refresh-unit",
+            true,
+        );
+        assert_eq!(code, EXIT_OK);
+        let value: serde_json::Value = serde_json::from_str(out.trim()).expect("json");
+        assert_eq!(value["outcome"], "unrecognised");
+        assert!(err.is_empty(), "json mode is silent on stderr: {err:?}");
+    }
+
+    #[test]
+    fn a_failing_refresh_exits_one_with_the_code() {
+        let (code, out, err) = run_with(&FakeBackend::failing(), "refresh-unit", false);
+        assert_eq!(code, EXIT_GENERAL);
+        assert!(out.is_empty());
+        assert!(err.contains(dblocal_core::autostart::CODE_COMMAND_FAILED));
     }
 
     #[test]
@@ -479,12 +677,61 @@ mod tests {
             .expect("service"),
         );
         let mut err: Vec<u8> = Vec::new();
-        let code = report_pass(&service, &mut err).expect("pass");
+        let code = report_pass_with(&service, &mut err, &no_refresh).expect("pass");
         // Empty temp store: nothing flagged -> exit 0 with the no-instances line.
         assert_eq!(code, EXIT_OK);
         assert!(
             String::from_utf8_lossy(&err).contains("Autostart"),
             "the pass must say what happened: {err:?}"
+        );
+    }
+
+    #[test]
+    fn the_login_pass_reports_an_upgraded_login_item() {
+        let home = tempfile::tempdir().expect("tempdir");
+        let paths = dblocal_core::paths::DblPaths::with_root(home.path());
+        let service: Arc<dyn dblocal_core::service::DblService> = Arc::new(
+            dblocal_core::service::LocalService::new(
+                paths,
+                dblocal_core::service::ServiceOptions::default(),
+            )
+            .expect("service"),
+        );
+        let mut err: Vec<u8> = Vec::new();
+        let upgraded = || Ok(dblocal_core::autostart::UpgradeOutcome::Upgraded);
+        let code = report_pass_with(&service, &mut err, &upgraded).expect("pass");
+        assert_eq!(code, EXIT_OK);
+        assert!(
+            String::from_utf8_lossy(&err).contains(autostart::messages::REFRESH_UPGRADED),
+            "an upgraded login item must be reported: {err:?}"
+        );
+    }
+
+    #[test]
+    fn the_login_pass_still_runs_when_the_refresh_fails() {
+        // A refresh failure is logged, never fatal: the instance pass must run.
+        let home = tempfile::tempdir().expect("tempdir");
+        let paths = dblocal_core::paths::DblPaths::with_root(home.path());
+        let service: Arc<dyn dblocal_core::service::DblService> = Arc::new(
+            dblocal_core::service::LocalService::new(
+                paths,
+                dblocal_core::service::ServiceOptions::default(),
+            )
+            .expect("service"),
+        );
+        let mut err: Vec<u8> = Vec::new();
+        let failing = || {
+            Err(dblocal_core::autostart::AutostartError::CommandFailed {
+                program: "systemctl",
+                detail: "no bus".to_owned(),
+            })
+        };
+        let code = report_pass_with(&service, &mut err, &failing).expect("pass");
+        assert_eq!(code, EXIT_OK, "a refresh failure does not fail the pass");
+        let text = String::from_utf8_lossy(&err);
+        assert!(
+            text.contains("could not refresh the login item"),
+            "the refresh failure is reported: {text:?}"
         );
     }
 
@@ -500,7 +747,7 @@ mod tests {
             .expect("service"),
         );
         let mut err: Vec<u8> = Vec::new();
-        let code = report_pass(&service, &mut err).expect("pass");
+        let code = report_pass_with(&service, &mut err, &no_refresh).expect("pass");
         assert_eq!(code, EXIT_OK);
         assert_eq!(
             String::from_utf8_lossy(&err).trim(),
@@ -539,7 +786,7 @@ mod tests {
             .expect("service"),
         );
         let mut err: Vec<u8> = Vec::new();
-        let code = report_pass(&service, &mut err).expect("pass");
+        let code = report_pass_with(&service, &mut err, &no_refresh).expect("pass");
         assert_eq!(code, EXIT_OK);
         assert!(
             String::from_utf8_lossy(&err).contains("Autostart"),
@@ -759,7 +1006,7 @@ mod tests {
     fn report_pass_exits_non_zero_when_one_flagged_start_fails() {
         let service: Arc<dyn DblService> = Arc::new(TwoFlaggedService::new());
         let mut err: Vec<u8> = Vec::new();
-        let code = report_pass(&service, &mut err).expect("pass");
+        let code = report_pass_with(&service, &mut err, &no_refresh).expect("pass");
         let text = String::from_utf8_lossy(&err);
         // The mutation `always EXIT_OK` must make this fail.
         assert_eq!(
@@ -866,7 +1113,7 @@ mod tests {
 
         let service: Arc<dyn DblService> = Arc::new(AllOk(TwoFlaggedService::new()));
         let mut err: Vec<u8> = Vec::new();
-        let code = report_pass(&service, &mut err).expect("pass");
+        let code = report_pass_with(&service, &mut err, &no_refresh).expect("pass");
         assert_eq!(
             code,
             EXIT_OK,

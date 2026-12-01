@@ -122,9 +122,9 @@ pub enum Command {
         #[arg(long, default_value_t = crate::consts::DEFAULT_LOG_LINES)]
         lines: usize,
     },
-    /// Manage the app autostart at login (status, enable, disable).
+    /// Manage the app autostart at login (status, enable, disable, refresh-unit).
     Autostart {
-        /// Action: status, enable or disable.
+        /// Action: status, enable, disable or refresh-unit.
         action: String,
         /// Print JSON that can be piped.
         #[arg(long)]

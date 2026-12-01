@@ -19,7 +19,7 @@ use std::time::Duration;
 use crate::paths::DblPaths;
 use crate::single_instance::guard::{self, acquire_app_guard_at, request_autostart, request_show};
 use crate::single_instance::protocol::ShowRequest;
-use crate::single_instance::{AppGuard, AppGuardOutcome};
+use crate::single_instance::{AppGuard, AppGuardOutcome, SingleInstanceError};
 
 /// An IPC directory under a fresh temp home, independent of the environment.
 fn ipc_dir() -> (tempfile::TempDir, PathBuf) {
@@ -224,6 +224,34 @@ fn a_request_with_no_listener_reports_no_answer() {
     assert!(
         started.elapsed() < Duration::from_secs(5),
         "bounded, never hangs"
+    );
+}
+
+#[test]
+fn a_frozen_owner_is_reported_after_the_bound_the_message_names() {
+    // The reported wait must match the wait that really happens. Bind the channel
+    // but never serve it (a frozen owner): the connect succeeds and no reply ever
+    // comes, so the client gives up on its own bound. The error's `waited_ms` must
+    // equal the elapsed time within a small tolerance, or the DBL-8703 message
+    // lies about how long it waited.
+    let (_home, dir) = ipc_dir();
+    let AppGuardOutcome::Primary(_guard) = acquire_app_guard_at(&dir, false) else {
+        panic!("first acquire must be primary");
+    };
+    let started = std::time::Instant::now();
+    let err = request_show(&dir, "0.4.5").expect_err("a frozen owner never answers");
+    let elapsed = started.elapsed();
+    let SingleInstanceError::NoAnswer { waited_ms } = &err else {
+        panic!("expected NoAnswer, got {err:?}");
+    };
+    let reported = Duration::from_millis(*waited_ms);
+    assert!(
+        elapsed >= reported,
+        "the message reports {reported:?} but the client gave up after only {elapsed:?}"
+    );
+    assert!(
+        elapsed <= reported + Duration::from_millis(1500),
+        "the client waited {elapsed:?}, far past the {reported:?} it reports"
     );
 }
 

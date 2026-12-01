@@ -20,6 +20,8 @@ use super::backend::{
 use super::consts;
 use super::error::{AutostartError, AutostartResult};
 
+pub mod upgrade;
+
 /// `systemd --user` unit under `$XDG_CONFIG_HOME/systemd/user/`.
 pub struct LinuxBackend {
     unit_path: PathBuf,
@@ -92,6 +94,11 @@ impl LinuxBackend {
                 },
             })
         }
+    }
+
+    /// Runs `systemctl --user daemon-reload`, for the unit-refresh path.
+    pub(super) fn reload_daemon(&self) -> AutostartResult<()> {
+        self.systemctl(&["daemon-reload"])
     }
 }
 
@@ -179,6 +186,13 @@ impl AutostartBackend for LinuxBackend {
         };
         Ok(LoginItemStatus { enabled, location })
     }
+
+    fn refresh_existing(
+        &self,
+        item: &LoginItem,
+    ) -> AutostartResult<super::backend::UpgradeOutcome> {
+        self.refresh_existing_impl(item)
+    }
 }
 
 impl LinuxBackend {
@@ -207,20 +221,16 @@ impl LinuxBackend {
         // exists. Window managers without systemd session integration (plain
         // i3/sway) never activate that target, so on those the XDG `.desktop`
         // fallback is the portable mechanism; see docs/architecture/autostart.md.
-        let body = format!(
-            "[Unit]\n\
-             Description=DBLocal local database manager\n\
-             After=graphical-session.target\n\
-             PartOf=graphical-session.target\n\
-             \n\
-             [Service]\n\
-             Type=simple\n\
-             ExecStart={exec}\n\
-             Restart=no\n\
-             \n\
-             [Install]\n\
-             WantedBy=graphical-session.target\n"
-        );
+        //
+        // `ExitType=cgroup` + `KillMode=mixed` are the round-3 fix: with the
+        // default `main`/`control-group`, a quit of the main process (the app,
+        // or the headless login pass) SIGKILLs every engine left in the cgroup.
+        // `ExitType=cgroup` keeps the unit active until its last process is
+        // gone, so a quit leaves the servers running exactly as a hand start
+        // does; `KillMode=mixed` sends SIGTERM to all of them on an explicit
+        // stop and SIGKILL only after the stop timeout (not `KillMode=process`,
+        // which would leave them to be SIGKILLed when `user@.service` ends).
+        let body = super::linux::upgrade::current_unit_body(&exec);
         write_file(&self.unit_path, &body)
     }
 
@@ -458,6 +468,22 @@ mod tests {
 
         let body = fs::read_to_string(backend.unit_path()).expect("unit written");
         assert!(body.contains("[Service]"));
+        // The unit must keep the engine/server children alive when the app (the
+        // main process) exits: `ExitType=cgroup` is what makes the unit stay
+        // active until its last process is gone.
+        assert!(
+            body.contains("ExitType=cgroup"),
+            "the unit must set ExitType=cgroup or a quit takes the servers down: {body}"
+        );
+        // A stop must still reach the servers with SIGTERM. `KillMode=process`
+        // alone would leave them behind in a stopped unit, where the end of
+        // `user@.service` would SIGKILL them; `mixed` sends SIGTERM to every
+        // process and SIGKILL only after the stop timeout.
+        assert!(
+            body.contains("KillMode=mixed"),
+            "the unit must send SIGTERM to the servers on stop: {body}"
+        );
+        assert!(!body.contains("KillMode=process"));
         // D3: the unit binds to the graphical session, not default.target.
         assert!(body.contains("WantedBy=graphical-session.target"));
         assert!(body.contains("After=graphical-session.target"));
