@@ -1,13 +1,11 @@
 //! Refreshing an existing, outdated `dblocal.service` in place.
 //!
 //! A login item enabled by an older build keeps running with that build's unit
-//! body. If the body is one this product wrote (recognised by an exact
-//! historical template, [`crate::autostart::linux::unit_templates`]), the fix
-//! must reach it without the user toggling autostart again. This module rebuilds
-//! the current body and compares it with what is on disk; only a byte-identical
-//! match to a known past body is upgraded. Anything else (a hand-edited unit, a
-//! unit from another packager, or a body we cannot read) is left untouched and
-//! the caller is asked to warn.
+//! body. If the body is one this product wrote, the fix must reach it without the
+//! user toggling autostart again. This module rebuilds the current body and
+//! compares it with what is on disk; only a byte-identical match to a known past
+//! body is upgraded. Anything else (a hand-edited unit, a unit from another
+//! packager) is left untouched and the caller is asked to warn.
 //!
 //! It never creates a unit and never enables one: the decision to write is taken
 //! by [`LinuxBackend::refresh_existing_unit`], which only runs when a `.wants`
@@ -128,14 +126,17 @@ impl LinuxBackend {
 
 /// The current login-item body: the template [`super::write_unit`] writes.
 ///
-/// `RemainAfterExit=yes` keeps the unit active — and its servers alive — after
-/// the main process exits, on every supported systemd including 249, where
-/// `ExitType=` does not exist. `SuccessExitStatus=1` covers a partial login pass.
-/// `KillMode=control-group` (the default, written out so a future edit cannot
-/// silently change it) makes a stop SIGTERM every process before any SIGKILL.
-/// `ExitType=cgroup` is kept for systemd 250+: there it additionally keeps the
-/// unit active even if the main process dies from a signal, which
-/// `RemainAfterExit=` alone does not; 249 logs the unknown key and ignores it.
+/// The database servers stay in this unit's cgroup (engines only call
+/// `process_group(0)`), so these keys decide what happens to them.
+///
+/// `RemainAfterExit=yes` keeps the unit active, and the servers alive, after the
+/// main process exits cleanly, on every supported systemd including 249.
+/// `SuccessExitStatus=1` does the same for a partial login pass, which exits 1.
+/// `KillMode=control-group` (the default, written out so a later edit cannot
+/// silently change it) makes a stop SIGTERM every process and SIGKILL only what
+/// outlives the stop timeout. `ExitType=cgroup` exists from systemd 250: there
+/// the servers also survive a crashed main process. 249 ignores the key, so a
+/// crash ends the unit and systemd stops the servers with SIGTERM.
 pub(super) fn current_unit_body(exec: &str) -> String {
     format!(
         "[Unit]\n\

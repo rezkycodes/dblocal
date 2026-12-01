@@ -445,18 +445,30 @@ Restart=no
 - **`KillMode=control-group`** (the default, written out so a later edit cannot
   silently change it) keeps the stop path correct: an explicit
   `systemctl --user stop`, a logout or a session end sends **SIGTERM to every
-  process** in the cgroup and SIGKILLs only what outlives `TimeoutStopSec`. A
-  clean shutdown therefore never becomes a SIGKILL. `KillMode=mixed` and
-  `KillMode=process` are both excluded here.
-- **`ExitType=cgroup`** is kept for systemd 250+: there it additionally keeps the
-  unit active even when the main process dies from a signal (a panic, `SIGKILL`),
-  which `RemainAfterExit=` alone does not. On 249 it is an unknown key that
-  `systemd-analyze verify` warns about and the manager ignores; the unit still
-  works because `RemainAfterExit=yes` carries the fix.
+  process** in the cgroup and SIGKILLs only what outlives `TimeoutStopSec`, so a
+  server that shuts down within that time is never SIGKILLed. `KillMode=mixed`
+  and `KillMode=process` are both excluded here.
+- **`ExitType=cgroup`** is kept for systemd 250+: there the servers also survive
+  a *crashed* main process (a signal, or a panic's exit 101), which
+  `RemainAfterExit=` alone does not cover. 249 logs the unknown key and ignores
+  it; a quit is still covered by `RemainAfterExit=yes`.
 
-No product code assumes "unit active means the app is running": the app is
-tracked by its single-instance lock and its own process identity, and the login
-item never stops or starts the unit.
+What follows from keeping the unit active (measured on 249 and 259):
+
+- **A crash differs by version.** On 249 the unit fails and systemd stops the
+  servers with SIGTERM (a clean shutdown); on 250+ they keep running.
+- **A failed login pass is quiet.** It leaves the unit `active`, so it is not
+  listed by `systemctl --user --failed`; `systemctl --user status` still shows
+  the `status=1/FAILURE` of the main process.
+- **`systemctl --user start` is a no-op** while the unit is active without an
+  app. `restart` stops the servers cleanly and starts the login pass or app again.
+- **An out-of-memory kill of one server stops the whole unit** (systemd's default
+  `OOMPolicy=stop`); the others get SIGTERM.
+
+The app does not treat "unit active" as "app running": it is tracked by its
+single-instance lock and its own process identity. The one place that asks
+systemd is `disable`, to decide whether the unit file may be removed (see
+"Removal").
 
 ### Refreshing a unit enabled by an older version
 
