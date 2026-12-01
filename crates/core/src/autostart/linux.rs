@@ -100,6 +100,21 @@ impl LinuxBackend {
     pub(super) fn reload_daemon(&self) -> AutostartResult<()> {
         self.systemctl(&["daemon-reload"])
     }
+
+    /// Whether the login unit is currently `active` (it may hold running servers
+    /// after the app exited, because the unit sets `RemainAfterExit=yes`).
+    ///
+    /// Any doubt (no manager, a failed call, unexpected output) answers `false`,
+    /// which is the old behaviour: a unit we cannot confirm is running is removed
+    /// like before. Only a positive `active` holds the file back.
+    fn unit_is_active(&self) -> bool {
+        let mut owned: Vec<String> = vec!["--user".to_owned()];
+        owned.extend(["is-active".to_owned(), consts::SYSTEMD_UNIT_ARG.to_owned()]);
+        match self.runner.run(consts::SYSTEMCTL, &owned) {
+            Ok(output) => output.success() && output.stdout.trim() == "active",
+            Err(_) => false,
+        }
+    }
 }
 
 impl AutostartBackend for LinuxBackend {
@@ -147,7 +162,17 @@ impl AutostartBackend for LinuxBackend {
             for wants_dir in &self.wants_dirs {
                 remove_wants_symlink(wants_dir, &self.unit_path);
             }
-            remove_if_present(&self.unit_path)?;
+            // Removing the unit *file* while the unit is still running makes
+            // systemd drop its knowledge of the cgroup (`LoadState=not-found`), so
+            // ending the user session then SIGKILLs the servers still inside it
+            // instead of SIGTERMing them. The `.wants` symlink above is what
+            // actually stops the next login, so while the unit is active its file
+            // is left in place (reported disabled by `status`, which counts the
+            // symlink). The next `enable` rewrites the same file. Only a unit that
+            // is not running is removed outright.
+            if !self.unit_is_active() {
+                remove_if_present(&self.unit_path)?;
+            }
             let _ = self.systemctl(&["daemon-reload"]);
         }
         remove_if_present(&self.desktop_path)?;
@@ -623,6 +648,51 @@ mod tests {
             fs::symlink_metadata(&stray).is_ok(),
             "an unrelated wants entry must survive"
         );
+    }
+
+    #[test]
+    fn disable_keeps_the_unit_file_while_the_unit_is_active() {
+        // Removing the unit file while the unit still runs makes systemd forget
+        // how to stop it (LoadState=not-found), so ending the user session
+        // SIGKILLs the servers left in it instead of SIGTERMing them. `disable`
+        // must therefore remove only the `.wants` symlink (which is what stops the
+        // next login) while the unit is active. Regression for a round-4 finding.
+        let dir = tempdir().expect("tempdir");
+        let config = dir.path().join("config");
+        let runner = Arc::new(
+            FakeRunner::new()
+                .with("systemctl --user show-environment", CommandOutput::ok())
+                .with("systemctl --user daemon-reload", CommandOutput::ok())
+                .with(
+                    "systemctl --user enable dblocal.service",
+                    CommandOutput::ok(),
+                )
+                .with(
+                    "systemctl --user is-active dblocal.service",
+                    CommandOutput {
+                        code: 0,
+                        stdout: "active\n".to_owned(),
+                        stderr: String::new(),
+                    },
+                ),
+        );
+        let backend = LinuxBackend::new(dir.path(), &config, runner);
+        backend.enable(&item(dir.path())).expect("enable");
+        let wants_dir = backend.wants_dir().to_path_buf();
+        fs::create_dir_all(&wants_dir).expect("wants dir");
+        let link = wants_dir.join(consts::SYSTEMD_UNIT_FILE);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(backend.unit_path(), &link).expect("symlink");
+
+        let status = backend.disable().expect("disable");
+        assert!(!status.enabled);
+        assert!(
+            backend.unit_path().exists(),
+            "an active unit's file must survive disable, or a session end SIGKILLs its servers"
+        );
+        assert!(!link.exists(), "the wants symlink must still be removed");
+        // A bare unit file with no symlink is reported disabled.
+        assert!(!backend.status().expect("status").enabled);
     }
 
     #[test]
