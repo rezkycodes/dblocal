@@ -136,6 +136,42 @@ fn write_fake_binary(path: &Path, version: &str, exit_ok: bool) {
     fs::set_permissions(path, perms).unwrap();
 }
 
+/// A relaunch after an update passes the single-instance restart marker, so the
+/// new process knows it replaces its parent instead of quitting as "already
+/// running".
+#[cfg(unix)]
+#[test]
+fn a_direct_relaunch_passes_the_restart_marker() {
+    let dir = tempdir().unwrap();
+    let record = dir.path().join("argv");
+    let rel = dir.path().join("relaunched");
+    let script = format!(
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{}\"\n",
+        record.display()
+    );
+    fs::write(&rel, script).unwrap();
+    let mut perms = fs::metadata(&rel).unwrap().permissions();
+    perms.set_mode(0o755);
+    fs::set_permissions(&rel, perms).unwrap();
+
+    execute_restart(&RestartAction::Relaunch {
+        exe_path: rel.clone(),
+    })
+    .expect("spawn the relaunch");
+
+    // Wait for the detached child to write its arguments.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < deadline && !record.exists() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let argv = fs::read_to_string(&record).unwrap_or_default();
+    assert!(
+        argv.lines()
+            .any(|line| line == crate::single_instance::RESTART_ARG),
+        "the relaunch must advertise itself as a restart: {argv:?}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn apply_linux_replaces_binary_and_keeps_backup() {
@@ -431,6 +467,35 @@ fn apply_refuses_non_installable_kind() {
         err.code(),
         crate::update::error::CODE_UPDATE_UNSUPPORTED_KIND
     );
+}
+
+// The Windows zip helper swaps files on Windows, so these two run on every host:
+// Windows refuses to flush a file through a read-only handle, which Unix allows.
+#[test]
+fn the_zip_helper_swaps_the_binary_and_keeps_the_old_one() {
+    let dir = tempdir().unwrap();
+    let target = dir.path().join("dblocal.exe");
+    let staged = dir.path().join("staged.exe");
+    std::fs::write(&target, b"old build").unwrap();
+    std::fs::write(&staged, b"new build").unwrap();
+
+    apply_windows_zip_swap(&staged, &target, None).expect("swap");
+
+    assert_eq!(std::fs::read(&target).unwrap(), b"new build");
+    assert_eq!(std::fs::read(backup_path(&target)).unwrap(), b"old build");
+}
+
+#[test]
+fn restoring_a_backup_brings_the_old_bytes_back() {
+    let dir = tempdir().unwrap();
+    let target = dir.path().join("dblocal.exe");
+    let backup = backup_path(&target);
+    std::fs::write(&target, b"new build").unwrap();
+    std::fs::write(&backup, b"old build").unwrap();
+
+    restore_backup(&backup, &target).expect("restore");
+
+    assert_eq!(std::fs::read(&target).unwrap(), b"old build");
 }
 
 #[test]

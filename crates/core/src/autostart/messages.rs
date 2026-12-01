@@ -45,6 +45,22 @@ pub const GUI_TRAY_ONLY: &str = "Autostart: tray active, no window.";
 pub const GUI_WINDOW_OPENED: &str = "Autostart: the tray is unavailable, the window was opened.";
 /// GUI login mode: the window could not be opened.
 pub const GUI_WINDOW_FAILED: &str = "Autostart: could not open the window";
+/// GUI login mode: another DBLocal app already owns this data home, so the
+/// login item started no second app and popped no window; it asked the running
+/// app to start the flagged instances instead.
+pub const GUI_ALREADY_RUNNING: &str = "Autostart: DBLocal is already running for this data home; asked it to start the flagged instances.";
+
+/// Login pass: an outdated login item was rewritten with this binary.
+pub const REFRESH_UPGRADED: &str =
+    "autostart: refreshed the existing login item to the current unit";
+/// Login pass: the existing login item was not written by this version.
+pub const REFRESH_UNRECOGNISED: &str =
+    "autostart: the existing login item was not written by this version and was left unchanged";
+
+/// Login pass: refreshing the login item failed (the pass continues).
+pub fn refresh_failed(detail: &str) -> String {
+    format!("autostart: could not refresh the login item: {detail}")
+}
 
 #[cfg(test)]
 mod tests {
@@ -75,6 +91,9 @@ mod tests {
             GUI_TRAY_ONLY,
             GUI_WINDOW_OPENED,
             GUI_WINDOW_FAILED,
+            GUI_ALREADY_RUNNING,
+            REFRESH_UPGRADED,
+            REFRESH_UNRECOGNISED,
         ] {
             assert!(!text.is_empty());
         }

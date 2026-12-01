@@ -254,6 +254,17 @@ impl Workspace {
         });
     }
 
+    /// Shows the "a newer version is installed, restart to use it" notice.
+    ///
+    /// Called when a newer launcher hands off to this older app (its file was
+    /// replaced from outside the app). It reuses the update dialog's `Restart
+    /// now`, which spawns the on-disk binary with the restart marker; it never
+    /// downloads, never kills another process and adds no remote command.
+    pub(crate) fn notice_restart_required(&mut self, version: &str, cx: &mut Context<Self>) {
+        self.update.notice_restart_required(version.to_owned());
+        cx.notify();
+    }
+
     /// Restarts into the installed version, then quits without touching any
     /// running database server.
     ///

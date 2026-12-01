@@ -49,8 +49,8 @@ pub use install::{
     windows_msi_helper_command,
 };
 pub use kind::{
-    InstallKind, PackageManagerHint, PackageOwnership, detect_for_os, detect_install_kind,
-    detect_install_kind_with, is_per_user_windows_msi,
+    InstallKind, PackageManagerHint, PackageOwnership, SystemPackageOwnership, detect_for_os,
+    detect_install_kind, detect_install_kind_with, is_per_user_windows_msi, real_exe_path,
 };
 pub use lock::UpdateLock;
 pub use model::{

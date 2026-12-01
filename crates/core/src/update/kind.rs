@@ -182,6 +182,27 @@ impl PackageOwnership for SystemPackageOwnership {
     }
 }
 
+/// Returns the on-disk path for `exe`, without Linux's ` (deleted)` marker.
+///
+/// When a binary is replaced from outside the app, `/proc/self/exe` reports the
+/// original path with ` (deleted)` appended; `current_exe()` (and so install
+/// detection and a restart relaunch) would then name a path that does not exist.
+/// A relaunch must open the real file at the original path, so strip the marker
+/// before spawning. Other platforms have no such marker.
+pub fn real_exe_path(exe: &Path) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+        const SUFFIX: &[u8] = b" (deleted)";
+        let bytes = exe.as_os_str().as_bytes();
+        if let Some(stripped) = bytes.strip_suffix(SUFFIX) {
+            return PathBuf::from(OsStr::from_bytes(stripped));
+        }
+    }
+    exe.to_path_buf()
+}
+
 /// Detect install kind for the current process.
 pub fn detect_install_kind() -> UpdateResult<InstallKind> {
     let ownership = SystemPackageOwnership;

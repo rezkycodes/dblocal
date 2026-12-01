@@ -16,6 +16,10 @@ pub const UI_UPDATE_VERIFYING: &str = "Verifying the download…";
 pub const UI_UPDATE_INSTALLING: &str = "Installing version {version}…";
 /// Update dialog: installed, restarting into the new version.
 pub const UI_UPDATE_READY: &str = "Version {version} is installed. Restarting DBLocal…";
+/// Update dialog: a newer version was installed outside the app; this older
+/// running copy must be restarted to use it.
+pub const UI_UPDATE_RESTART_REQUIRED: &str =
+    "Version {version} is installed. Restart DBLocal to use it.";
 /// Update dialog: restart into the installed version now.
 pub const UI_UPDATE_READY_RESTART: &str = "Restart now";
 /// Update dialog: a download/install is in flight.
@@ -67,6 +71,11 @@ pub fn update_ready(version: &str) -> String {
     UI_UPDATE_READY.replace("{version}", version)
 }
 
+/// Formats the "a newer version is on disk; restart to use it" headline.
+pub fn update_restart_required(version: &str) -> String {
+    UI_UPDATE_RESTART_REQUIRED.replace("{version}", version)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,11 +89,16 @@ mod tests {
             update_ready("0.9.0"),
             "Version 0.9.0 is installed. Restarting DBLocal…"
         );
+        assert_eq!(
+            update_restart_required("0.9.0"),
+            "Version 0.9.0 is installed. Restart DBLocal to use it."
+        );
         for text in [
             update_tooltip("1.0.0"),
             update_downloading("1.0.0"),
             update_installing("1.0.0"),
             update_ready("1.0.0"),
+            update_restart_required("1.0.0"),
         ] {
             assert!(!text.contains("{version}"), "unsubstituted: {text}");
         }

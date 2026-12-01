@@ -88,6 +88,14 @@ impl CountingService {
         }
     }
     pub(super) fn view(name: &str, status: InstanceStatus) -> InstanceView {
+        Self::view_with_autostart(name, status, false)
+    }
+
+    pub(super) fn view_with_autostart(
+        name: &str,
+        status: InstanceStatus,
+        autostart: bool,
+    ) -> InstanceView {
         let spec = InstanceSpec::new(
             InstanceName::new(name).expect("name"),
             EngineKey::Postgresql,
@@ -95,7 +103,8 @@ impl CountingService {
             Some(Port::new(5432).expect("port")),
             AuthMode::Password,
         )
-        .expect("spec");
+        .expect("spec")
+        .with_autostart(autostart);
         let instance = dblocal_core::model::Instance::new(
             &spec,
             InstanceId::new(),
@@ -775,4 +784,70 @@ fn run_with_service_is_safe_off_the_main_thread() {
     // it directly here documents the seam the CLI relies on.
     assert!(crate::gui_unavailable_reason().is_some());
     let _ = svc;
+}
+
+/// A login item that finds the app running sends `autostart`: the running app
+/// starts its flagged instance **without opening a window** (finding 3).
+#[gpui_kit::test]
+fn an_autostart_request_starts_a_flagged_instance_without_a_window(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::theme::init);
+    let service = Arc::new(CountingService::new(vec![
+        CountingService::view_with_autostart("auto-pg", InstanceStatus::Stopped, true),
+    ]));
+    let svc = install_runtime(cx, service.clone(), crate::tray::TrayHandle::unavailable());
+
+    cx.update(|cx| {
+        handle_show_request(
+            &dblocal_core::single_instance::ShowRequest::autostart("0.4.5"),
+            svc,
+            cx,
+        );
+    });
+    // The pass runs off the GUI thread; wait for the start to reach the service.
+    for _ in 0..200 {
+        cx.run_until_parked();
+        if service.start_calls.load(Ordering::SeqCst) > 0 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(
+        service.start_calls.load(Ordering::SeqCst) > 0,
+        "an autostart request must start the flagged instance"
+    );
+    assert_eq!(
+        cx.read(|cx| cx.windows().len()),
+        0,
+        "an autostart request must not open a window"
+    );
+}
+
+/// A `show` request opens the window (the normal second-launch case).
+#[gpui_kit::test]
+fn a_show_request_opens_the_window(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::theme::init);
+    let service = Arc::new(CountingService::new(vec![]));
+    let svc = install_runtime(cx, service.clone(), crate::tray::TrayHandle::unavailable());
+    assert_eq!(cx.read(|cx| cx.windows().len()), 0);
+
+    cx.update(|cx| {
+        handle_show_request(
+            &dblocal_core::single_instance::ShowRequest::show("0.4.5"),
+            svc,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read(|cx| cx.windows().len()),
+        1,
+        "a show request must open exactly one window"
+    );
+    assert_eq!(
+        service.start_calls.load(Ordering::SeqCst),
+        0,
+        "a show request must never start engines"
+    );
 }

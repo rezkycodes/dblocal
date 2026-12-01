@@ -8,6 +8,7 @@ pub mod app;
 pub mod assets;
 pub mod contrast;
 pub mod format;
+pub mod guard;
 pub mod logs;
 pub mod quit;
 pub mod service_bridge;
@@ -20,8 +21,22 @@ use std::sync::Arc;
 use dblocal_core::Result;
 use dblocal_core::paths::DblPaths;
 use dblocal_core::service::{DblService, LocalService, ServiceOptions};
+use dblocal_core::single_instance;
 use dblocal_core::strings;
 use gpui_kit::AppContext as _;
+
+/// Outcome of a GUI launch, so the CLI can pick an exit code.
+#[derive(Debug)]
+pub enum RunOutcome {
+    /// The app ran (or the window could not open here, which the app tolerates).
+    Ran,
+    /// Another app owns the data home and was asked to show itself; exit 0.
+    HandedOff,
+    /// Another app owns the data home but did not answer; exit non-zero.
+    Unreachable(single_instance::SingleInstanceError),
+    /// The startup window could not be shown; the message is already on stderr.
+    Failed(String),
+}
 
 /// Verifies that every rendered text/background pair in both embedded themes
 /// meets WCAG AA (4.5:1). Returns the measured table, or the failing rows.
@@ -47,21 +62,54 @@ pub fn verify_theme_contrast() -> std::result::Result<String, String> {
 /// test harness thread, or a terminal-only session — this returns `Ok` instead
 /// of blocking, so `dblocal` with no arguments stays usable everywhere the
 /// window cannot open. The reason is logged so it is never silently swallowed.
+///
+/// This is the *unguarded* entry: previews, the demo and tests use it. The real
+/// binary calls [`run_guarded`], which first takes the data home.
 pub fn run() -> Result<()> {
+    run_inner().map(|_| ())
+}
+
+/// Launches the DBLocal GUI as the single app for its data home.
+///
+/// A second launch never opens a second window, tray or service: it asks the
+/// running app to show itself and reports [`RunOutcome::HandedOff`] (exit 0), or
+/// [`RunOutcome::Unreachable`] when the running app does not answer (exit
+/// non-zero). `restart` marks a post-update relaunch
+/// ([`single_instance::RESTART_ARG`]) that may wait out an exiting parent.
+pub fn run_guarded(restart: bool) -> RunOutcome {
+    // A headless or demo launch never takes the app lock, so it cannot block a
+    // real window elsewhere and a test's throwaway HOME never talks to it.
     if let Some(reason) = gui_unavailable_reason() {
         tracing::warn!("dblocal-gui: not starting the window: {reason}");
-        return Ok(());
-    }
-    if let Err(report) = vulkan::preflight() {
-        eprintln!("{report}");
-        std::process::exit(vulkan::EXIT_VULKAN as i32);
+        return RunOutcome::Ran;
     }
     #[cfg(feature = "demo")]
     if std::env::var_os("DBLOCAL_DEMO").is_some() {
-        return app::run_with_mock();
+        return match run_inner() {
+            Ok(outcome) => outcome,
+            Err(err) => RunOutcome::Failed(err.diagnostic()),
+        };
     }
-    let service = build_real_service()?;
-    app::run_with_service(service)
+    let paths = match DblPaths::from_env() {
+        Ok(paths) => paths,
+        Err(err) => {
+            let message = err.user_message();
+            tracing::error!("could not resolve the data home: {message}");
+            show_startup_failure(&message);
+            return RunOutcome::Failed(message);
+        }
+    };
+    let decision = guard::run_guarded(&paths, restart, guard::ShowPolicy::Show);
+    let handle = match decision {
+        guard::GuardDecision::HandedOff => return RunOutcome::HandedOff,
+        guard::GuardDecision::AlreadyRunning => return RunOutcome::HandedOff,
+        guard::GuardDecision::Unreachable(err) => return RunOutcome::Unreachable(err),
+        guard::GuardDecision::Primary(handle) => handle,
+    };
+    match run_with_guard(handle) {
+        Ok(outcome) => outcome,
+        Err(err) => RunOutcome::Failed(err.diagnostic()),
+    }
 }
 
 /// Launches the DBLocal GUI as a login item (F-AUT-01 AC3).
@@ -71,9 +119,52 @@ pub fn run() -> Result<()> {
 /// otherwise exits with a clear message. The presentation decision lives in
 /// `app::bootstrap`.
 pub fn run_autostart() -> Result<()> {
+    run_autostart_inner().map(|_| ())
+}
+
+/// The guarded login-item launch: an autostart while the app already runs opens
+/// no second app and pops no window.
+pub fn run_autostart_guarded() -> RunOutcome {
     if let Some(reason) = gui_unavailable_reason() {
         tracing::warn!("dblocal-gui: not starting the window in autostart mode: {reason}");
-        return Ok(());
+        return RunOutcome::Ran;
+    }
+    #[cfg(feature = "demo")]
+    if std::env::var_os("DBLOCAL_DEMO").is_some() {
+        return match run_autostart_inner() {
+            Ok(outcome) => outcome,
+            Err(err) => RunOutcome::Failed(err.diagnostic()),
+        };
+    }
+    let paths = match DblPaths::from_env() {
+        Ok(paths) => paths,
+        Err(err) => {
+            let message = err.user_message();
+            tracing::error!("could not resolve the data home: {message}");
+            return RunOutcome::Failed(message);
+        }
+    };
+    match guard::run_guarded(&paths, false, guard::ShowPolicy::Autostart) {
+        guard::GuardDecision::HandedOff | guard::GuardDecision::AlreadyRunning => {
+            // A GUI app already runs (maybe tray-only). Start no second app,
+            // pop no window, and tell the running app to run its flagged-instance
+            // pass, so the single running app owns every engine it starts and the
+            // login item stays short-lived.
+            eprintln!("{}", dblocal_core::autostart::messages::GUI_ALREADY_RUNNING);
+            RunOutcome::HandedOff
+        }
+        guard::GuardDecision::Unreachable(err) => RunOutcome::Unreachable(err),
+        guard::GuardDecision::Primary(handle) => match run_autostart_with_guard(handle) {
+            Ok(outcome) => outcome,
+            Err(err) => RunOutcome::Failed(err.diagnostic()),
+        },
+    }
+}
+
+fn run_inner() -> Result<RunOutcome> {
+    if let Some(reason) = gui_unavailable_reason() {
+        tracing::warn!("dblocal-gui: not starting the window: {reason}");
+        return Ok(RunOutcome::Ran);
     }
     if let Err(report) = vulkan::preflight() {
         eprintln!("{report}");
@@ -81,12 +172,54 @@ pub fn run_autostart() -> Result<()> {
     }
     #[cfg(feature = "demo")]
     if std::env::var_os("DBLOCAL_DEMO").is_some() {
-        return app::run_autostart_with_service(std::sync::Arc::new(
-            dblocal_core::service::mock::MockService::demo(),
-        ));
+        app::run_with_mock()?;
+        return Ok(RunOutcome::Ran);
     }
     let service = build_real_service()?;
-    app::run_autostart_with_service(service)
+    app::run_with_service(service)?;
+    Ok(RunOutcome::Ran)
+}
+
+fn run_autostart_inner() -> Result<RunOutcome> {
+    if let Some(reason) = gui_unavailable_reason() {
+        tracing::warn!("dblocal-gui: not starting the window in autostart mode: {reason}");
+        return Ok(RunOutcome::Ran);
+    }
+    if let Err(report) = vulkan::preflight() {
+        eprintln!("{report}");
+        std::process::exit(vulkan::EXIT_VULKAN as i32);
+    }
+    #[cfg(feature = "demo")]
+    if std::env::var_os("DBLOCAL_DEMO").is_some() {
+        app::run_autostart_with_service(std::sync::Arc::new(
+            dblocal_core::service::mock::MockService::demo(),
+        ))?;
+        return Ok(RunOutcome::Ran);
+    }
+    let service = build_real_service()?;
+    app::run_autostart_with_service(service)?;
+    Ok(RunOutcome::Ran)
+}
+
+/// Opens a real GUI already holding the single-instance guard.
+fn run_with_guard(handle: Arc<guard::AppGuardHandle>) -> Result<RunOutcome> {
+    if let Err(report) = vulkan::preflight() {
+        eprintln!("{report}");
+        std::process::exit(vulkan::EXIT_VULKAN as i32);
+    }
+    let service = build_real_service()?;
+    app::run_with_service_guarded(service, handle)?;
+    Ok(RunOutcome::Ran)
+}
+
+fn run_autostart_with_guard(handle: Arc<guard::AppGuardHandle>) -> Result<RunOutcome> {
+    if let Err(report) = vulkan::preflight() {
+        eprintln!("{report}");
+        std::process::exit(vulkan::EXIT_VULKAN as i32);
+    }
+    let service = build_real_service()?;
+    app::run_autostart_with_service_guarded(service, handle)?;
+    Ok(RunOutcome::Ran)
 }
 
 /// Builds the production service. On failure it shows a small error window and

@@ -33,7 +33,8 @@ pub mod messages;
 
 pub use backend::{
     AutostartBackend, CommandOutput, CommandRunner, LoginItem, LoginItemStatus, SystemRunner,
-    backend_for, quote_posix_single, quote_systemd_exec, quote_windows_reg_command, xml_escape,
+    UpgradeOutcome, backend_for, quote_posix_single, quote_systemd_exec, quote_windows_reg_command,
+    xml_escape,
 };
 pub use consts::{
     AUTOSTART_CONCURRENCY, AUTOSTART_FLAG, AUTOSTART_START_MARGIN_SECS, LOGIN_ITEM_ID, MACOS_LABEL,
@@ -89,6 +90,35 @@ pub fn host_backend(runner: Arc<dyn CommandRunner>) -> AutostartResult<Box<dyn A
     let home = home_dir()?;
     let config_home = xdg_config_home(&home);
     Ok(platform_backend(Os::current(), &home, &config_home, runner))
+}
+
+/// Refreshes this user's existing login item with the running binary, if it is
+/// one this product wrote and an older build left it outdated.
+///
+/// A login item enabled by an older version keeps that version's unit body
+/// (which let a quit take the database servers down), so the fix has to reach
+/// it without the user toggling autostart. The first time the *new* binary runs
+/// — a normal GUI launch, or the login pass — this rewrites only a known
+/// outdated body, reloads the user daemon, and never creates or enables
+/// anything. Any other state (not enabled, already current, foreign body) is a
+/// no-op result.
+///
+/// It resolves the executable through the same path a normal `autostart enable`
+/// uses (so an AppImage points at its real file), and it reports a typed error
+/// rather than panicking when the host has no login mechanism.
+pub fn refresh_host_login_item() -> AutostartResult<UpgradeOutcome> {
+    let exe = std::env::var_os("APPIMAGE")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute() && path.is_file())
+        .or_else(|| std::env::current_exe().ok())
+        .ok_or(AutostartError::InvalidExe {
+            reason: "current executable could not be resolved",
+        })?;
+    let runner: Arc<dyn CommandRunner> = Arc::new(SystemRunner);
+    let backend = host_backend(runner)?;
+    let item = login_item_for_exe(exe)?;
+    backend.refresh_existing(&item)
 }
 
 /// Resolves the user's home directory.

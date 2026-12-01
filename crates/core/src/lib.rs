@@ -19,6 +19,7 @@ pub mod process;
 pub mod secret;
 pub mod secrets;
 pub mod service;
+pub mod single_instance;
 pub mod store;
 pub mod strings;
 pub mod toolchain;

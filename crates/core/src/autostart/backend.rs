@@ -144,6 +144,31 @@ pub trait AutostartBackend: Send + Sync {
     fn disable(&self) -> AutostartResult<LoginItemStatus>;
     /// Report the current login-item state without changing it.
     fn status(&self) -> AutostartResult<LoginItemStatus>;
+
+    /// Rewrite an existing, outdated login item so it carries the current body,
+    /// without creating or enabling one.
+    ///
+    /// Only the Linux `systemd --user` unit has a body that a newer build can
+    /// improve in place (the `RemainAfterExit`/`SuccessExitStatus` fix that keeps
+    /// the servers alive across a quit). Every other backend, and a machine on
+    /// the XDG fallback, has nothing to refresh, so the default reports "nothing
+    /// done" and never touches the host.
+    fn refresh_existing(&self, _item: &LoginItem) -> AutostartResult<UpgradeOutcome> {
+        Ok(UpgradeOutcome::NotApplicable)
+    }
+}
+
+/// What [`AutostartBackend::refresh_existing`] did to an existing login item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpgradeOutcome {
+    /// The login item is not enabled, or its mechanism has no refreshable body.
+    NotApplicable,
+    /// The existing item already carried the current body.
+    UpToDate,
+    /// The item was rewritten with the current body; `daemon-reload` is needed.
+    Upgraded,
+    /// The item's body is not one this product wrote; it was left untouched.
+    Unrecognised,
 }
 
 /// Select the production backend for the current OS.

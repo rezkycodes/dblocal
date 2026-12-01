@@ -15,6 +15,7 @@ bson = { workspace = true }
 directories = { workspace = true }
 flate2 = { workspace = true }
 hmac = { workspace = true }
+interprocess = "2.4"
 jiff = { workspace = true }
 keyring = { workspace = true }
 liblzma = { workspace = true }
@@ -48,6 +49,9 @@ nix = { workspace = true, features = ["fs", "user"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true }
+# Builds the named-pipe security descriptor from its SDDL string safely (the
+# audit-log string form), without an `unsafe` FFI call.
+widestring = "1"
 
 [dev-dependencies]
 tempfile = { workspace = true }

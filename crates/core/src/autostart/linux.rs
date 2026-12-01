@@ -20,6 +20,8 @@ use super::backend::{
 use super::consts;
 use super::error::{AutostartError, AutostartResult};
 
+pub mod upgrade;
+
 /// `systemd --user` unit under `$XDG_CONFIG_HOME/systemd/user/`.
 pub struct LinuxBackend {
     unit_path: PathBuf,
@@ -93,6 +95,30 @@ impl LinuxBackend {
             })
         }
     }
+
+    /// Runs `systemctl --user daemon-reload`, for the unit-refresh path.
+    pub(super) fn reload_daemon(&self) -> AutostartResult<()> {
+        self.systemctl(&["daemon-reload"])
+    }
+
+    /// Whether the user manager positively says the login unit is stopped, so no
+    /// process is left in it (it keeps running servers after the app exited,
+    /// because the unit sets `RemainAfterExit=yes`).
+    ///
+    /// Only `inactive` and `failed` count. Everything else answers `false`: a
+    /// unit that is active, starting or stopping, and every case where the
+    /// manager cannot be asked (no user bus in the caller's environment, a failed
+    /// call, unexpected output). Keeping a file that could have gone costs a
+    /// disabled leftover; removing one that was needed costs the servers their
+    /// clean shutdown.
+    fn unit_is_stopped(&self) -> bool {
+        let args = ["--user", "is-active", consts::SYSTEMD_UNIT_ARG].map(str::to_owned);
+        // `is-active` exits non-zero for a stopped unit, so the word it prints is
+        // the answer and the exit code is not.
+        self.runner
+            .run(consts::SYSTEMCTL, &args)
+            .is_ok_and(|output| matches!(output.stdout.trim(), "inactive" | "failed"))
+    }
 }
 
 impl AutostartBackend for LinuxBackend {
@@ -140,7 +166,17 @@ impl AutostartBackend for LinuxBackend {
             for wants_dir in &self.wants_dirs {
                 remove_wants_symlink(wants_dir, &self.unit_path);
             }
-            remove_if_present(&self.unit_path)?;
+            // Removing the unit *file* while the unit is still running makes
+            // systemd drop its knowledge of the cgroup (`LoadState=not-found`) on
+            // its next reload, so ending the user session then SIGKILLs the
+            // servers still inside it instead of SIGTERMing them. The `.wants`
+            // symlink above is what actually stops the next login, so the file
+            // stays unless the unit is known to be stopped (a leftover file is
+            // reported disabled by `status`, which counts the symlink, and the
+            // next `enable` rewrites it).
+            if self.unit_is_stopped() {
+                remove_if_present(&self.unit_path)?;
+            }
             let _ = self.systemctl(&["daemon-reload"]);
         }
         remove_if_present(&self.desktop_path)?;
@@ -179,6 +215,13 @@ impl AutostartBackend for LinuxBackend {
         };
         Ok(LoginItemStatus { enabled, location })
     }
+
+    fn refresh_existing(
+        &self,
+        item: &LoginItem,
+    ) -> AutostartResult<super::backend::UpgradeOutcome> {
+        self.refresh_existing_impl(item)
+    }
 }
 
 impl LinuxBackend {
@@ -207,20 +250,11 @@ impl LinuxBackend {
         // exists. Window managers without systemd session integration (plain
         // i3/sway) never activate that target, so on those the XDG `.desktop`
         // fallback is the portable mechanism; see docs/architecture/autostart.md.
-        let body = format!(
-            "[Unit]\n\
-             Description=DBLocal local database manager\n\
-             After=graphical-session.target\n\
-             PartOf=graphical-session.target\n\
-             \n\
-             [Service]\n\
-             Type=simple\n\
-             ExecStart={exec}\n\
-             Restart=no\n\
-             \n\
-             [Install]\n\
-             WantedBy=graphical-session.target\n"
-        );
+        //
+        // The `[Service]` keys keep the database servers in the unit's cgroup
+        // alive across the app's exit and stop them cleanly; each one is
+        // explained on `upgrade::current_unit_body`.
+        let body = super::linux::upgrade::current_unit_body(&exec);
         write_file(&self.unit_path, &body)
     }
 
@@ -381,380 +415,4 @@ fn display(path: &Path) -> String {
 // symlinks and `/`-rooted XDG paths. Windows has neither, so its filesystem
 // tests cannot assert anything true there and are only built on unix.
 #[cfg(all(test, unix))]
-mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
-
-    use std::collections::HashMap;
-    use std::sync::Mutex;
-
-    use super::*;
-    use crate::autostart::backend::CommandOutput;
-    use tempfile::tempdir;
-
-    /// Records every helper call and answers from a scripted table.
-    struct FakeRunner {
-        answers: Mutex<HashMap<String, CommandOutput>>,
-        calls: Mutex<Vec<(String, Vec<String>)>>,
-    }
-
-    impl FakeRunner {
-        fn new() -> Self {
-            Self {
-                answers: Mutex::new(HashMap::new()),
-                calls: Mutex::new(Vec::new()),
-            }
-        }
-
-        fn with(self, key: &str, output: CommandOutput) -> Self {
-            self.answers
-                .lock()
-                .expect("lock")
-                .insert(key.to_owned(), output);
-            self
-        }
-
-        fn calls(&self) -> Vec<(String, Vec<String>)> {
-            self.calls.lock().expect("lock").clone()
-        }
-    }
-
-    impl CommandRunner for FakeRunner {
-        fn run(&self, program: &str, args: &[String]) -> AutostartResult<CommandOutput> {
-            self.calls
-                .lock()
-                .expect("lock")
-                .push((program.to_owned(), args.to_vec()));
-            let key = format!("{program} {}", args.join(" "));
-            let answer = self.answers.lock().expect("lock").get(&key).cloned();
-            Ok(answer.unwrap_or_else(|| CommandOutput {
-                code: 1,
-                stdout: String::new(),
-                stderr: "not scripted".to_owned(),
-            }))
-        }
-    }
-
-    fn item(dir: &Path) -> LoginItem {
-        LoginItem::for_exe(dir.join("Application Support").join("dblocal")).expect("item")
-    }
-
-    #[test]
-    fn systemd_present_writes_a_unit_and_enables_it() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let runner = Arc::new(
-            FakeRunner::new()
-                .with("systemctl --user show-environment", CommandOutput::ok())
-                .with("systemctl --user daemon-reload", CommandOutput::ok())
-                .with(
-                    "systemctl --user enable dblocal.service",
-                    CommandOutput::ok(),
-                ),
-        );
-        let backend = LinuxBackend::new(dir.path(), &config, runner.clone());
-        let status = backend.enable(&item(dir.path())).expect("enable");
-        assert!(status.enabled);
-        assert_eq!(status.location, backend.unit_path());
-
-        let body = fs::read_to_string(backend.unit_path()).expect("unit written");
-        assert!(body.contains("[Service]"));
-        // D3: the unit binds to the graphical session, not default.target.
-        assert!(body.contains("WantedBy=graphical-session.target"));
-        assert!(body.contains("After=graphical-session.target"));
-        assert!(body.contains("PartOf=graphical-session.target"));
-        assert!(!body.contains("default.target"));
-        assert!(
-            body.contains("ExecStart=\""),
-            "the exec line must be quoted: {body}"
-        );
-        assert!(body.contains("Application Support"), "path kept: {body}");
-        assert!(body.contains("--autostart"), "flag kept: {body}");
-        let calls = runner.calls();
-        assert!(
-            calls
-                .iter()
-                .any(|(p, a)| p == "systemctl" && a.join(" ") == "--user enable dblocal.service"),
-            "enable was never called: {calls:?}"
-        );
-    }
-
-    #[test]
-    fn a_path_with_spaces_is_quoted_inside_the_unit() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let runner = Arc::new(
-            FakeRunner::new()
-                .with("systemctl --user show-environment", CommandOutput::ok())
-                .with("systemctl --user daemon-reload", CommandOutput::ok())
-                .with(
-                    "systemctl --user enable dblocal.service",
-                    CommandOutput::ok(),
-                ),
-        );
-        let backend = LinuxBackend::new(dir.path(), &config, runner);
-        backend.enable(&item(dir.path())).expect("enable");
-        let body = fs::read_to_string(backend.unit_path()).expect("unit");
-        let exec = body
-            .lines()
-            .find(|line| line.starts_with("ExecStart="))
-            .expect("exec line");
-        assert_eq!(
-            exec,
-            format!(
-                "ExecStart=\"{}/Application Support/dblocal\" \"--autostart\"",
-                dir.path().display()
-            )
-        );
-    }
-
-    #[test]
-    fn no_user_systemd_falls_back_to_a_desktop_entry() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let runner = Arc::new(FakeRunner::new());
-        let backend = LinuxBackend::new(dir.path(), &config, runner.clone());
-        let status = backend.enable(&item(dir.path())).expect("enable");
-        assert!(status.enabled);
-        assert_eq!(status.location, backend.desktop_path());
-        assert!(!backend.unit_path().exists(), "no unit without systemd");
-        let body = fs::read_to_string(backend.desktop_path()).expect("desktop written");
-        assert!(body.contains("[Desktop Entry]"));
-        assert!(body.contains("X-GNOME-Autostart-enabled=true"));
-        assert!(body.contains("--autostart"));
-        let systemctl_calls: Vec<_> = runner
-            .calls()
-            .into_iter()
-            .filter(|(program, _)| program == "systemctl")
-            .collect();
-        assert!(
-            systemctl_calls
-                .iter()
-                .all(|(_, args)| args.first().map(String::as_str) == Some("--user")),
-            "without a manager only the --user probe may run: {systemctl_calls:?}"
-        );
-    }
-
-    #[test]
-    fn a_percent_in_the_exec_is_escaped_for_the_desktop_entry() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let backend = LinuxBackend::new(dir.path(), &config, Arc::new(FakeRunner::new()));
-        let exe = dir.path().join("100% local").join("dblocal");
-        let item = LoginItem::for_exe(exe).expect("item");
-        backend.enable(&item).expect("enable");
-        let body = fs::read_to_string(backend.desktop_path()).expect("desktop");
-        assert!(
-            body.contains("100%% local"),
-            "a literal % must be escaped: {body}"
-        );
-    }
-
-    #[test]
-    fn disable_removes_the_unit_the_wants_link_and_the_desktop_file() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let runner = Arc::new(
-            FakeRunner::new()
-                .with("systemctl --user show-environment", CommandOutput::ok())
-                .with("systemctl --user daemon-reload", CommandOutput::ok())
-                .with(
-                    "systemctl --user enable dblocal.service",
-                    CommandOutput::ok(),
-                ),
-        );
-        let backend = LinuxBackend::new(dir.path(), &config, runner);
-        backend.enable(&item(dir.path())).expect("enable");
-        // Simulate the symlink systemd would create under the graphical session.
-        let wants_dir = backend.wants_dir().to_path_buf();
-        fs::create_dir_all(&wants_dir).expect("wants dir");
-        let link = wants_dir.join(consts::SYSTEMD_UNIT_FILE);
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(backend.unit_path(), &link).expect("symlink");
-        let stray = wants_dir.join("unrelated.service");
-        #[cfg(unix)]
-        std::os::unix::fs::symlink("/tmp/other.service", &stray).expect("symlink");
-
-        let status = backend.disable().expect("disable");
-        assert!(!status.enabled);
-        assert!(!backend.unit_path().exists(), "unit left behind");
-        assert!(!link.exists(), "wants symlink left behind");
-        assert!(
-            fs::symlink_metadata(&stray).is_ok(),
-            "an unrelated wants entry must survive"
-        );
-    }
-
-    #[test]
-    fn disable_is_idempotent() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let backend = LinuxBackend::new(dir.path(), &config, Arc::new(FakeRunner::new()));
-        let first = backend.disable().expect("first disable");
-        let second = backend.disable().expect("second disable");
-        assert!(!first.enabled);
-        assert!(!second.enabled);
-        assert!(!backend.unit_path().exists());
-        assert!(!backend.desktop_path().exists());
-    }
-
-    #[test]
-    fn status_reports_the_mechanism_in_use() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let backend = LinuxBackend::new(dir.path(), &config, Arc::new(FakeRunner::new()));
-        assert!(!backend.status().expect("status").enabled);
-        backend.enable(&item(dir.path())).expect("enable");
-        let status = backend.status().expect("status");
-        assert!(status.enabled);
-        assert_eq!(status.location, backend.desktop_path());
-    }
-
-    #[test]
-    fn enable_removes_a_stale_desktop_entry_once_systemd_is_used() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        // First write the fallback, then enable again with systemd available.
-        let fallback = LinuxBackend::new(dir.path(), &config, Arc::new(FakeRunner::new()));
-        fallback.enable(&item(dir.path())).expect("fallback enable");
-        assert!(fallback.desktop_path().exists());
-
-        let runner = Arc::new(
-            FakeRunner::new()
-                .with("systemctl --user show-environment", CommandOutput::ok())
-                .with("systemctl --user daemon-reload", CommandOutput::ok())
-                .with(
-                    "systemctl --user enable dblocal.service",
-                    CommandOutput::ok(),
-                ),
-        );
-        let systemd = LinuxBackend::new(dir.path(), &config, runner);
-        systemd.enable(&item(dir.path())).expect("systemd enable");
-        assert!(systemd.unit_path().exists());
-        assert!(
-            !systemd.desktop_path().exists(),
-            "a stale fallback would start the app twice"
-        );
-    }
-
-    #[test]
-    fn a_failing_enable_command_is_reported() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let runner = Arc::new(
-            FakeRunner::new()
-                .with("systemctl --user show-environment", CommandOutput::ok())
-                .with("systemctl --user daemon-reload", CommandOutput::ok())
-                .with(
-                    "systemctl --user enable dblocal.service",
-                    CommandOutput {
-                        code: 1,
-                        stdout: String::new(),
-                        stderr: "Failed to connect to bus".to_owned(),
-                    },
-                ),
-        );
-        let backend = LinuxBackend::new(dir.path(), &config, runner);
-        let err = backend.enable(&item(dir.path())).expect_err("must fail");
-        assert_eq!(err.code(), super::super::error::CODE_COMMAND_FAILED);
-    }
-
-    #[test]
-    fn a_failed_enable_rolls_back_a_newly_written_unit() {
-        // D2: the failing `enable` must not leave a unit file behind, or
-        // `status` would claim the login item exists.
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let runner = Arc::new(
-            FakeRunner::new()
-                .with("systemctl --user show-environment", CommandOutput::ok())
-                .with("systemctl --user daemon-reload", CommandOutput::ok())
-                .with(
-                    "systemctl --user enable dblocal.service",
-                    CommandOutput {
-                        code: 1,
-                        stdout: String::new(),
-                        stderr: "Failed to connect to bus".to_owned(),
-                    },
-                ),
-        );
-        let backend = LinuxBackend::new(dir.path(), &config, runner);
-        let _ = backend.enable(&item(dir.path())).expect_err("must fail");
-        assert!(
-            !backend.unit_path().exists(),
-            "a failed enable left the unit behind"
-        );
-        assert!(
-            !backend.status().expect("status").enabled,
-            "status must not report enabled after a failed enable"
-        );
-    }
-
-    #[test]
-    fn a_failed_enable_restores_a_previously_present_unit() {
-        // D2: if a unit already existed (an earlier good enable), a later failed
-        // enable restores its content instead of deleting it.
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let backend = LinuxBackend::new(dir.path(), &config, Arc::new(FakeRunner::new()));
-        fs::create_dir_all(backend.unit_path().parent().expect("parent")).expect("dir");
-        let previous = "[Unit]\nDescription=previous\n";
-        fs::write(backend.unit_path(), previous).expect("seed unit");
-
-        let runner = Arc::new(
-            FakeRunner::new()
-                .with("systemctl --user show-environment", CommandOutput::ok())
-                .with("systemctl --user daemon-reload", CommandOutput::ok())
-                .with(
-                    "systemctl --user enable dblocal.service",
-                    CommandOutput {
-                        code: 1,
-                        stdout: String::new(),
-                        stderr: "Failed to connect to bus".to_owned(),
-                    },
-                ),
-        );
-        let failing = LinuxBackend::new(dir.path(), &config, runner);
-        let _ = failing.enable(&item(dir.path())).expect_err("must fail");
-        let restored = fs::read_to_string(failing.unit_path()).expect("unit restored");
-        assert_eq!(restored, previous, "the previous unit content must return");
-    }
-
-    #[test]
-    fn status_is_not_enabled_for_a_unit_without_a_wants_symlink() {
-        // D2: a bare unit file (left by a crash or a hand copy) is not enabled.
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let backend = LinuxBackend::new(dir.path(), &config, Arc::new(FakeRunner::new()));
-        fs::create_dir_all(backend.unit_path().parent().expect("parent")).expect("dir");
-        fs::write(backend.unit_path(), "[Unit]\n").expect("unit file");
-        let status = backend.status().expect("status");
-        assert!(
-            !status.enabled,
-            "a unit without a wants symlink is not enabled"
-        );
-        assert_eq!(status.location, backend.unit_path());
-    }
-
-    #[test]
-    fn status_is_enabled_when_the_wants_symlink_exists() {
-        let dir = tempdir().expect("tempdir");
-        let config = dir.path().join("config");
-        let backend = LinuxBackend::new(dir.path(), &config, Arc::new(FakeRunner::new()));
-        fs::create_dir_all(backend.unit_path().parent().expect("parent")).expect("dir");
-        fs::write(backend.unit_path(), "[Unit]\n").expect("unit file");
-        let wants = backend.wants_dir().to_path_buf();
-        fs::create_dir_all(&wants).expect("wants");
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(backend.unit_path(), wants.join(consts::SYSTEMD_UNIT_FILE))
-            .expect("symlink");
-        let status = backend.status().expect("status");
-        assert!(status.enabled);
-        assert_eq!(status.location, backend.unit_path());
-    }
-
-    #[test]
-    fn relative_executables_are_refused() {
-        let err = LoginItem::for_exe("dblocal").expect_err("relative path");
-        assert_eq!(err.code(), super::super::error::CODE_INVALID_EXE);
-    }
-}
+mod tests;
