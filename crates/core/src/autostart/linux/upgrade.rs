@@ -197,7 +197,7 @@ fn previous_unit_bodies(exec: &str) -> Vec<String> {
     ]
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 

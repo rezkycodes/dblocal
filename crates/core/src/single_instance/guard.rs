@@ -50,9 +50,9 @@ use super::LOCK_FILE;
 use super::SOCKET_FILE;
 use super::error::SingleInstanceError;
 use super::policy;
-#[cfg(unix)]
-use super::protocol::RECEIVE_TIMEOUT;
-use super::protocol::{MAX_MESSAGE_BYTES, POLL_INTERVAL, SHOW_REQUEST_TIMEOUT, ShowRequest};
+use super::protocol::{
+    MAX_MESSAGE_BYTES, POLL_INTERVAL, RECEIVE_TIMEOUT, SHOW_REQUEST_TIMEOUT, ShowRequest,
+};
 use crate::paths::DblPaths;
 
 /// How long a restart relaunch waits for its exiting parent to release the lock.
