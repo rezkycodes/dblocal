@@ -19,8 +19,7 @@ use std::sync::Arc;
 
 use dblocal_core::paths::DblPaths;
 use dblocal_core::single_instance::{
-    self, ACCEPT_BACKOFF, AcceptOutcome, AppGuard, AppGuardOutcome, ShowRequest,
-    SingleInstanceError,
+    self, AppGuard, AppGuardOutcome, ShowRequest, SingleInstanceError,
 };
 
 /// What [`run_guarded`] decided for this launch.
@@ -152,7 +151,7 @@ pub fn run_guarded_at(ipc_dir: &std::path::Path, restart: bool, show: ShowPolicy
 
 fn decide(outcome: AppGuardOutcome, ipc_dir: &std::path::Path, show: ShowPolicy) -> GuardDecision {
     match outcome {
-        AppGuardOutcome::Primary(guard) => GuardDecision::Primary(start_serving(guard)),
+        AppGuardOutcome::Primary(guard) => GuardDecision::Primary(start_serving(*guard)),
         AppGuardOutcome::AlreadyRunning { .. } => handoff(ipc_dir, show),
     }
 }
@@ -197,29 +196,12 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
         builder
             .spawn(move || {
                 // The request is not secret; the sender's version is only used for
-                // the "restart required" notice.
-                loop {
-                    match listener.accept_request() {
-                        Ok(AcceptOutcome::Served(Some(request))) => {
-                            if tx.send(request).is_err() {
-                                break;
-                            }
-                        }
-                        Ok(AcceptOutcome::Served(None)) => {
-                            // A bad peer was answered and ignored: keep serving.
-                        }
-                        Ok(AcceptOutcome::Transient) => {
-                            // No client was waiting or the call was interrupted:
-                            // pause briefly so a permanently failing accept does
-                            // not spin the CPU, then keep serving.
-                            std::thread::sleep(ACCEPT_BACKOFF);
-                        }
-                        Err(err) => {
-                            tracing::warn!("single-instance listener stopped: {err}");
-                            break;
-                        }
-                    }
-                }
+                // the "restart required" notice. Each peer is served on its own
+                // thread inside `serve_forever`, so the channel never waits on a
+                // silent client; this thread only forwards the decoded request.
+                listener.serve_forever(move |request| {
+                    let _ = tx.send(request);
+                });
             })
             .map_err(|err| tracing::warn!("could not start the show listener thread: {err}"))
             .ok()
@@ -231,7 +213,7 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
     })
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
@@ -339,25 +321,49 @@ mod tests {
     }
 
     /// Connects to the home's channel and sends `bytes`, then closes.
+    #[cfg(unix)]
     fn poke(dir: &std::path::Path, bytes: &[u8]) {
-        use interprocess::local_socket::ToNsName as _;
-        use interprocess::os::unix::local_socket::AbstractNsUdSocket;
+        use interprocess::local_socket::ToFsName as _;
         use std::io::Write as _;
-        let home = dir.parent().expect("home");
-        let name = dblocal_core::single_instance::abstract_name_from_key(
-            &dblocal_core::single_instance::home_key(home),
-        );
-        let ns = name
-            .to_ns_name::<AbstractNsUdSocket>()
-            .expect("abstract name");
+        let sock = dir.join(dblocal_core::single_instance::socket_name());
         let mut stream = interprocess::local_socket::ConnectOptions::new()
-            .name(ns)
+            .name(
+                sock.as_path()
+                    .to_fs_name::<interprocess::local_socket::GenericFilePath>()
+                    .expect("socket path"),
+            )
             .connect_sync()
             .expect("connect to the channel");
         if !bytes.is_empty() {
             let _ = stream.write_all(bytes);
         }
         // Dropping closes; for the empty case that is the whole point.
+        drop(stream);
+    }
+
+    /// The Windows pipe variant of [`poke`], over the same derived name the app
+    /// binds.
+    #[cfg(windows)]
+    fn poke(dir: &std::path::Path, bytes: &[u8]) {
+        use interprocess::local_socket::{GenericNamespaced, ToNsName as _};
+        use std::io::Write as _;
+        let home = dir.parent().expect("home");
+        let name = format!(
+            "{}-{}",
+            dblocal_core::single_instance::PIPE_PREFIX,
+            dblocal_core::single_instance::home_key(home)
+        );
+        let mut stream = interprocess::local_socket::ConnectOptions::new()
+            .name(
+                name.as_str()
+                    .to_ns_name::<GenericNamespaced>()
+                    .expect("pipe name"),
+            )
+            .connect_sync()
+            .expect("connect to the channel");
+        if !bytes.is_empty() {
+            let _ = stream.write_all(bytes);
+        }
         drop(stream);
     }
 }
