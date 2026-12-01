@@ -158,7 +158,7 @@ pub(super) fn current_unit_body(exec: &str) -> String {
     )
 }
 
-/// Whether `existing` is a body an earlier build of this product wrote for the
+/// Whether `existing` is a body a released build of this product wrote for the
 /// same `exec`.
 ///
 /// Each candidate is an exact template (with `exec` substituted), so a unit a
@@ -169,64 +169,26 @@ fn is_recognised_previous_body(existing: &str, exec: &str) -> bool {
         .any(|candidate| candidate == existing)
 }
 
-/// The exact bodies earlier builds wrote (oldest first), with `exec`
-/// substituted, against which [`is_recognised_previous_body`] compares.
+/// The bodies released builds wrote, with `exec` substituted, against which
+/// [`is_recognised_previous_body`] compares.
 ///
-/// Only real shipped templates belong here; formatting differs only by the
-/// lines that the fix added or changed.
+/// Every release up to 0.4.4 wrote the same one. Only shipped templates belong
+/// here.
 fn previous_unit_bodies(exec: &str) -> Vec<String> {
-    vec![
-        // First shipped shape (before the graphical-session binding, D3): a plain
-        // `default.target` unit with `Type=simple` and default exit/kill.
-        format!(
-            "[Unit]\n\
-             Description=DBLocal local database manager\n\
-             \n\
-             [Service]\n\
-             Type=simple\n\
-             ExecStart={exec}\n\
-             Restart=no\n\
-             \n\
-             [Install]\n\
-             WantedBy=default.target\n"
-        ),
-        // Round 1 shape: bound to the graphical session but still default exit and
-        // kill behaviour (the defect round 3 aimed at).
-        format!(
-            "[Unit]\n\
-             Description=DBLocal local database manager\n\
-             After=graphical-session.target\n\
-             PartOf=graphical-session.target\n\
-             \n\
-             [Service]\n\
-             Type=simple\n\
-             ExecStart={exec}\n\
-             Restart=no\n\
-             \n\
-             [Install]\n\
-             WantedBy=graphical-session.target\n"
-        ),
-        // Round 3 shape: `ExitType=cgroup` + `KillMode=mixed`. It kept the unit
-        // active but `mixed` SIGKILLed every server on a stop, and systemd 249
-        // ignores `ExitType=` so a quit still took them down there. A unit a user
-        // never saw can only be one of these shipped bodies, so it is replaced.
-        format!(
-            "[Unit]\n\
-             Description=DBLocal local database manager\n\
-             After=graphical-session.target\n\
-             PartOf=graphical-session.target\n\
-             \n\
-             [Service]\n\
-             Type=simple\n\
-             ExitType=cgroup\n\
-             KillMode=mixed\n\
-             ExecStart={exec}\n\
-             Restart=no\n\
-             \n\
-             [Install]\n\
-             WantedBy=graphical-session.target\n"
-        ),
-    ]
+    vec![format!(
+        "[Unit]\n\
+         Description=DBLocal local database manager\n\
+         After=graphical-session.target\n\
+         PartOf=graphical-session.target\n\
+         \n\
+         [Service]\n\
+         Type=simple\n\
+         ExecStart={exec}\n\
+         Restart=no\n\
+         \n\
+         [Install]\n\
+         WantedBy=graphical-session.target\n"
+    )]
 }
 
 #[cfg(all(test, unix))]
@@ -311,13 +273,34 @@ mod tests {
         current_unit_body(&exec)
     }
 
+    /// The body every release up to 0.4.4 wrote for `dir`'s item, spelled out
+    /// here so that a slip in the pinned template fails a test.
+    fn released_body(dir: &std::path::Path) -> String {
+        let exec = super::super::systemd_exec_line(&item(dir)).expect("exec");
+        [
+            "[Unit]",
+            "Description=DBLocal local database manager",
+            "After=graphical-session.target",
+            "PartOf=graphical-session.target",
+            "",
+            "[Service]",
+            "Type=simple",
+            &format!("ExecStart={exec}"),
+            "Restart=no",
+            "",
+            "[Install]",
+            "WantedBy=graphical-session.target",
+            "",
+        ]
+        .join("\n")
+    }
+
     #[test]
-    fn an_earlier_round1_body_is_upgraded_to_the_current_one() {
+    fn the_released_body_is_upgraded_to_the_current_one() {
         let dir = tempdir().expect("tempdir");
-        let exec = super::super::systemd_exec_line(&item(dir.path())).expect("exec");
-        let round1 = previous_unit_bodies(&exec)[1].clone();
-        assert!(!round1.contains("RemainAfterExit"));
-        let backend = enabled_with(dir.path(), &round1);
+        let released = released_body(dir.path());
+        assert!(!released.contains("RemainAfterExit"));
+        let backend = enabled_with(dir.path(), &released);
 
         let refresh = backend
             .refresh_existing_unit(&item(dir.path()))
@@ -328,40 +311,6 @@ mod tests {
         let body = fs::read_to_string(backend.unit_path()).expect("unit");
         assert_eq!(body, current_body(dir.path()));
         assert!(body.contains("RemainAfterExit=yes"));
-    }
-
-    #[test]
-    fn the_round3_body_is_upgraded_to_the_current_one() {
-        // A unit left by the round-3 build (`ExitType=cgroup` + `KillMode=mixed`)
-        // must reach the fixed body without the user toggling autostart.
-        let dir = tempdir().expect("tempdir");
-        let exec = super::super::systemd_exec_line(&item(dir.path())).expect("exec");
-        let round3 = previous_unit_bodies(&exec)[2].clone();
-        assert!(round3.contains("KillMode=mixed"));
-        let backend = enabled_with(dir.path(), &round3);
-
-        let refresh = backend
-            .refresh_existing_unit(&item(dir.path()))
-            .expect("refresh");
-        assert_eq!(refresh, UnitRefresh::Upgraded);
-        let body = fs::read_to_string(backend.unit_path()).expect("unit");
-        assert!(body.contains("RemainAfterExit=yes"));
-        assert!(!body.contains("KillMode=mixed"));
-    }
-
-    #[test]
-    fn the_original_default_target_body_is_upgraded() {
-        let dir = tempdir().expect("tempdir");
-        let exec = super::super::systemd_exec_line(&item(dir.path())).expect("exec");
-        let oldest = previous_unit_bodies(&exec)[0].clone();
-        assert!(oldest.contains("WantedBy=default.target"));
-        let backend = enabled_with(dir.path(), &oldest);
-        let refresh = backend
-            .refresh_existing_unit(&item(dir.path()))
-            .expect("refresh");
-        assert_eq!(refresh, UnitRefresh::Upgraded);
-        let body = fs::read_to_string(backend.unit_path()).expect("unit");
-        assert!(body.contains("WantedBy=graphical-session.target"));
     }
 
     #[test]
@@ -383,11 +332,10 @@ mod tests {
     #[test]
     fn a_hand_edited_unit_is_left_alone_and_reported() {
         let dir = tempdir().expect("tempdir");
-        let exec = super::super::systemd_exec_line(&item(dir.path())).expect("exec");
-        let round1 = previous_unit_bodies(&exec)[1].clone();
+        let released = released_body(dir.path());
         // One extra directive the user added: no longer a known body.
-        let edited = round1.replace("Restart=no\n", "Restart=no\nNice=5\n");
-        assert_ne!(edited, round1);
+        let edited = released.replace("Restart=no\n", "Restart=no\nNice=5\n");
+        assert_ne!(edited, released);
         let backend = enabled_with(dir.path(), &edited);
 
         let refresh = backend
@@ -406,14 +354,13 @@ mod tests {
 
         // Upgraded: the trait path writes the body and runs `daemon-reload`.
         let dir = tempdir().expect("tempdir");
-        let exec = super::super::systemd_exec_line(&item(dir.path())).expect("exec");
-        let round1 = previous_unit_bodies(&exec)[1].clone();
+        let released = released_body(dir.path());
         // A runner that records calls so we can prove the reload happened.
         let calls = Arc::new(Mutex::new(Vec::<String>::new()));
         let recording = RecordingRunner::new(calls.clone());
         let backend = backend_with_runner(dir.path(), Arc::new(recording));
         backend.enable(&item(dir.path())).expect("enable");
-        fs::write(backend.unit_path(), &round1).expect("seed");
+        fs::write(backend.unit_path(), &released).expect("seed");
         install_wants(&backend);
         let outcome = backend
             .refresh_existing(&item(dir.path()))
@@ -507,18 +454,17 @@ mod tests {
     #[test]
     fn a_unit_with_no_wants_symlink_is_not_enabled_so_not_refreshed() {
         let dir = tempdir().expect("tempdir");
-        let exec = super::super::systemd_exec_line(&item(dir.path())).expect("exec");
-        let round1 = previous_unit_bodies(&exec)[1].clone();
+        let released = released_body(dir.path());
         let backend = backend(dir.path(), Arc::new(FakeRunner::new()));
         fs::create_dir_all(backend.unit_path().parent().expect("parent")).expect("dir");
-        fs::write(backend.unit_path(), &round1).expect("bare unit");
+        fs::write(backend.unit_path(), &released).expect("bare unit");
         let refresh = backend
             .refresh_existing_unit(&item(dir.path()))
             .expect("refresh");
         assert_eq!(refresh, UnitRefresh::NotEnabled);
         assert_eq!(
             fs::read_to_string(backend.unit_path()).expect("unit"),
-            round1,
+            released,
             "a bare unit file is not an enabled item and must not be rewritten"
         );
     }

@@ -180,7 +180,7 @@ pub fn run_autostart_with_service_guarded(
 }
 
 /// Rewrites this user's existing login item with the current body, if it is one
-/// this product wrote and an older build left it outdated (round-3 fix).
+/// this product wrote and an older build left it outdated.
 ///
 /// This runs once per app start on a background thread, because it may spawn
 /// `systemctl --user`; the GUI never waits on it and a failure is only logged.

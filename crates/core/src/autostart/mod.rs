@@ -95,12 +95,13 @@ pub fn host_backend(runner: Arc<dyn CommandRunner>) -> AutostartResult<Box<dyn A
 /// Refreshes this user's existing login item with the running binary, if it is
 /// one this product wrote and an older build left it outdated.
 ///
-/// This is the automatic half of the round-3 fix: a login item enabled by an
-/// older version keeps that version's unit body (which let a quit take the
-/// database servers down). The first time the *new* binary runs — a normal GUI
-/// launch, or the login pass — this rewrites only a known outdated body,
-/// reloads the user daemon, and never creates or enables anything. Any other
-/// state (not enabled, already current, foreign body) is a no-op result.
+/// A login item enabled by an older version keeps that version's unit body
+/// (which let a quit take the database servers down), so the fix has to reach
+/// it without the user toggling autostart. The first time the *new* binary runs
+/// — a normal GUI launch, or the login pass — this rewrites only a known
+/// outdated body, reloads the user daemon, and never creates or enables
+/// anything. Any other state (not enabled, already current, foreign body) is a
+/// no-op result.
 ///
 /// It resolves the executable through the same path a normal `autostart enable`
 /// uses (so an AppImage points at its real file), and it reports a typed error

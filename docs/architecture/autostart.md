@@ -76,7 +76,7 @@ created: the unit, its `.wants` symlink in either target (only a symlink whose
 target is our unit, never a neighbour), the desktop entry, the plist, or the
 `Run` value. It is idempotent: removing an absent item is a success.
 
-One Linux exception (round 4): the `.wants` symlink is always removed (that is
+One Linux exception: the `.wants` symlink is always removed (that is
 what stops the next login), but the unit **file** is removed only when
 `systemctl --user is-active` says `inactive` or `failed`. Otherwise it is kept:
 while the unit is active, starting or stopping, and also when the manager cannot
@@ -400,7 +400,7 @@ pop the window**; it asks the running app to run its flagged-instance pass
 running app owns every engine it starts and the login item stays short-lived. The
 headless login pass (no display) is unchanged and does not take the lock.
 
-## Keeping the servers alive across the app's exit (round 4)
+## Keeping the servers alive across the app's exit
 
 A login-started app runs **inside its unit's cgroup**. With a plain `Type=simple`
 unit the moment the main process exits systemd considers the unit finished and,
@@ -412,17 +412,16 @@ cgroup and then SIGKILLs whatever does not exit promptly. That took down:
 - a login-started app's in-app-update restart, because the relaunched child was in
   the same cgroup.
 
-Round 3 tried to fix this with `ExitType=cgroup` + `KillMode=mixed`. Both were
-wrong:
+`ExitType=cgroup` + `KillMode=mixed` looks like the fix and is not one:
 
 - **`KillMode=mixed` sends SIGTERM to the main process only** and SIGKILLs every
   other process in the cgroup. So `systemctl --user stop`, logout and shutdown
-  hard-killed the servers — worse than 0.4.4 for the stop path.
+  would hard-kill the servers — worse than 0.4.4 for the stop path.
 - **`ExitType=` is a systemd v250+ key.** On 249 (Ubuntu 22.04, supported) it is an
-  unknown key that is logged and ignored, so `ExitType` stayed `main` and even a
-  quit killed the servers there.
+  unknown key that is logged and ignored, so `ExitType` stays `main` and even a
+  quit kills the servers there.
 
-The current body fixes both without changing what a quit does:
+The body therefore relies on `RemainAfterExit=` and keeps the default stop path:
 
 ```ini
 [Service]
@@ -478,10 +477,9 @@ calls `autostart::refresh_host_login_item`, which rewrites the observed unit
 **only** when all of these hold:
 
 - the item is enabled (a `.wants` symlink points at our unit);
-- the body on disk is byte-identical to a body a shipped build wrote (the three
-  historical templates — the oldest `default.target` unit, the round-1
-  graphical-session unit, and the round-3 `ExitType`/`KillMode=mixed` unit — are
-  pinned in `autostart/linux/upgrade.rs`);
+- the body on disk is byte-identical to the body a released build wrote (every
+  release up to 0.4.4 wrote the same one; it is pinned in
+  `autostart/linux/upgrade.rs`);
 - the body differs from the current one.
 
 On a rewrite it runs `systemctl --user daemon-reload`. It **never writes a
