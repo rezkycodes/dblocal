@@ -94,9 +94,12 @@ Without `DISPLAY`/`WAYLAND_DISPLAY` (exactly a systemd user unit at boot before
   values from `consts` — never an invented number.
 - One stderr line per flagged instance: `autostart: <name> started` or
   `autostart: <name> failed to start — [DBL-xxxx] …`.
-- Exit 0 only when every flagged instance started; exit 1 otherwise. This is the
-  visible failure channel for a login item: there is no modal and no tray at
-  boot, so `systemctl --user status dblocal` (and the journal) show the failure.
+- Exit 0 only when every flagged instance started; exit 1 otherwise. There is no
+  modal and no tray at boot, so the visible failure channel is the one stderr line
+  per instance and the journal (`journalctl --user -u dblocal`). Note that the
+  unit is **not** marked `failed`: `SuccessExitStatus=1` treats the pass's exit 1
+  as an expected outcome so the unit stays active and its servers stay alive (see
+  "Keeping the servers alive"). Look at the journal lines, not the unit state.
 
 A one-line note `Autostart: the tray is unavailable; the instances keep running without a
 window.` is written once, then the process exits — but only *after* the engines
@@ -299,8 +302,8 @@ valkey: 3278370 .../valkey-server 127.0.0.1:20501
 ```
 
 The free instance is up and listening; the blocked one is `failed` with the
-`DBL-1005` port diagnosis; exit 1 so `systemctl --user status dblocal` shows the
-failure. No modal dialog.
+`DBL-1005` port diagnosis; exit 1, reported in the journal (the unit itself stays
+active because `SuccessExitStatus=1`). No modal dialog.
 
 ### D3 unit verify + what a unit really sees (real systemd user manager)
 
@@ -382,43 +385,63 @@ A GUI login launch goes through the single-instance guard with
 already owns the data home, the login item starts no second app and **does not
 pop the window**; it asks the running app to run its flagged-instance pass
 (`start_flagged_instances`) over the channel and exits 0, printing
-`GUI_ALREADY_RUNNING`. The pass runs in the app that already exists so the login
-item itself stays short-lived and starts no second window. (Before round 3 it
-also ran there because the unit's default kill behaviour would have taken any
-child the login item started with it; with `ExitType=cgroup` that is no longer
-forced, but the pass still belongs to the single running app.) The headless login
-pass (no display) is unchanged and does not take the lock.
+`GUI_ALREADY_RUNNING`. The pass runs in the app that already exists, so the single
+running app owns every engine it starts and the login item stays short-lived. The
+headless login pass (no display) is unchanged and does not take the lock.
 
-## Keeping the servers alive across the app's exit (round 3)
+## Keeping the servers alive across the app's exit (round 4)
 
-A login-started app runs **inside its unit's cgroup**. With the default
-`Type=simple` + `ExitType=main` + `KillMode=control-group`, the moment the main
-process exits systemd considers the unit finished and SIGKILLs every process
-left in the cgroup — which included the database servers the app or the headless
-pass had started (engines only call `process_group(0)`, so they stay in the
-cgroup). The same mechanism killed a login-started app's in-app-update restart:
-the relaunched child died with the parent's cgroup.
+A login-started app runs **inside its unit's cgroup**. With a plain `Type=simple`
+unit the moment the main process exits systemd considers the unit finished and,
+with the default `KillMode=control-group`, sends SIGTERM to everything left in the
+cgroup and then SIGKILLs whatever does not exit promptly. That took down:
 
-The current unit body fixes this without changing what a quit does:
+- the database servers the app or the headless login pass had started (engines
+  only call `process_group(0)`, so they stay in the unit's cgroup), and
+- a login-started app's in-app-update restart, because the relaunched child was in
+  the same cgroup.
+
+Round 3 tried to fix this with `ExitType=cgroup` + `KillMode=mixed`. Both were
+wrong:
+
+- **`KillMode=mixed` sends SIGTERM to the main process only** and SIGKILLs every
+  other process in the cgroup. So `systemctl --user stop`, logout and shutdown
+  hard-killed the servers — worse than 0.4.4 for the stop path.
+- **`ExitType=` is a systemd v250+ key.** On 249 (Ubuntu 22.04, supported) it is an
+  unknown key that is logged and ignored, so `ExitType` stayed `main` and even a
+  quit killed the servers there.
+
+The current body fixes both without changing what a quit does:
 
 ```ini
 [Service]
 Type=simple
+RemainAfterExit=yes
+SuccessExitStatus=1
 ExitType=cgroup
-KillMode=mixed
+KillMode=control-group
 ExecStart="<abs path>" "--autostart"
 Restart=no
 ```
 
-- **`ExitType=cgroup`** keeps the unit `active` until its **last** process is
-  gone, so exiting the main process no longer ends the unit or SIGKILLs what it
-  left behind. A quit therefore leaves exactly what a hand-started app leaves:
-  the servers keep running.
-- **`KillMode=mixed`** keeps the stop path correct: an explicit `systemctl --user
-  stop` (or session end) sends **SIGTERM to every process** in the cgroup and
-  SIGKILL only after `TimeoutStopSec`. `KillMode=process` alone would leave the
-  servers unattended in a stopped unit, and they would then be SIGKILLed when
-  `user@.service` ends — a clean shutdown must never become a SIGKILL.
+- **`RemainAfterExit=yes`** keeps the unit `active` after its main process exits,
+  on every supported systemd including 249. Exiting the app therefore no longer
+  ends the unit or touches what it left behind: a quit leaves exactly what a
+  hand-started app leaves — the servers keep running.
+- **`SuccessExitStatus=1`** is part of the same fix. A headless login pass that
+  starts some flagged instances and fails others exits 1; without this, that
+  non-zero main exit still finishes the unit and tears its cgroup down.
+- **`KillMode=control-group`** (the default, written out so a later edit cannot
+  silently change it) keeps the stop path correct: an explicit
+  `systemctl --user stop`, a logout or a session end sends **SIGTERM to every
+  process** in the cgroup and SIGKILLs only what outlives `TimeoutStopSec`. A
+  clean shutdown therefore never becomes a SIGKILL. `KillMode=mixed` and
+  `KillMode=process` are both excluded here.
+- **`ExitType=cgroup`** is kept for systemd 250+: there it additionally keeps the
+  unit active even when the main process dies from a signal (a panic, `SIGKILL`),
+  which `RemainAfterExit=` alone does not. On 249 it is an unknown key that
+  `systemd-analyze verify` warns about and the manager ignores; the unit still
+  works because `RemainAfterExit=yes` carries the fix.
 
 No product code assumes "unit active means the app is running": the app is
 tracked by its single-instance lock and its own process identity, and the login
@@ -432,8 +455,10 @@ calls `autostart::refresh_host_login_item`, which rewrites the observed unit
 **only** when all of these hold:
 
 - the item is enabled (a `.wants` symlink points at our unit);
-- the body on disk is byte-identical to a body a shipped build wrote (the two
-  historical templates are pinned in `autostart/linux/upgrade.rs`);
+- the body on disk is byte-identical to a body a shipped build wrote (the three
+  historical templates — the oldest `default.target` unit, the round-1
+  graphical-session unit, and the round-3 `ExitType`/`KillMode=mixed` unit — are
+  pinned in `autostart/linux/upgrade.rs`);
 - the body differs from the current one.
 
 On a rewrite it runs `systemctl --user daemon-reload`. It **never writes a
@@ -443,24 +468,26 @@ reported as `Unrecognised` (a warning on stderr); it is never overwritten. The
 same logic is exposed explicitly as `dblocal autostart refresh-unit [--json]`.
 
 **First update from 0.4.4 (unproven end-to-end).** In 0.4.4 the old code does
-the in-app restart, and it runs under the *old* unit body: the relaunched child
-is SIGKILLed with the parent's cgroup, so the app can be gone until the next
-login. On that next login the **new** binary runs, refreshes the unit, and from
-then on the restart survives. This follows from the cgroup mechanism proven with
-`review/cgroup-probe.sh` and the new body proven below, but the exact 0.4.4 →
-new transition was **not** driven end-to-end here (no released 0.4.4 binary with a
-fresh update to apply); it is marked unproven rather than claimed.
+the in-app restart under the *old* unit body: with the plain `Type=simple` body
+the relaunched child is killed with the parent's cgroup, so the app can be gone
+until the next login. On that next login the **new** binary runs, refreshes the
+unit, and from then on the restart survives. This follows from the cgroup
+mechanism proven with `review/cgroup-probe.sh` and the new body proven below, but
+the exact 0.4.4 → new transition was **not** driven end-to-end here (no released
+0.4.4 binary with a fresh update to apply); it is marked unproven rather than
+claimed.
 
 ### systemd 249 (Ubuntu 22.04)
 
-`ExitType=` was added in systemd **v250**; it does not exist in v249 (verified
-against the upstream `load-fragment-gperf.gperf.in` for v245–v250). On a v249 user
-manager the directive is unknown and ignored, leaving `ExitType=main`, so a quit
-of a login-started app still takes the servers with it there. This is stated as a
-**known, unproven-on-249 gap**, not fixed: making 22.04 safe would need a
-different mechanism (for example not running the servers in the unit's cgroup at
-all), which this round does not take on. The unit is otherwise valid on 249
-(`systemd-analyze verify` accepts it; the unknown key only logs a warning).
+`ExitType=` was added in systemd **v250**, so 249 has no such key. The fix does
+not depend on it: `RemainAfterExit=yes` and `SuccessExitStatus=1` exist on 249 and
+keep the unit active across the main process's exit, and the default
+`KillMode=control-group` still SIGTERMs the servers on a stop. This round probed
+it in a throwaway `ubuntu:22.04` container running a real systemd 249 user
+manager (see `report.md`): a quit leaves the server running, and a stop / session
+end gives it a clean SIGTERM shutdown. `systemd-analyze verify` on 249 logs
+`Unknown key name 'ExitType' in section 'Service', ignoring` and accepts the rest
+of the unit; the key only adds hardening on 250+.
 
 ### XDG `.desktop` fallback, macOS and Windows
 

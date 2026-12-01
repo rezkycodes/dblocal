@@ -96,8 +96,8 @@ derived from the **canonical** home path).
   no second app and pops no window, and asks the running app to run the
   flagged-instance pass (`start_flagged_instances`) **without a window**. The
   login item stays short-lived and hands the work to the single running app (see
-  `docs/architecture/autostart.md` for the systemd `ExitType=cgroup` unit that
-  keeps the servers alive across the app's exit).
+  `docs/architecture/autostart.md` for the systemd unit's `RemainAfterExit=yes`,
+  which keeps the servers alive across the app's exit).
 - **CLI subcommands, `dblocal --apply-update` and a headless (`DBLOCAL_GUI_HEADLESS`)
   or demo GUI never take the lock**, so `dblocal list`, `start`, `update apply` and
   friends behave exactly as before while the window is open.

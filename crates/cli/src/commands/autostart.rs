@@ -266,9 +266,10 @@ fn report_login_item_refresh(
 ///
 /// The pass waits for every start to finish (`run_pass`), so this writes the
 /// truth: one line per flagged instance with `started` or a failure carrying its
-/// `DBL-xxxx` code. Exit 0 only when every flagged instance started; any failure
-/// is exit 1, so `systemctl --user status dblocal` shows a failed unit — the
-/// visible failure channel for a login item, which has no modal and no tray.
+/// `DBL-xxxx` code. Exit 0 only when every flagged instance started. The nonzero
+/// exit is what a person checks in the journal (`journalctl --user -u dblocal`);
+/// the unit itself stays active because its `SuccessExitStatus=1` treats that exit
+/// as expected, which is what keeps a partial pass from tearing its servers down.
 fn report_pass(
     service: &Arc<dyn dblocal_core::service::DblService>,
     err: &mut dyn Write,
