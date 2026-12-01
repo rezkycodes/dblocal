@@ -10,6 +10,7 @@
 //! # The mechanism (small on purpose)
 //!
 //! 1. The GUI takes an **OS-held exclusive lock** on `<data home>/ipc/app.lock`.
+//!    (The kernel keeps this file's identity; nothing in it is trusted.)
 //!    The kernel releases it on exit or crash, so there is no stale PID file to
 //!    clean (`kill -9` is covered). The lock lives on the home itself, not in a
 //!    session runtime directory, so the guard depends on the home alone: another
@@ -24,16 +25,24 @@
 //!
 //! # Scope, security, and failure behaviour
 //!
-//! - On Linux the channel is an **abstract socket** keyed on the canonical home:
-//!   its address is short regardless of the home path, only the same user can
-//!   reach it, and the kernel drops it on crash. Other Unices use a `0600`
-//!   `<home>/ipc/app.sock`; Windows a named pipe with a DACL for the current user.
+//! - On every Unix the channel is a **`0600` file-system socket** at
+//!   `<home>/ipc/app.sock` inside the `0700` `<home>/ipc`: the OS keeps it to
+//!   this user. A long home that would not fit `sun_path` binds through
+//!   `/proc/self/fd/<ipc dir>/app.sock` on Linux (still short and still a file);
+//!   where that route does not exist the app starts without the channel and
+//!   warns. Windows uses a named pipe with a DACL for the current user. An
+//!   abstract-namespace socket was tried first and rejected: it has no
+//!   permissions, so any local user could reach it.
 //! - The channel carries exactly one small message of two fixed verbs; no other
-//!   commands, paths or secrets, and reads and writes are bounded in size and
-//!   time without relying on socket timeouts (unsupported on Windows pipes).
+//!   commands, paths or secrets. Size is bounded; time is bounded by serving
+//!   each connection on its own thread (a silent peer holds only its thread) and
+//!   by doing the whole client exchange on a helper thread under a deadline, not
+//!   by non-blocking pipe modes (Windows reports "no data yet" as end of stream
+//!   there).
 //! - If the lock or channel cannot be created the app starts normally and logs a
 //!   warning: a broken guard must never lock the user out. A lock the OS cannot
-//!   take is treated the same way — never as "we hold the lock".
+//!   take is treated the same way — never as "we hold the lock". A directory that
+//!   cannot be made private to this user is a degraded start, not ignored.
 //! - If the running app does not answer within a short bound, the second launch
 //!   says so and exits non-zero. It never hangs, starts a second app or kills
 //!   anything.
@@ -56,11 +65,11 @@ mod tests;
 pub use error::{CODE_LOCK_FAILED, CODE_NO_ANSWER, CODE_SOCKET_FAILED, SingleInstanceError};
 
 pub use guard::{
-    ACCEPT_BACKOFF, AcceptOutcome, AppGuard, AppGuardOutcome, Pollable, ShowListener,
-    acquire_app_guard, acquire_app_guard_at, read_line_bounded, request_autostart, request_show,
-    write_bounded,
+    ACCEPT_BACKOFF, AppGuard, AppGuardOutcome, CLIENT_SLACK, MAX_CONCURRENT_PEERS, RESTART_POLL,
+    RESTART_WAIT, SUN_PATH_HEADROOM, ShowListener, acquire_app_guard, acquire_app_guard_at,
+    request_autostart, request_show,
 };
-pub use policy::{abstract_name_from_key, home_key, ipc_dir, newer_version};
+pub use policy::{home_key, ipc_dir, newer_version, socket_name};
 pub use protocol::{
     AUTOSTART_VERB, MAX_MESSAGE_BYTES, POLL_INTERVAL, RECEIVE_TIMEOUT, SEND_TIMEOUT,
     SHOW_REQUEST_TIMEOUT, SHOW_VERB, ShowRequest,
@@ -77,7 +86,7 @@ pub const RESTART_ARG: &str = "--restart";
 pub const IPC_DIR: &str = "ipc";
 /// Lock file name inside the IPC directory.
 pub const LOCK_FILE: &str = "app.lock";
-/// Local socket name inside the IPC directory (non-Linux Unix only).
+/// Local socket file name inside the IPC directory (every Unix).
 pub const SOCKET_FILE: &str = "app.sock";
 /// Named-pipe name prefix on Windows, completed with the home key.
 pub const PIPE_PREFIX: &str = "dblocal-app";

@@ -10,35 +10,49 @@
 //! on the data home itself, so the guard is keyed on the home alone: a different
 //! `$XDG_RUNTIME_DIR`, a trailing slash or a symlink all reach the same lock.
 //!
-//! The channel is `interprocess`'s synchronous local socket: a Unix-domain
-//! socket on Unix and a named pipe on Windows, one API, no async runtime. On
-//! Linux it is an abstract socket keyed on the canonical home, so its address is
-//! never too long for `sun_path` and the kernel drops it on crash; elsewhere it
-//! is `<home>/ipc/app.sock`. Reads and writes are bounded by a non-blocking poll,
-//! not `set_recv_timeout`, because Windows named pipes report that call as
-//! unsupported (and `flush()` waits for the reader).
+//! The channel is `interprocess`'s synchronous local socket: a file-system
+//! Unix-domain socket on Unix and a named pipe on Windows, one API, no async
+//! runtime.
+//!
+//! # Why the channel is not an abstract socket
+//!
+//! An earlier revision used a Linux abstract-namespace socket because its
+//! address is short. Abstract sockets have no permissions: any local user (and a
+//! container sharing the network namespace) can connect or bind the same name.
+//! The channel is now a real `0600` file inside the `0700` `<home>/ipc` on every
+//! Unix, so only this user can reach it. When the home is too long for
+//! `sun_path`, Linux still binds and connects through
+//! `/proc/self/fd/<ipc dir fd>/app.sock`, which stays short; elsewhere the app
+//! starts unguarded with a warning.
+//!
+//! # Why the I/O is thread-based, not a non-blocking poll
+//!
+//! Windows named pipes in `PIPE_NOWAIT` mode report "no data yet" as
+//! `ERROR_NO_DATA`, which Rust maps to `BrokenPipe` and interprocess turns into
+//! a clean end of stream: a bounded poll would read an arriving request as EOF
+//! and drop it. Instead the server accepts on one thread and reads each
+//! connection on its own thread (capped, so a silent peer cannot block the next
+//! one), and the client does the whole connect, send and receive on a helper
+//! thread while the caller waits with a deadline.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use interprocess::ConnectWaitMode;
 use interprocess::local_socket::traits::Listener as _;
-use interprocess::local_socket::{ConnectOptions, Listener, ListenerOptions, Name, Stream};
-
-#[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
-use interprocess::local_socket::GenericFilePath;
+use interprocess::local_socket::{ConnectOptions, Listener, ListenerOptions, Stream};
 
 use super::LOCK_FILE;
-#[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
+#[cfg(unix)]
 use super::SOCKET_FILE;
 use super::error::SingleInstanceError;
 use super::policy;
-use super::protocol::{
-    MAX_MESSAGE_BYTES, POLL_INTERVAL, RECEIVE_TIMEOUT, SEND_TIMEOUT, SHOW_REQUEST_TIMEOUT,
-    ShowRequest,
-};
+#[cfg(unix)]
+use super::protocol::RECEIVE_TIMEOUT;
+use super::protocol::{MAX_MESSAGE_BYTES, POLL_INTERVAL, SHOW_REQUEST_TIMEOUT, ShowRequest};
 use crate::paths::DblPaths;
 
 /// How long a restart relaunch waits for its exiting parent to release the lock.
@@ -47,16 +61,32 @@ pub const RESTART_WAIT: Duration = Duration::from_secs(10);
 pub const RESTART_POLL: Duration = Duration::from_millis(50);
 /// How long the listener pauses after a transient accept error before retrying.
 ///
-/// A permanently failing accept (for example the socket file removed underneath
+/// A permanently failing accept (for example a socket file removed underneath
 /// us) must not spin the CPU; a short pause keeps the loop cheap and still lets a
 /// real client through promptly.
 pub const ACCEPT_BACKOFF: Duration = Duration::from_millis(50);
+/// Most connections served at once.
+///
+/// Each peer is read on its own thread, because a blocking read is the only
+/// portable bound on Windows. A peer that connects and never sends would
+/// otherwise pin one thread for the process lifetime; this cap keeps the count
+/// small and turns an overload into a `busy` answer rather than an ever-growing
+/// thread set. Only this user can reach the channel.
+pub const MAX_CONCURRENT_PEERS: usize = 8;
+/// Extra time the client's caller waits beyond the request bound, so the helper
+/// thread's own verdict usually arrives first.
+pub const CLIENT_SLACK: Duration = Duration::from_millis(500);
+/// Bytes of headroom under `sun_path` (108 on Linux, 104 elsewhere).
+///
+/// The address must also carry a terminating NUL, so staying clearly below the
+/// limit is correct on every Unix.
+pub const SUN_PATH_HEADROOM: usize = 100;
 
 /// Result of trying to own a data home.
 #[derive(Debug)]
 pub enum AppGuardOutcome {
     /// This process owns the data home and may start the GUI.
-    Primary(AppGuard),
+    Primary(Box<AppGuard>),
     /// Another app owns the data home. `restart` is true when this was a restart
     /// relaunch that waited out its parent and still found an owner.
     AlreadyRunning {
@@ -123,45 +153,67 @@ impl Drop for AppGuard {
     }
 }
 
-/// One turn of the listener loop.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AcceptOutcome {
-    /// A peer was served; `Some` names a valid request, `None` an ignored one.
-    Served(Option<ShowRequest>),
-    /// A transient accept error (no client waiting, an interrupted call): keep
-    /// serving.
-    Transient,
-}
-
-/// A bound local channel that answers one message at a time.
+/// A bound local channel that serves one message per connection.
 #[derive(Debug)]
 pub struct ShowListener {
     listener: Listener,
+    active: Arc<AtomicUsize>,
 }
 
 impl ShowListener {
-    /// Answers the next peer.
+    /// Serves the channel until it is gone, calling `on_request` for every
+    /// decoded message.
     ///
-    /// `Served(Some(req))` is a valid request; `Served(None)` is a peer that sent
-    /// nothing or an invalid line (also answered, so it never hangs);
-    /// `Transient` means no client is ready or the call was interrupted, and the
-    /// caller should keep serving; `Err` means the channel itself is gone.
+    /// Accepting happens on this thread; the read, decode and reply of each
+    /// connection happen on a short-lived thread, so a peer that connects and
+    /// never sends (or never reads its reply) cannot block the next launch. At
+    /// most [`MAX_CONCURRENT_PEERS`] such threads exist; an extra connection is
+    /// answered `busy` and dropped.
     ///
-    /// A bad peer never ends the listener: only a non-transient `accept` error
-    /// does.
-    pub fn accept_request(&self) -> std::io::Result<AcceptOutcome> {
-        let stream = match self.listener.accept() {
-            Ok(stream) => stream,
-            Err(err) if is_transient_accept(&err) => return Ok(AcceptOutcome::Transient),
-            Err(err) => return Err(err),
-        };
-        // Bound both directions with a raw poll, never `set_recv_timeout`, which
-        // Windows named pipes report as unsupported.
-        let request = read_line_bounded(&stream, RECEIVE_TIMEOUT)
-            .and_then(|bytes| ShowRequest::decode(&bytes));
-        // Always answer, so the sender's bounded read never hangs on a bad peer.
-        write_bounded(&stream, b"ok\n", SEND_TIMEOUT);
-        Ok(AcceptOutcome::Served(request))
+    /// A bad peer is answered (`ok`) and skipped; a transient accept error only
+    /// pauses. The loop ends when the channel itself is gone, which happens when
+    /// the process (and so the guard) exits.
+    pub fn serve_forever<F>(self, on_request: F)
+    where
+        F: Fn(ShowRequest) + Send + Sync + 'static,
+    {
+        let sink: Arc<dyn Fn(ShowRequest) + Send + Sync> = Arc::new(on_request);
+        loop {
+            let stream = match self.listener.accept() {
+                Ok(stream) => stream,
+                Err(err) if is_transient_accept(&err) => {
+                    std::thread::sleep(ACCEPT_BACKOFF);
+                    continue;
+                }
+                Err(err) => {
+                    tracing::warn!("single-instance listener stopped: {err}");
+                    return;
+                }
+            };
+            if self.active.fetch_add(1, Ordering::SeqCst) >= MAX_CONCURRENT_PEERS {
+                self.active.fetch_sub(1, Ordering::SeqCst);
+                write_reply(&stream, b"busy\n");
+                continue;
+            }
+            let sink = Arc::clone(&sink);
+            let active = Arc::clone(&self.active);
+            let spawned = std::thread::Builder::new()
+                .name("dblocal-show-peer".to_owned())
+                .spawn(move || {
+                    let request =
+                        read_bounded(&stream).and_then(|bytes| ShowRequest::decode(&bytes));
+                    // Always answer, so the sender's bounded wait never hangs on
+                    // a bad peer.
+                    write_reply(&stream, b"ok\n");
+                    active.fetch_sub(1, Ordering::SeqCst);
+                    if let Some(request) = request {
+                        sink(request);
+                    }
+                });
+            if spawned.is_err() {
+                self.active.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
     }
 }
 
@@ -190,83 +242,116 @@ pub fn acquire_app_guard(paths: &DblPaths, restart: bool) -> AppGuardOutcome {
 /// directory without depending on the environment.
 pub fn acquire_app_guard_at(ipc_dir: &Path, restart: bool) -> AppGuardOutcome {
     if let Err(err) = ensure_private_dir(ipc_dir) {
-        return AppGuardOutcome::Primary(AppGuard::unguarded(err));
+        return AppGuardOutcome::Primary(Box::new(AppGuard::unguarded(err)));
     }
 
     let lock_path = ipc_dir.join(LOCK_FILE);
     let lock = match open_lock(&lock_path) {
         Ok(file) => file,
-        Err(err) => return AppGuardOutcome::Primary(AppGuard::unguarded(err)),
+        Err(err) => return AppGuardOutcome::Primary(Box::new(AppGuard::unguarded(err))),
     };
 
     match try_lock(&lock, restart) {
         LockAttempt::Held => {}
         LockAttempt::HeldByOther => return AppGuardOutcome::AlreadyRunning { restart },
-        LockAttempt::Unsupported(err) => return AppGuardOutcome::Primary(AppGuard::unguarded(err)),
+        LockAttempt::Unsupported(err) => {
+            return AppGuardOutcome::Primary(Box::new(AppGuard::unguarded(err)));
+        }
     }
 
-    // We hold the lock: a leftover socket from a crash is ours to clean. The
-    // guard keeps the real socket path so a successful Unix file-system bind can
-    // remove it on drop; an abstract socket or pipe reports no path.
-    let channel = ChannelName::for_home(ipc_dir);
+    // We hold the lock: a leftover socket from a crash is ours to clean.
+    let channel = match Channel::for_home(ipc_dir) {
+        Ok(channel) => channel,
+        Err(err) => {
+            return AppGuardOutcome::Primary(Box::new(AppGuard {
+                _lock: Some(lock),
+                listener: None,
+                socket_path: None,
+                warnings: vec![err],
+            }));
+        }
+    };
+    let socket_path = channel.filesystem_path().map(Path::to_path_buf);
     match bind_listener(&channel) {
-        Ok(listener) => AppGuardOutcome::Primary(AppGuard {
+        Ok(listener) => AppGuardOutcome::Primary(Box::new(AppGuard {
             _lock: Some(lock),
-            listener: Some(ShowListener { listener }),
-            socket_path: channel.filesystem_path().map(Path::to_path_buf),
+            listener: Some(ShowListener {
+                listener,
+                active: Arc::new(AtomicUsize::new(0)),
+            }),
+            socket_path,
             warnings: Vec::new(),
-        }),
-        Err(err) => AppGuardOutcome::Primary(AppGuard {
+        })),
+        Err(err) => AppGuardOutcome::Primary(Box::new(AppGuard {
             _lock: Some(lock),
             listener: None,
             socket_path: None,
             warnings: vec![err],
-        }),
+        })),
     }
 }
 
 /// Asks the app that owns the data home to show its window.
 ///
 /// Connects, sends `show <version>`, and waits a short bound for the `ok` reply.
-/// Connection is retried until [`SHOW_REQUEST_TIMEOUT`] elapses, because a racing
-/// launch can catch the winner in the moment between taking the lock and binding
-/// the channel. Returns [`SingleInstanceError::NoAnswer`] when nobody answers
-/// within the bound.
+/// The whole exchange runs on a helper thread so a connect that blocks (a
+/// saturated Windows pipe, a frozen owner) still returns within the bound.
+/// Returns [`SingleInstanceError::NoAnswer`] when nobody answers in time.
 pub fn request_show(ipc_dir: &Path, version: &str) -> Result<(), SingleInstanceError> {
-    send_request(ipc_dir, &ShowRequest::show(version))
+    send_request(ipc_dir, ShowRequest::show(version))
 }
 
 /// Asks the app that owns the data home to run its autostart pass, quietly.
 pub fn request_autostart(ipc_dir: &Path, version: &str) -> Result<(), SingleInstanceError> {
-    send_request(ipc_dir, &ShowRequest::autostart(version))
+    send_request(ipc_dir, ShowRequest::autostart(version))
 }
 
-fn send_request(ipc_dir: &Path, request: &ShowRequest) -> Result<(), SingleInstanceError> {
-    let channel = ChannelName::for_home(ipc_dir);
-    let deadline = Instant::now() + SHOW_REQUEST_TIMEOUT;
-    let no_answer = || SingleInstanceError::NoAnswer {
-        waited_ms: SHOW_REQUEST_TIMEOUT.as_millis() as u64,
-    };
+fn send_request(ipc_dir: &Path, request: ShowRequest) -> Result<(), SingleInstanceError> {
+    let channel = Channel::for_home(ipc_dir)?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("dblocal-show-client".to_owned())
+        .spawn(move || {
+            let _ = tx.send(deliver(&channel, &request));
+        });
+    if spawned.is_err() {
+        return Err(no_answer());
+    }
+    // The helper thread applies the request bound itself; this outer wait only
+    // protects against a connect or write that never returns.
+    match rx.recv_timeout(SHOW_REQUEST_TIMEOUT + CLIENT_SLACK) {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(err @ SingleInstanceError::NoAnswer { .. })) => Err(err),
+        Ok(Err(_)) => Err(no_answer()),
+        Err(_) => Err(no_answer()),
+    }
+}
 
-    // Retry the connect until the deadline: the winner may hold the lock a few
-    // milliseconds before its channel is bound.
+/// Connects, sends one request and reads the reply, retrying the connect until
+/// the bound because the winner may hold the lock before its socket is bound.
+fn deliver(channel: &Channel, request: &ShowRequest) -> Result<(), SingleInstanceError> {
+    let deadline = Instant::now() + SHOW_REQUEST_TIMEOUT;
     let stream = loop {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        let options = ConnectOptions::new()
-            .name(channel.to_name()?)
-            .wait_mode(ConnectWaitMode::Timeout(remaining));
-        match options.connect_sync() {
+        match connect_stream(channel) {
             Ok(stream) => break stream,
             Err(_) if Instant::now() < deadline => std::thread::sleep(POLL_INTERVAL),
             Err(_) => return Err(no_answer()),
         }
     };
-    // Bounded in both directions with a raw poll; the socket timeouts are not
-    // honoured on every platform.
-    write_bounded(&stream, &request.encode(), SEND_TIMEOUT);
-    match read_line_bounded(&stream, SHOW_REQUEST_TIMEOUT) {
+    let mut writer = &stream;
+    writer
+        .write_all(&request.encode())
+        .and_then(|()| writer.flush())
+        .map_err(|_| no_answer())?;
+    match read_bounded(&stream) {
         Some(bytes) if bytes.starts_with(b"ok") => Ok(()),
         _ => Err(no_answer()),
+    }
+}
+
+fn no_answer() -> SingleInstanceError {
+    SingleInstanceError::NoAnswer {
+        waited_ms: SHOW_REQUEST_TIMEOUT.as_millis() as u64,
     }
 }
 
@@ -286,8 +371,14 @@ fn ensure_private_dir(dir: &Path) -> Result<(), SingleInstanceError> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        // Tighten a directory that an earlier version created more loosely.
-        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+        // The directory must be this user's only. A chmod that fails (for
+        // example a directory owned by someone else) is a degraded start, never
+        // something to ignore: a shared directory would expose the channel.
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(
+            |source| SingleInstanceError::LockFailed {
+                reason: format!("could not make the IPC directory private: {source}"),
+            },
+        )?;
     }
     Ok(())
 }
@@ -351,147 +442,170 @@ fn unsupported(err: std::io::Error) -> LockAttempt {
 
 // --- platform channel ------------------------------------------------------
 
-/// The per-home channel address, owning its storage so a borrowed [`Name`] can
-/// be produced for the duration of one bind/connect.
-enum ChannelName {
-    /// Linux: an abstract-namespace socket keyed on the canonical home. Its
-    /// address is short regardless of the home path, and the kernel drops it when
-    /// the last socket closes, including after `kill -9`.
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    Abstract(String),
-    /// Other Unices: a file-system socket at `<ipc>/app.sock`.
-    #[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
-    Path(PathBuf),
+/// The per-home channel address.
+pub(super) struct Channel {
+    /// Unix: a `0600` file-system socket at `<ipc>/app.sock`.
+    #[cfg(unix)]
+    target: SocketTarget,
     /// Windows: a named pipe whose name is derived from the home key.
     #[cfg(windows)]
-    Pipe(String),
-    /// A platform with no local transport.
-    #[cfg(not(any(unix, windows)))]
-    None,
+    pipe: String,
 }
 
-impl ChannelName {
-    /// Resolves the channel for `ipc_dir`. Its parent is the data home whose
-    /// canonical spelling keys the abstract socket / pipe name.
-    fn for_home(ipc_dir: &Path) -> Self {
-        let _ = ipc_dir;
-        #[cfg(any(target_os = "linux", target_os = "android"))]
+impl Channel {
+    /// Resolves the channel for `ipc_dir`; its parent is the data home.
+    pub(super) fn for_home(ipc_dir: &Path) -> Result<Self, SingleInstanceError> {
+        #[cfg(unix)]
         {
-            let home = ipc_dir.parent().unwrap_or(ipc_dir);
-            Self::Abstract(policy::abstract_name_from_key(&policy::home_key(home)))
-        }
-        #[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
-        {
-            Self::Path(ipc_dir.join(SOCKET_FILE))
+            Ok(Self {
+                target: SocketTarget::for_ipc_dir(ipc_dir)?,
+            })
         }
         #[cfg(windows)]
         {
-            // Derive the key from the home directory itself so the name does not
-            // depend on how `DBLOCAL_HOME` was spelled (case or trailing slash).
             let home = ipc_dir.parent().unwrap_or(ipc_dir);
-            Self::Pipe(format!("{}-{}", super::PIPE_PREFIX, policy::home_key(home)))
+            Ok(Self {
+                pipe: format!("{}-{}", super::PIPE_PREFIX, policy::home_key(home)),
+            })
         }
         #[cfg(not(any(unix, windows)))]
         {
-            Self::None
-        }
-    }
-
-    fn to_name(&self) -> Result<Name<'_>, SingleInstanceError> {
-        match self {
-            #[cfg(any(target_os = "linux", target_os = "android"))]
-            Self::Abstract(name) => {
-                use interprocess::local_socket::ToNsName;
-                use interprocess::os::unix::local_socket::AbstractNsUdSocket;
-                name.as_str()
-                    .to_ns_name::<AbstractNsUdSocket>()
-                    .map_err(|source| SingleInstanceError::SocketFailed {
-                        reason: format!("could not map the abstract socket name: {source}"),
-                    })
-            }
-            #[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
-            Self::Path(path) => path
-                .as_path()
-                .to_fs_name::<GenericFilePath>()
-                .map_err(|source| SingleInstanceError::SocketFailed {
-                    reason: format!("could not map the socket path: {source}"),
-                }),
-            #[cfg(windows)]
-            Self::Pipe(name) => {
-                use interprocess::local_socket::GenericNamespaced;
-                use interprocess::local_socket::ToNsName;
-                name.as_str()
-                    .to_ns_name::<GenericNamespaced>()
-                    .map_err(|source| SingleInstanceError::SocketFailed {
-                        reason: format!("could not map the pipe name: {source}"),
-                    })
-            }
-            #[cfg(not(any(unix, windows)))]
-            Self::None => Err(SingleInstanceError::SocketFailed {
+            let _ = ipc_dir;
+            Err(SingleInstanceError::SocketFailed {
                 reason: "no local socket transport on this platform".to_owned(),
-            }),
+            })
         }
     }
 
-    /// The file-system socket to unlink before binding / on release, if any.
-    #[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
+    /// The file-system socket to unlink on release, if any.
+    #[cfg(unix)]
     fn filesystem_path(&self) -> Option<&Path> {
-        match self {
-            Self::Path(path) => Some(path.as_path()),
-            _ => None,
-        }
+        Some(self.target.real.as_path())
     }
 
-    /// Linux abstract sockets, Windows pipes and unsupported hosts are not files.
-    #[cfg(not(all(unix, not(any(target_os = "linux", target_os = "android")))))]
+    /// Only Unix has a socket file to clean.
+    #[cfg(not(unix))]
     fn filesystem_path(&self) -> Option<&Path> {
         None
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
-fn bind_listener(channel: &ChannelName) -> Result<Listener, SingleInstanceError> {
-    // An abstract socket leaves no file behind: the kernel drops the name when
-    // the last socket closes, including after a `kill -9`. That removes the
-    // stale-socket problem entirely on Linux.
-    ListenerOptions::new()
-        .name(channel.to_name()?)
-        .create_sync()
-        .map_err(|source| SingleInstanceError::SocketFailed {
-            reason: format!("could not bind the single-instance socket: {source}"),
-        })
+/// Where a Unix socket is bound and how it is named.
+///
+/// `real` is the true `<ipc>/app.sock` path, used for cleanup. `bind` is the
+/// path actually used for bind/connect: normally the same, but for a data home
+/// too long for `sun_path` it is `/proc/self/fd/<dir>/app.sock` with the ipc
+/// directory held open, so the alias stays short while naming the same socket.
+#[cfg(unix)]
+#[derive(Debug)]
+pub(super) struct SocketTarget {
+    real: PathBuf,
+    bind: PathBuf,
+    _dir: Option<File>,
 }
 
-#[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
-fn bind_listener(channel: &ChannelName) -> Result<Listener, SingleInstanceError> {
-    // Stale file from a crash: we hold the lock, so removing it is safe.
-    if let Some(path) = channel.filesystem_path() {
-        match std::fs::remove_file(path) {
-            Ok(()) => {}
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-            Err(err) => {
-                tracing::warn!(%err, "could not remove a stale single-instance socket");
+#[cfg(unix)]
+impl SocketTarget {
+    fn for_ipc_dir(ipc_dir: &Path) -> Result<Self, SingleInstanceError> {
+        let real = ipc_dir.join(SOCKET_FILE);
+        if fits_sun_path(&real) {
+            return Ok(Self {
+                bind: real.clone(),
+                real,
+                _dir: None,
+            });
+        }
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        {
+            let dir = File::open(ipc_dir).map_err(|source| SingleInstanceError::SocketFailed {
+                reason: format!("could not open the IPC directory for a long home: {source}"),
+            })?;
+            let bind = PathBuf::from(format!(
+                "/proc/self/fd/{}/{SOCKET_FILE}",
+                std::os::fd::AsRawFd::as_raw_fd(&dir)
+            ));
+            if fits_sun_path(&bind) {
+                return Ok(Self {
+                    bind,
+                    real,
+                    _dir: Some(dir),
+                });
             }
         }
+        Err(SingleInstanceError::SocketFailed {
+            reason: "the data home path is too long for a Unix socket".to_owned(),
+        })
     }
-    let options = ListenerOptions::new().name(channel.to_name()?);
+}
+
+/// Whether `path` leaves room for the terminating NUL inside `sun_path`.
+#[cfg(unix)]
+fn fits_sun_path(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt as _;
+    path.as_os_str().as_bytes().len() <= SUN_PATH_HEADROOM
+}
+
+#[cfg(unix)]
+fn bind_listener(channel: &Channel) -> Result<Listener, SingleInstanceError> {
+    use interprocess::local_socket::GenericFilePath;
+    use interprocess::local_socket::ToFsName as _;
+
+    let target = &channel.target;
+    // Stale file from a crash: we hold the lock, so removing it is safe.
+    match std::fs::remove_file(&target.real) {
+        Ok(()) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => {
+            tracing::warn!(%err, "could not remove a stale single-instance socket");
+        }
+    }
+    let name = target
+        .bind
+        .as_path()
+        .to_fs_name::<GenericFilePath>()
+        .map_err(|source| SingleInstanceError::SocketFailed {
+            reason: format!("could not map the socket path: {source}"),
+        })?;
+    let options = ListenerOptions::new().name(name);
+    // `mode` is honoured on Linux; elsewhere it reports `Unsupported`, so the
+    // file is tightened right after bind instead (the directory is already 0700).
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     let options = {
         use interprocess::os::unix::local_socket::ListenerOptionsExt as _;
         options.mode(0o600)
     };
-    options
+    let listener = options
         .create_sync()
         .map_err(|source| SingleInstanceError::SocketFailed {
             reason: format!("could not bind the single-instance socket: {source}"),
-        })
+        })?;
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        if let Err(err) =
+            std::fs::set_permissions(&target.real, std::fs::Permissions::from_mode(0o600))
+        {
+            tracing::warn!(%err, "could not tighten the single-instance socket mode");
+        }
+    }
+    Ok(listener)
 }
 
 #[cfg(windows)]
-fn bind_listener(channel: &ChannelName) -> Result<Listener, SingleInstanceError> {
+fn bind_listener(channel: &Channel) -> Result<Listener, SingleInstanceError> {
+    use interprocess::local_socket::GenericNamespaced;
+    use interprocess::local_socket::ToNsName as _;
     use interprocess::os::windows::local_socket::ListenerOptionsExt as _;
     use interprocess::os::windows::security_descriptor::SecurityDescriptor;
 
-    let mut options = ListenerOptions::new().name(channel.to_name()?);
+    let ns = channel
+        .pipe
+        .as_str()
+        .to_ns_name::<GenericNamespaced>()
+        .map_err(|source| SingleInstanceError::SocketFailed {
+            reason: format!("could not map the pipe name: {source}"),
+        })?;
+    let mut options = ListenerOptions::new().name(ns);
     // `D:P(A;;GA;;;OW)` grants full access to the pipe's owner only: a protected
     // DACL with one ACE for OWNER RIGHTS, so no other local user can connect.
     // Building the descriptor is best-effort; on failure we keep the system
@@ -511,44 +625,64 @@ fn bind_listener(channel: &ChannelName) -> Result<Listener, SingleInstanceError>
 }
 
 #[cfg(not(any(unix, windows)))]
-fn bind_listener(_channel: &ChannelName) -> Result<Listener, SingleInstanceError> {
+fn bind_listener(_channel: &Channel) -> Result<Listener, SingleInstanceError> {
     Err(SingleInstanceError::SocketFailed {
         reason: "no local socket transport on this platform".to_owned(),
     })
 }
 
-// --- bounded, platform-independent I/O -------------------------------------
-
-/// A stream whose non-blocking mode can be toggled. Implemented for the
-/// interprocess stream (both platforms) and, in tests, for a std Unix socket.
-pub trait Pollable {
-    /// Sets non-blocking mode.
-    fn set_nonblocking_pollable(&self, nonblocking: bool) -> std::io::Result<()>;
-}
-
-impl Pollable for Stream {
-    fn set_nonblocking_pollable(&self, nonblocking: bool) -> std::io::Result<()> {
-        interprocess::local_socket::traits::Stream::set_nonblocking(self, nonblocking)
+/// Connects to the channel. Blocking; callers run it on a helper thread.
+pub(super) fn connect_stream(channel: &Channel) -> std::io::Result<Stream> {
+    #[cfg(unix)]
+    {
+        use interprocess::local_socket::GenericFilePath;
+        use interprocess::local_socket::ToFsName as _;
+        let name = channel
+            .target
+            .bind
+            .as_path()
+            .to_fs_name::<GenericFilePath>()?;
+        ConnectOptions::new().name(name).connect_sync()
+    }
+    #[cfg(windows)]
+    {
+        use interprocess::local_socket::GenericNamespaced;
+        use interprocess::local_socket::ToNsName as _;
+        let ns = channel.pipe.as_str().to_ns_name::<GenericNamespaced>()?;
+        ConnectOptions::new().name(ns).connect_sync()
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = channel;
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "no local socket transport on this platform",
+        ))
     }
 }
 
-/// Reads up to a newline, at most [`MAX_MESSAGE_BYTES`], within `timeout`.
+// --- bounded, thread-based I/O ---------------------------------------------
+
+/// Reads one line, at most [`MAX_MESSAGE_BYTES`], on the current thread.
 ///
-/// Implemented with a non-blocking poll so it works identically on a Unix socket
-/// and a Windows pipe, where `set_recv_timeout` is unsupported. `None` means no
-/// complete line arrived in time or the peer closed early.
-pub fn read_line_bounded<S>(stream: &S, timeout: Duration) -> Option<Vec<u8>>
-where
-    S: Pollable,
-    for<'a> &'a S: Read,
-{
-    let deadline = Instant::now() + timeout;
-    let _ = stream.set_nonblocking_pollable(true);
+/// Blocking on purpose: this runs on a per-connection thread, never on the
+/// accept loop, so a silent peer holds its own thread and not the channel. On
+/// Windows, blocking mode is what makes a not-yet-arrived request distinguishable
+/// from end of stream (`PIPE_NOWAIT` would report it as EOF). On Unix the read
+/// timeout is set where the socket supports it, so a silent peer frees its thread
+/// after [`RECEIVE_TIMEOUT`]; the per-thread read is the bound that also works on
+/// Windows pipes.
+fn read_bounded(stream: &Stream) -> Option<Vec<u8>> {
+    #[cfg(unix)]
+    {
+        use interprocess::local_socket::traits::Stream as _;
+        let _ = stream.set_recv_timeout(Some(RECEIVE_TIMEOUT));
+    }
+    let mut reader = stream;
     let mut buffer = Vec::with_capacity(MAX_MESSAGE_BYTES);
     let mut byte = [0u8; 1];
-    'outer: while buffer.len() < MAX_MESSAGE_BYTES {
-        let mut read = stream;
-        match read.read(&mut byte) {
+    while buffer.len() < MAX_MESSAGE_BYTES {
+        match reader.read(&mut byte) {
             Ok(0) => break,
             Ok(_) => {
                 buffer.push(byte[0]);
@@ -556,16 +690,10 @@ where
                     break;
                 }
             }
-            Err(err) if is_retry(&err) => {
-                if Instant::now() >= deadline {
-                    break 'outer;
-                }
-                std::thread::sleep(POLL_INTERVAL);
-            }
-            Err(_) => break,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return None,
         }
     }
-    let _ = stream.set_nonblocking_pollable(false);
     if buffer.is_empty() {
         None
     } else {
@@ -573,32 +701,56 @@ where
     }
 }
 
-/// Writes all of `data`, within `timeout`; a peer that never reads is abandoned.
-pub fn write_bounded<S>(stream: &S, data: &[u8], timeout: Duration)
-where
-    S: Pollable,
-    for<'a> &'a S: Write,
-{
-    let deadline = Instant::now() + timeout;
-    let _ = stream.set_nonblocking_pollable(true);
-    let mut written = 0;
-    while written < data.len() {
-        let mut sink = stream;
-        match sink.write(&data[written..]) {
-            Ok(0) => break,
-            Ok(n) => written += n,
-            Err(err) if is_retry(&err) && Instant::now() < deadline => {
-                std::thread::sleep(POLL_INTERVAL);
-            }
-            Err(_) => break,
-        }
-    }
-    let _ = stream.set_nonblocking_pollable(false);
+/// Writes a short reply, ignoring a peer that has already gone.
+fn write_reply(stream: &Stream, reply: &[u8]) {
+    let mut writer = stream;
+    let _ = writer.write_all(reply).and_then(|()| writer.flush());
 }
 
-fn is_retry(err: &std::io::Error) -> bool {
-    matches!(
-        err.kind(),
-        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
-    )
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transient_accept_errors_are_retried_and_real_ones_are_fatal() {
+        for kind in [
+            std::io::ErrorKind::WouldBlock,
+            std::io::ErrorKind::Interrupted,
+            std::io::ErrorKind::ConnectionAborted,
+            std::io::ErrorKind::NotConnected,
+        ] {
+            assert!(
+                is_transient_accept(&std::io::Error::from(kind)),
+                "{kind:?} must only pause the listener"
+            );
+        }
+        for kind in [
+            std::io::ErrorKind::PermissionDenied,
+            std::io::ErrorKind::AddrInUse,
+            std::io::ErrorKind::NotFound,
+        ] {
+            assert!(
+                !is_transient_accept(&std::io::Error::from(kind)),
+                "{kind:?} must end the listener"
+            );
+        }
+    }
+
+    #[test]
+    fn the_backoff_and_cap_are_small() {
+        const { assert!(MAX_CONCURRENT_PEERS <= 16) };
+        assert!(!CLIENT_SLACK.is_zero());
+    }
+
+    #[test]
+    fn a_long_home_path_is_measured_with_headroom() {
+        // `fits_sun_path` must leave a byte for the terminating NUL.
+        #[cfg(unix)]
+        {
+            let exact = PathBuf::from(format!("/{}", "a".repeat(SUN_PATH_HEADROOM - 1)));
+            assert!(fits_sun_path(&exact));
+            let too_long = PathBuf::from(format!("/{}", "a".repeat(SUN_PATH_HEADROOM)));
+            assert!(!fits_sun_path(&too_long));
+        }
+    }
 }

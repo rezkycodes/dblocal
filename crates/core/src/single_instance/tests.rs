@@ -5,18 +5,21 @@
 //! homes side by side, a degraded start that still lets the user in, a bad peer
 //! that must not take the listener down, and a restart relaunch that waits out
 //! its parent.
+//!
+//! Everything here is platform-neutral (no `#![cfg(unix)]`): the lock, the
+//! channel and the protocol run on Windows and macOS too, so the Windows clippy
+//! gate and a runner exercise the same assertions.
 
-#![cfg(unix)]
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use crate::paths::DblPaths;
-use crate::single_instance::guard::{
-    self, AcceptOutcome, AppGuardOutcome, acquire_app_guard_at, request_autostart, request_show,
-};
+use crate::single_instance::guard::{self, acquire_app_guard_at, request_autostart, request_show};
 use crate::single_instance::protocol::ShowRequest;
+use crate::single_instance::{AppGuard, AppGuardOutcome};
 
 /// An IPC directory under a fresh temp home, independent of the environment.
 fn ipc_dir() -> (tempfile::TempDir, PathBuf) {
@@ -29,46 +32,40 @@ fn ipc_dir() -> (tempfile::TempDir, PathBuf) {
     (home, dir)
 }
 
-/// Moves a guard's listener onto a thread that serves until it has collected
-/// `wanted` valid requests (bad peers are answered and skipped), then returns
-/// them.
-fn serve(
-    guard: &mut crate::single_instance::AppGuard,
-    wanted: usize,
-) -> std::thread::JoinHandle<Vec<ShowRequest>> {
+/// Moves a guard's listener onto a thread that serves and forwards every valid
+/// request over a channel.
+fn serve(guard: &mut AppGuard) -> Receiver<ShowRequest> {
     let listener = guard.take_listener().expect("listener bound");
+    let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let mut requests = Vec::new();
-        while requests.len() < wanted {
-            match listener.accept_request() {
-                Ok(AcceptOutcome::Served(Some(request))) => requests.push(request),
-                Ok(AcceptOutcome::Served(None) | AcceptOutcome::Transient) => {}
-                Err(_) => break,
-            }
-        }
-        requests
-    })
+        listener.serve_forever(move |request| {
+            let _ = tx.send(request);
+        });
+    });
+    rx
 }
 
-/// Connects to `dir`'s channel and sends `bytes`, then closes.
+/// Waits for one request, failing the test instead of hanging.
+fn next_request(rx: &Receiver<ShowRequest>) -> ShowRequest {
+    rx.recv_timeout(Duration::from_secs(5))
+        .expect("a request should arrive within the bound")
+}
+
+/// Connects to `dir`'s channel, sends `bytes`, and closes — a bad peer.
 fn poke(dir: &Path, bytes: &[u8]) {
-    use interprocess::local_socket::ToNsName;
-    use interprocess::os::unix::local_socket::AbstractNsUdSocket;
     use std::io::Write as _;
-    let home = dir.parent().expect("home");
-    let name =
-        crate::single_instance::abstract_name_from_key(&crate::single_instance::home_key(home));
-    let ns = name
-        .to_ns_name::<AbstractNsUdSocket>()
-        .expect("abstract name");
-    let mut stream = interprocess::local_socket::ConnectOptions::new()
-        .name(ns)
-        .connect_sync()
-        .expect("connect to the channel");
-    if !bytes.is_empty() {
-        let _ = stream.write_all(bytes);
-    }
+    let Some(stream) = connect_for_test(dir) else {
+        panic!("the bad-peer probe must connect to the channel");
+    };
+    let mut writer = &stream;
+    let _ = writer.write_all(bytes);
     drop(stream);
+}
+
+/// The platform connect used by the bad-peer tests.
+fn connect_for_test(dir: &Path) -> Option<interprocess::local_socket::Stream> {
+    let channel = guard::Channel::for_home(dir).ok()?;
+    guard::connect_stream(&channel).ok()
 }
 
 #[test]
@@ -82,7 +79,7 @@ fn a_second_launch_hands_off_and_the_first_receives_show() {
         "healthy acquire: {:?}",
         guard.warnings()
     );
-    let server = serve(&mut guard, 1);
+    let rx = serve(&mut guard);
 
     let second = acquire_app_guard_at(&dir, false);
     assert!(
@@ -91,11 +88,7 @@ fn a_second_launch_hands_off_and_the_first_receives_show() {
     );
 
     request_show(&dir, "0.4.5").expect("the running app answers");
-    let received = server.join().unwrap();
-    assert!(
-        received.contains(&ShowRequest::show("0.4.5")),
-        "the first app must receive the show request: {received:?}"
-    );
+    assert_eq!(next_request(&rx), ShowRequest::show("0.4.5"));
 }
 
 #[test]
@@ -104,26 +97,33 @@ fn a_bad_peer_does_not_take_the_listener_down() {
     let AppGuardOutcome::Primary(mut guard) = acquire_app_guard_at(&dir, false) else {
         panic!("first acquire must be primary");
     };
-    let server = serve(&mut guard, 1);
+    let rx = serve(&mut guard);
 
-    // A client that connects and closes, and one that sends junk.
+    // A client that connects and closes, and one that sends junk. Both are
+    // answered and skipped so a real sender never hangs.
     poke(&dir, b"");
     poke(&dir, b"hello\n");
 
     // A later good launch must still be served: the listener survived both.
     request_show(&dir, "0.4.5").expect("a good launch is served after bad peers");
-    let received = server.join().unwrap();
-    assert!(
-        received.contains(&ShowRequest::show("0.4.5")),
-        "the listener must survive bad peers and still serve a good one: {received:?}"
+    assert_eq!(
+        next_request(&rx),
+        ShowRequest::show("0.4.5"),
+        "junk must never decode to a request, and the good launch must be served"
     );
-    // Neither bad peer produced a decoded request.
-    assert!(
-        received
-            .iter()
-            .all(|req| req != &ShowRequest::show("hello")),
-        "junk must never decode to a request: {received:?}"
-    );
+}
+
+#[test]
+fn the_connect_probe_really_reaches_the_channel() {
+    // Guards the bad-peer tests against a `poke` that silently fails to connect,
+    // which would pass cases 1 and 2 without testing anything.
+    let (_home, dir) = ipc_dir();
+    let AppGuardOutcome::Primary(mut guard) = acquire_app_guard_at(&dir, false) else {
+        panic!("first acquire must be primary");
+    };
+    let rx = serve(&mut guard);
+    request_show(&dir, "0.4.5").expect("the channel is reachable");
+    assert_eq!(next_request(&rx), ShowRequest::show("0.4.5"));
 }
 
 #[test]
@@ -132,13 +132,9 @@ fn an_autostart_request_reaches_the_running_app() {
     let AppGuardOutcome::Primary(mut guard) = acquire_app_guard_at(&dir, false) else {
         panic!("first acquire must be primary");
     };
-    let server = serve(&mut guard, 1);
+    let rx = serve(&mut guard);
     request_autostart(&dir, "0.4.5").expect("the running app answers");
-    let received = server.join().unwrap();
-    assert!(
-        received.contains(&ShowRequest::autostart("0.4.5")),
-        "the running app must receive the autostart request: {received:?}"
-    );
+    assert_eq!(next_request(&rx), ShowRequest::autostart("0.4.5"));
 }
 
 #[test]
@@ -148,9 +144,8 @@ fn dropping_the_guard_lets_the_next_launch_become_primary() {
         let outcome = acquire_app_guard_at(&dir, false);
         assert!(matches!(outcome, AppGuardOutcome::Primary(_)));
     }
-    // Guard dropped == process gone; the kernel released the lock and the
-    // channel name was released with the socket (an abstract socket leaves no
-    // file to clean).
+    // Guard dropped == process gone; the kernel released the lock and the socket
+    // file is gone too.
     let outcome = acquire_app_guard_at(&dir, false);
     let AppGuardOutcome::Primary(guard) = outcome else {
         panic!("after the first guard drops, the next launch must be primary");
@@ -160,9 +155,9 @@ fn dropping_the_guard_lets_the_next_launch_become_primary() {
 
 #[test]
 fn a_killed_holder_leaves_no_stale_state() {
-    // Simulate `kill -9`: a leftover file from a crash must not stop a later
-    // launch. The lock is an OS lock, so a dead holder releases it; the abstract
-    // channel leaves no file, and a stale one is cleaned while holding the lock.
+    // Simulate `kill -9`: a leftover socket file from a crash must not stop a
+    // later launch. The lock is an OS lock, so a dead holder releases it, and the
+    // stale file is cleaned while holding the lock.
     let (_home, dir) = ipc_dir();
     std::fs::create_dir_all(&dir).expect("ipc dir");
     let stale = dir.join(crate::single_instance::SOCKET_FILE);
@@ -195,10 +190,11 @@ fn two_data_homes_run_side_by_side() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn the_same_home_spelled_differently_shares_one_lock() {
     // A trailing slash, `/./` and a symlink must all reach the same home: the
-    // lock sits on the home, and the channel is keyed on its canonical path.
+    // lock sits on the home, and a symlinked path resolves to the same lock file.
     let home = tempfile::tempdir().expect("home");
     let real = home.path().join("data");
     std::fs::create_dir(&real).expect("dir");
@@ -294,48 +290,133 @@ fn a_restart_relaunch_takes_over_once_the_parent_exits() {
     assert!(guard.is_locked());
 }
 
+#[cfg(unix)]
 #[test]
-fn the_ipc_directory_is_private() {
+fn the_ipc_directory_and_socket_are_private() {
     use std::os::unix::fs::PermissionsExt;
     let (_home, dir) = ipc_dir();
     let _guard = acquire_app_guard_at(&dir, false);
-    let mode = std::fs::metadata(&dir)
+    let dir_mode = std::fs::metadata(&dir)
         .expect("ipc dir exists")
         .permissions()
         .mode()
         & 0o777;
-    assert_eq!(mode, 0o700, "the IPC directory must be this user's only");
+    assert_eq!(
+        dir_mode, 0o700,
+        "the IPC directory must be this user's only"
+    );
+    let sock = dir.join(crate::single_instance::SOCKET_FILE);
+    let sock_mode = std::fs::metadata(&sock)
+        .expect("socket exists")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(sock_mode, 0o600, "the socket must be this user's only");
 }
 
 #[test]
 fn a_peer_that_never_sends_is_abandoned_after_the_bound() {
-    // A client that connects and never sends must not pin the listener: the
-    // read is bounded, so the listener moves on and a later good launch works.
+    // A client that connects and never sends must not pin the listener: each
+    // connection is read on its own thread, so the accept loop keeps serving.
     let (_home, dir) = ipc_dir();
     let AppGuardOutcome::Primary(mut guard) = acquire_app_guard_at(&dir, false) else {
         panic!("first acquire must be primary");
     };
-    let server = serve(&mut guard, 1);
+    let rx = serve(&mut guard);
 
     // Connect and hold the connection open without sending anything.
-    use interprocess::local_socket::ToNsName as _;
-    use interprocess::os::unix::local_socket::AbstractNsUdSocket;
-    let home = dir.parent().expect("home");
-    let name =
-        crate::single_instance::abstract_name_from_key(&crate::single_instance::home_key(home));
-    let ns = name
-        .to_ns_name::<AbstractNsUdSocket>()
-        .expect("abstract name");
-    let _silent = interprocess::local_socket::ConnectOptions::new()
-        .name(ns)
-        .connect_sync()
-        .expect("connect");
+    let _silent = connect_for_test(&dir).expect("connect");
 
-    // After the receive bound the listener must be free to serve a good launch.
+    // The listener must be free to serve a good launch while that peer lingers.
     request_show(&dir, "0.4.5").expect("a good launch is served after a silent peer");
-    let received = server.join().unwrap();
+    assert_eq!(next_request(&rx), ShowRequest::show("0.4.5"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_home_too_long_for_sun_path_still_binds_a_socket() {
+    // 150 bytes of home path would overflow `sun_path`; on Linux the bind goes
+    // through /proc/self/fd/<ipc dir>/app.sock, which stays short. A healthy
+    // guard must still serve a peer through the long home.
+    let home = tempfile::tempdir().expect("home");
+    let long = home.path().join("x".repeat(150));
+    let dir = long.join(crate::single_instance::IPC_DIR);
+    let outcome = acquire_app_guard_at(&dir, false);
+    let AppGuardOutcome::Primary(mut guard) = outcome else {
+        panic!("a long home must still acquire the guard");
+    };
     assert!(
-        received.contains(&ShowRequest::show("0.4.5")),
-        "the listener must not hang on a silent peer: {received:?}"
+        guard.warnings().is_empty(),
+        "a long home still binds a socket here: {:?}",
+        guard.warnings()
     );
+    let rx = serve(&mut guard);
+    request_show(&dir, "0.4.5").expect("a long-home channel still answers");
+    assert_eq!(next_request(&rx), ShowRequest::show("0.4.5"));
+}
+
+#[test]
+fn an_extra_peer_beyond_the_cap_is_answered_busy_and_dropped() {
+    // With `MAX_CONCURRENT_PEERS` peers already holding their worker threads
+    // open, one more connection is answered `busy` and closed rather than
+    // growing the thread set. The accept loop keeps serving the real launches.
+    use std::io::Read as _;
+    let (_home, dir) = ipc_dir();
+    let AppGuardOutcome::Primary(mut guard) = acquire_app_guard_at(&dir, false) else {
+        panic!("first acquire must be primary");
+    };
+    let rx = serve(&mut guard);
+
+    // Fill every slot with a peer that connects and never sends, so each holds a
+    // worker thread in `read_bounded`.
+    let mut held = Vec::new();
+    for _ in 0..crate::single_instance::MAX_CONCURRENT_PEERS {
+        held.push(connect_for_test(&dir).expect("connect a filler peer"));
+    }
+    // Give the server a beat to accept them all onto their threads.
+    std::thread::sleep(Duration::from_millis(300));
+
+    // The next connection exceeds the cap and is answered `busy`.
+    let extra = connect_for_test(&dir).expect("connect the extra peer");
+    let mut reader = &extra;
+    let mut reply = [0u8; 8];
+    let n = reader.read(&mut reply).unwrap_or(0);
+    assert_eq!(
+        &reply[..n],
+        b"busy\n",
+        "the over-cap peer gets a busy reply"
+    );
+
+    // On Unix the socket read carries RECEIVE_TIMEOUT, so the filler peers'
+    // threads free up and the accept loop serves a real launch again. On Windows
+    // pipe timeouts are unsupported and a silent peer holds its thread until it
+    // closes (only this user can reach the channel), so this half is Unix-only.
+    #[cfg(unix)]
+    {
+        std::thread::sleep(crate::single_instance::RECEIVE_TIMEOUT + Duration::from_millis(300));
+        request_show(&dir, "0.4.5").expect("a real launch is still served");
+        assert_eq!(next_request(&rx), ShowRequest::show("0.4.5"));
+    }
+    drop(rx);
+    drop(held);
+}
+
+#[test]
+fn a_peer_that_never_reads_its_reply_is_harmless() {
+    // The reply is written on the peer's own thread, so a client that connects,
+    // sends, and never reads must not stall the accept loop.
+    let (_home, dir) = ipc_dir();
+    let AppGuardOutcome::Primary(mut guard) = acquire_app_guard_at(&dir, false) else {
+        panic!("first acquire must be primary");
+    };
+    let rx = serve(&mut guard);
+    use std::io::Write as _;
+    let stream = connect_for_test(&dir).expect("connect");
+    let mut writer = &stream;
+    let _ = writer.write_all(b"show 0.4.5\n");
+    // `stream` stays open with its reply unread; the accept loop must not wait
+    // on it. Another launch while the first client never read its reply works.
+    request_show(&dir, "0.4.5").expect("a good launch is served while a reply is unread");
+    assert_eq!(next_request(&rx), ShowRequest::show("0.4.5"));
+    drop(stream);
 }

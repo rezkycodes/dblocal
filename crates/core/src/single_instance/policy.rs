@@ -58,14 +58,14 @@ pub fn ipc_dir(paths: &DblPaths) -> std::path::PathBuf {
     paths.root().join(super::IPC_DIR)
 }
 
-/// How a Linux app-independent-per-user abstract socket keeps the owner-only
-/// rule: its address is derived from the canonical home, so only a process
-/// running as the same user with the same home computes the same address.
+/// The socket file name inside the IPC directory on every Unix.
 ///
-/// The leading NUL that marks an abstract address is added by `interprocess`;
-/// the token here carries no interior NUL, since that is rejected.
-pub fn abstract_name_from_key(key: &str) -> String {
-    format!("dblocal-app-{key}")
+/// It is a real `0600` file inside the `0700` `<home>/ipc`, so the OS enforces
+/// that only this user can reach the channel. (An abstract-namespace socket was
+/// tried first but has no permissions: any local user, and a container sharing
+/// the network namespace, can connect to or bind the same name.)
+pub fn socket_name() -> &'static str {
+    super::SOCKET_FILE
 }
 
 #[cfg(test)]
@@ -117,9 +117,9 @@ mod tests {
     }
 
     #[test]
-    fn the_abstract_name_carries_no_interior_nul() {
-        // The leading NUL is added by interprocess; an interior NUL is rejected.
-        assert_eq!(abstract_name_from_key("abc"), "dblocal-app-abc");
-        assert!(!abstract_name_from_key("abc").contains('\0'));
+    fn the_socket_is_a_file_under_the_private_ipc_dir() {
+        // A file-system socket, not an abstract name: the directory mode (0700)
+        // and the socket mode (0600) are what keep the channel to this user.
+        assert_eq!(socket_name(), "app.sock");
     }
 }

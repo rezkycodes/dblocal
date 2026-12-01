@@ -20,22 +20,24 @@ pub const MAX_MESSAGE_BYTES: usize = 64;
 
 /// How long the running app waits for the one message from a peer.
 ///
-/// Enforced with a raw-socket/pipe bound, not `set_recv_timeout`: Windows named
-/// pipes report that call as unsupported and would otherwise block forever on a
-/// peer that connects and never sends.
+/// Each connection is read on its own thread, so this only bounds how long a
+/// silent peer holds that thread; the accept loop keeps serving meanwhile. On
+/// Unix it is applied as the socket read timeout; on Windows (where pipe timeouts
+/// are unsupported) the per-connection thread blocking in `read` is the bound.
 pub const RECEIVE_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// How long the running app waits for the peer to read its `ok` acknowledgement.
 ///
-/// Also enforced with a raw bound; a peer that never reads must not pin the
-/// listener (and `flush()` on a full pipe waits for the reader).
+/// The reply is one short write on the peer's own thread; a peer that never reads
+/// cannot pin the accept loop, and its thread ends when the write is refused or
+/// the connection is dropped.
 pub const SEND_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// How long a second launch waits for the running app before giving up.
 pub const SHOW_REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Poll interval while a bounded read or connect waits.
-pub const POLL_INTERVAL: Duration = Duration::from_millis(5);
+pub const POLL_INTERVAL: Duration = Duration::from_millis(20);
 
 /// One decoded message from a peer.
 #[derive(Debug, Clone, PartialEq, Eq)]
