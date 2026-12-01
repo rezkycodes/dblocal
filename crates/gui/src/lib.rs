@@ -148,12 +148,8 @@ pub fn run_autostart_guarded() -> RunOutcome {
         guard::GuardDecision::HandedOff | guard::GuardDecision::AlreadyRunning => {
             // A GUI app already runs (maybe tray-only). Start no second app,
             // pop no window, and tell the running app to run its flagged-instance
-            // pass: the login item itself cannot, because its systemd unit is
-            // `Type=simple`; without `ExitType=cgroup` a child it started would be
-            // killed when it exits. (The unit now sets `ExitType=cgroup`, which
-            // keeps the unit — and its servers — alive across the main process's
-            // exit; the pass still runs in the running app so the login item
-            // itself stays short-lived and starts no second window.)
+            // pass, so the single running app owns every engine it starts and the
+            // login item stays short-lived.
             eprintln!("{}", dblocal_core::autostart::messages::GUI_ALREADY_RUNNING);
             RunOutcome::HandedOff
         }

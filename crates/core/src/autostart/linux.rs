@@ -222,14 +222,17 @@ impl LinuxBackend {
         // i3/sway) never activate that target, so on those the XDG `.desktop`
         // fallback is the portable mechanism; see docs/architecture/autostart.md.
         //
-        // `ExitType=cgroup` + `KillMode=mixed` are the round-3 fix: with the
-        // default `main`/`control-group`, a quit of the main process (the app,
-        // or the headless login pass) SIGKILLs every engine left in the cgroup.
-        // `ExitType=cgroup` keeps the unit active until its last process is
-        // gone, so a quit leaves the servers running exactly as a hand start
-        // does; `KillMode=mixed` sends SIGTERM to all of them on an explicit
-        // stop and SIGKILL only after the stop timeout (not `KillMode=process`,
-        // which would leave them to be SIGKILLed when `user@.service` ends).
+        // `RemainAfterExit=yes` is the round-4 fix: the unit stays `active`
+        // after its main process exits, so the database servers the app or the
+        // headless login pass started (they only call `process_group(0)`, so
+        // they stay in the cgroup) are not torn down by a quit. It exists on
+        // every supported systemd, including 249 (Ubuntu 22.04), where
+        // `ExitType=` is ignored. `SuccessExitStatus=1` is part of the fix: a
+        // login pass that starts some flagged instances and fails others exits 1,
+        // and without it that non-zero exit still tears the cgroup down.
+        // `KillMode=control-group` keeps the stop path correct: an explicit
+        // `systemctl --user stop` or a session end sends SIGTERM to every
+        // process first and SIGKILLs only what outlives `TimeoutStopSec`.
         let body = super::linux::upgrade::current_unit_body(&exec);
         write_file(&self.unit_path, &body)
     }
@@ -468,20 +471,32 @@ mod tests {
 
         let body = fs::read_to_string(backend.unit_path()).expect("unit written");
         assert!(body.contains("[Service]"));
-        // The unit must keep the engine/server children alive when the app (the
-        // main process) exits: `ExitType=cgroup` is what makes the unit stay
-        // active until its last process is gone.
+        // A quit of the main process must not take the servers down. The unit is
+        // kept "active" after the main process exits by `RemainAfterExit=yes`
+        // (which every supported systemd has), not by `ExitType`: systemd 249
+        // (Ubuntu 22.04) ignores `ExitType=` and killed the servers on a quit.
+        // `SuccessExitStatus=1` is included because a partial headless login pass
+        // exits 1; without it a non-zero exit still tears the cgroup down.
         assert!(
-            body.contains("ExitType=cgroup"),
-            "the unit must set ExitType=cgroup or a quit takes the servers down: {body}"
+            body.contains("RemainAfterExit=yes"),
+            "the unit must keep its servers alive across a quit: {body}"
         );
-        // A stop must still reach the servers with SIGTERM. `KillMode=process`
-        // alone would leave them behind in a stopped unit, where the end of
-        // `user@.service` would SIGKILL them; `mixed` sends SIGTERM to every
-        // process and SIGKILL only after the stop timeout.
         assert!(
-            body.contains("KillMode=mixed"),
-            "the unit must send SIGTERM to the servers on stop: {body}"
+            body.contains("SuccessExitStatus=1"),
+            "a partial pass exits 1, which must also leave the unit active: {body}"
+        );
+        // A stop must reach the servers with SIGTERM. `KillMode=mixed` sends
+        // SIGTERM only to the main process and SIGKILLs the rest, and
+        // `KillMode=process` would leave the servers to be SIGKILLed when
+        // `user@.service` ends; the default `control-group` SIGTERMs every
+        // process first and only SIGKILLs what outlives the stop timeout.
+        assert!(
+            body.contains("KillMode=control-group"),
+            "a stop must SIGTERM every server process before any SIGKILL: {body}"
+        );
+        assert!(
+            !body.contains("KillMode=mixed"),
+            "KillMode=mixed SIGKILLs the servers on stop: {body}"
         );
         assert!(!body.contains("KillMode=process"));
         // D3: the unit binds to the graphical session, not default.target.

@@ -149,9 +149,10 @@ pub trait AutostartBackend: Send + Sync {
     /// without creating or enabling one.
     ///
     /// Only the Linux `systemd --user` unit has a body that a newer build can
-    /// improve in place (the round-3 `ExitType`/`KillMode` fix). Every other
-    /// backend, and a machine on the XDG fallback, has nothing to refresh, so the
-    /// default reports "nothing done" and never touches the host.
+    /// improve in place (the `RemainAfterExit`/`SuccessExitStatus` fix that keeps
+    /// the servers alive across a quit). Every other backend, and a machine on
+    /// the XDG fallback, has nothing to refresh, so the default reports "nothing
+    /// done" and never touches the host.
     fn refresh_existing(&self, _item: &LoginItem) -> AutostartResult<UpgradeOutcome> {
         Ok(UpgradeOutcome::NotApplicable)
     }
