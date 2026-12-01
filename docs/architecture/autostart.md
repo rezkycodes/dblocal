@@ -103,8 +103,8 @@ Without `DISPLAY`/`WAYLAND_DISPLAY` (exactly a systemd user unit at boot before
   concurrently and one hanging engine never serializes the rest.
 - `bound = engine start timeout + AUTOSTART_START_MARGIN_SECS` (15 s), both
   values from `consts` — never an invented number.
-- One stderr line per flagged instance: `autostart: <name> started` or
-  `autostart: <name> failed to start — [DBL-xxxx] …`.
+- One stderr line per flagged instance: `autostart: instance started: <name>` or
+  `autostart: instance failed to start: <name> — [DBL-xxxx] …`.
 - Exit 0 only when every flagged instance started; exit 1 otherwise. There is no
   modal and no tray at boot, so the visible failure channel is the one stderr line
   per instance and the journal (`journalctl --user -u dblocal`). Note that the
@@ -490,27 +490,31 @@ enable a login item. A unit a user or packager edited is left untouched and
 reported as `Unrecognised` (a warning on stderr); it is never overwritten. The
 same logic is exposed explicitly as `dblocal autostart refresh-unit [--json]`.
 
-**First update from 0.4.4 (unproven end-to-end).** In 0.4.4 the old code does
-the in-app restart under the *old* unit body: with the plain `Type=simple` body
-the relaunched child is killed with the parent's cgroup, so the app can be gone
-until the next login. On that next login the **new** binary runs, refreshes the
-unit, and from then on the restart survives. This follows from the cgroup
-mechanism proven with `review/cgroup-probe.sh` and the new body proven below, but
-the exact 0.4.4 → new transition was **not** driven end-to-end here (no released
-0.4.4 binary with a fresh update to apply); it is marked unproven rather than
-claimed.
+**First update from 0.4.4, for a login-started app.** 0.4.4 restarts into the
+new binary under the *old* unit body: it spawns the new binary and quits at once.
+The new binary has to rewrite and reload the unit before 0.4.4 is gone, and it
+normally loses that race, so systemd stops the unit: the new app and the database
+servers get SIGTERM (a clean shutdown) and nothing runs until the next login. On
+that login the new binary runs, the unit is refreshed, and later quits and
+restarts keep the servers. Measured with the released 0.4.4 binary in containers
+(systemd 249 and 259): 0.4.4 was gone 14–27 ms after its quit action, the new
+binary needed 120–225 ms to rewrite and reload the unit, and when 0.4.4 was kept
+alive past that point the new app and the server survived. The in-app "Restart
+now" click of 0.4.4 itself was not driven (a release build cannot be pointed at a
+test update feed); the proof starts the new binary inside the unit and ends
+0.4.4.
 
 ### systemd 249 (Ubuntu 22.04)
 
 `ExitType=` was added in systemd **v250**, so 249 has no such key. The fix does
 not depend on it: `RemainAfterExit=yes` and `SuccessExitStatus=1` exist on 249 and
 keep the unit active across the main process's exit, and the default
-`KillMode=control-group` still SIGTERMs the servers on a stop. This round probed
-it in a throwaway `ubuntu:22.04` container running a real systemd 249 user
-manager (see `report.md`): a quit leaves the server running, and a stop / session
-end gives it a clean SIGTERM shutdown. `systemd-analyze verify` on 249 logs
+`KillMode=control-group` still SIGTERMs the servers on a stop. Verified in a
+throwaway `ubuntu:22.04` container running a real systemd 249 user manager with
+the release binary and a real Valkey: a quit leaves the server running, and a
+stop, logout or session end gives it a clean SIGTERM shutdown. 249 logs
 `Unknown key name 'ExitType' in section 'Service', ignoring` and accepts the rest
-of the unit; the key only adds hardening on 250+.
+of the unit; on 249 only the crash case above differs.
 
 ### XDG `.desktop` fallback, macOS and Windows
 
