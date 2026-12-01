@@ -965,9 +965,15 @@ fn copy_with_mode(src: &Path, dst: &Path, mode_source: &Path) -> UpdateResult<()
 }
 
 fn fsync_path(path: &Path) -> UpdateResult<()> {
-    let file = std::fs::File::open(path).map_err(|source| UpdateError::ApplyFailed {
-        reason: format!("could not open the file for fsync: {source}"),
-    })?;
+    // Windows flushes only through a handle with write access: a read-only one
+    // is refused with "Access is denied".
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(cfg!(windows))
+        .open(path)
+        .map_err(|source| UpdateError::ApplyFailed {
+            reason: format!("could not open the file for fsync: {source}"),
+        })?;
     file.sync_all().map_err(|source| UpdateError::ApplyFailed {
         reason: format!("could not fsync the update file: {source}"),
     })
