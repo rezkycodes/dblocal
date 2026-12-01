@@ -55,6 +55,16 @@ derived from the **canonical** home path).
    - **Windows:** a named pipe `dblocal-app-<key>` with an owner-only DACL
      (`D:P(A;;GA;;;OW)`); the name is a hash of the canonical home so path
      spelling and letter case do not matter.
+   - **Owner record (Windows).** Pipe names are machine-wide and predictable, so
+     another local user can create a home's name before the app starts; a second
+     launch then talked to their pipe and exited 0 while nothing happened. After
+     binding, the lock holder writes its process id to `<home>/ipc/app.pid`
+     (cleared when the lock is taken, removed when the guard is released), and a
+     client sends nothing unless the pipe's server process
+     (`GetNamedPipeServerProcessId`) is that one. A squatted name therefore ends
+     in `DBL-8702` for the app and `DBL-8703` for later launches. The squatter
+     can still keep the channel from working; it cannot receive a request or
+     fake an answer.
    - **Not an abstract socket.** An earlier revision used a Linux
      abstract-namespace socket because its address is short. Abstract sockets
      have **no permissions**: any local user, and a container sharing the network

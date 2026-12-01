@@ -49,6 +49,8 @@ use super::LOCK_FILE;
 #[cfg(unix)]
 use super::SOCKET_FILE;
 use super::error::SingleInstanceError;
+#[cfg(windows)]
+use super::owner;
 use super::policy;
 use super::protocol::{
     MAX_MESSAGE_BYTES, POLL_INTERVAL, RECEIVE_TIMEOUT, SHOW_REQUEST_TIMEOUT, ShowRequest,
@@ -98,14 +100,15 @@ pub enum AppGuardOutcome {
 /// The proof that this process is the single app for a data home.
 ///
 /// It holds the lock file for the process lifetime. `listener` is `Some` only
-/// when the local channel bound successfully; `warnings` records a degraded start
+/// when the local channel bound successfully; `release_path` is the file removed
+/// with the guard (see `Channel::release_path`); `warnings` records a degraded start
 /// (a lock or channel that could not be created) so the caller can log it and
 /// still let the user in.
 #[derive(Debug)]
 pub struct AppGuard {
     _lock: Option<File>,
     listener: Option<ShowListener>,
-    socket_path: Option<PathBuf>,
+    release_path: Option<PathBuf>,
     warnings: Vec<SingleInstanceError>,
 }
 
@@ -116,7 +119,7 @@ impl AppGuard {
         Self {
             _lock: None,
             listener: None,
-            socket_path: None,
+            release_path: None,
             warnings: vec![error],
         }
     }
@@ -141,11 +144,11 @@ impl AppGuard {
 
 impl Drop for AppGuard {
     fn drop(&mut self) {
-        // Remove the socket only while the lock is held, which is the rule for
-        // cleaning leftover state: a process without the lock must never unlink
-        // another app's socket.
+        // Remove it only while the lock is held, which is the rule for cleaning
+        // leftover state: a process without the lock must never remove another
+        // app's socket or record.
         if self._lock.is_some()
-            && let Some(path) = &self.socket_path
+            && let Some(path) = &self.release_path
         {
             let _ = std::fs::remove_file(path);
         }
@@ -259,19 +262,20 @@ pub fn acquire_app_guard_at(ipc_dir: &Path, restart: bool) -> AppGuardOutcome {
         }
     }
 
-    // We hold the lock: a leftover socket from a crash is ours to clean.
+    // We hold the lock: leftovers of a crashed owner are ours to clean.
     let channel = match Channel::for_home(ipc_dir) {
         Ok(channel) => channel,
         Err(err) => {
             return AppGuardOutcome::Primary(Box::new(AppGuard {
                 _lock: Some(lock),
                 listener: None,
-                socket_path: None,
+                release_path: None,
                 warnings: vec![err],
             }));
         }
     };
-    let socket_path = channel.filesystem_path().map(Path::to_path_buf);
+    channel.clear_leftovers();
+    let release_path = channel.release_path().map(Path::to_path_buf);
     match bind_listener(&channel) {
         Ok(listener) => AppGuardOutcome::Primary(Box::new(AppGuard {
             _lock: Some(lock),
@@ -279,13 +283,13 @@ pub fn acquire_app_guard_at(ipc_dir: &Path, restart: bool) -> AppGuardOutcome {
                 listener,
                 active: Arc::new(AtomicUsize::new(0)),
             }),
-            socket_path,
-            warnings: Vec::new(),
+            release_path,
+            warnings: channel.announce().err().into_iter().collect(),
         })),
         Err(err) => AppGuardOutcome::Primary(Box::new(AppGuard {
             _lock: Some(lock),
             listener: None,
-            socket_path: None,
+            release_path: None,
             warnings: vec![err],
         })),
     }
@@ -328,14 +332,15 @@ fn send_request(ipc_dir: &Path, request: ShowRequest) -> Result<(), SingleInstan
 }
 
 /// Connects, sends one request and reads the reply, retrying the connect until
-/// the bound because the winner may hold the lock before its socket is bound.
+/// the bound because the winner may hold the lock before its channel is ready.
+/// Nothing is sent to a channel the owner does not serve.
 fn deliver(channel: &Channel, request: &ShowRequest) -> Result<(), SingleInstanceError> {
     let deadline = Instant::now() + SHOW_REQUEST_TIMEOUT;
     let stream = loop {
         match connect_stream(channel) {
-            Ok(stream) => break stream,
-            Err(_) if Instant::now() < deadline => std::thread::sleep(POLL_INTERVAL),
-            Err(_) => return Err(no_answer()),
+            Ok(stream) if channel.served_by_owner(&stream) => break stream,
+            _ if Instant::now() < deadline => std::thread::sleep(POLL_INTERVAL),
+            _ => return Err(no_answer()),
         }
     };
     let mut writer = &stream;
@@ -453,6 +458,9 @@ pub(super) struct Channel {
     /// Windows: a named pipe whose name is derived from the home key.
     #[cfg(windows)]
     pipe: String,
+    /// Windows: where the owner records the process that serves the pipe.
+    #[cfg(windows)]
+    record: PathBuf,
 }
 
 impl Channel {
@@ -469,6 +477,7 @@ impl Channel {
             let home = ipc_dir.parent().unwrap_or(ipc_dir);
             Ok(Self {
                 pipe: format!("{}-{}", super::PIPE_PREFIX, policy::home_key(home)),
+                record: owner::record_path(ipc_dir),
             })
         }
         #[cfg(not(any(unix, windows)))]
@@ -480,16 +489,52 @@ impl Channel {
         }
     }
 
-    /// The file-system socket to unlink on release, if any.
-    #[cfg(unix)]
-    fn filesystem_path(&self) -> Option<&Path> {
-        Some(self.target.real.as_path())
+    /// Removes what a crashed owner left behind, before binding. Unix has
+    /// nothing to do here: `bind_listener` replaces a stale socket itself.
+    fn clear_leftovers(&self) {
+        #[cfg(windows)]
+        if let Err(err) = owner::clear(&self.record) {
+            tracing::warn!(%err, "could not remove a stale single-instance owner record");
+        }
     }
 
-    /// Only Unix has a socket file to clean.
-    #[cfg(not(unix))]
-    fn filesystem_path(&self) -> Option<&Path> {
-        None
+    /// Tells later launches who serves the bound channel. Only Windows has to.
+    fn announce(&self) -> Result<(), SingleInstanceError> {
+        #[cfg(windows)]
+        owner::write(&self.record).map_err(|source| SingleInstanceError::SocketFailed {
+            reason: format!("could not record the channel owner: {source}"),
+        })?;
+        Ok(())
+    }
+
+    /// Whether `stream` reaches the app that owns the data home. A Unix socket
+    /// is a file only this user can create; a Windows pipe name is not.
+    fn served_by_owner(&self, stream: &Stream) -> bool {
+        #[cfg(windows)]
+        {
+            owner::serves(&self.record, stream)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = stream;
+            true
+        }
+    }
+
+    /// The file to remove on release: the Unix socket or the Windows record.
+    fn release_path(&self) -> Option<&Path> {
+        #[cfg(unix)]
+        {
+            Some(self.target.real.as_path())
+        }
+        #[cfg(windows)]
+        {
+            Some(self.record.as_path())
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            None
+        }
     }
 }
 

@@ -448,3 +448,59 @@ fn a_peer_that_never_reads_its_reply_is_harmless() {
     assert_eq!(next_request(&rx), ShowRequest::show("0.4.5"));
     drop(stream);
 }
+
+// A Windows pipe name is machine-wide, so another local user can create this
+// home's pipe before the app starts. Nothing may be sent to it, and it is never
+// reported as the running app. The stranger here is a second guard whose IPC
+// directory has the same parent, so it serves the same pipe name.
+#[cfg(windows)]
+#[test]
+fn a_pipe_served_by_an_unrecorded_process_is_never_trusted() {
+    let (_home, dir) = ipc_dir();
+    let stranger_dir = dir.parent().expect("home dir").join("stranger");
+    let AppGuardOutcome::Primary(mut stranger) = acquire_app_guard_at(&stranger_dir, false) else {
+        panic!("the stranger takes the pipe name");
+    };
+    let seen = serve(&mut stranger);
+    std::fs::create_dir_all(&dir).expect("ipc dir");
+
+    // No record at all, then a record that names another process.
+    for record in [None, Some("4294967295")] {
+        if let Some(text) = record {
+            std::fs::write(dir.join("app.pid"), text).expect("record");
+        }
+        let err = request_show(&dir, "0.4.5").expect_err("a stranger is not the app");
+        assert!(
+            matches!(err, SingleInstanceError::NoAnswer { .. }),
+            "{err:?}"
+        );
+    }
+    assert!(
+        seen.recv_timeout(Duration::from_millis(500)).is_err(),
+        "nothing was sent to the stranger"
+    );
+
+    // Control: once the record names the serving process, the same pipe is used.
+    std::fs::write(dir.join("app.pid"), std::process::id().to_string()).expect("record");
+    request_show(&dir, "0.4.5").expect("the recorded server is trusted");
+    assert_eq!(next_request(&seen), ShowRequest::show("0.4.5"));
+}
+
+#[cfg(windows)]
+#[test]
+fn the_lock_holder_records_itself_and_clears_the_record_on_release() {
+    let (_home, dir) = ipc_dir();
+    let record = dir.join("app.pid");
+    std::fs::create_dir_all(&dir).expect("ipc dir");
+    std::fs::write(&record, "4294967295").expect("a record left by a killed app");
+
+    let outcome = acquire_app_guard_at(&dir, false);
+    assert!(matches!(outcome, AppGuardOutcome::Primary(_)));
+    assert_eq!(
+        std::fs::read_to_string(&record).expect("record"),
+        std::process::id().to_string()
+    );
+
+    drop(outcome);
+    assert!(!record.exists(), "the record goes with the lock");
+}
