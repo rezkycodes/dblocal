@@ -469,6 +469,35 @@ fn apply_refuses_non_installable_kind() {
     );
 }
 
+// The Windows zip helper swaps files on Windows, so these two run on every host:
+// Windows refuses to flush a file through a read-only handle, which Unix allows.
+#[test]
+fn the_zip_helper_swaps_the_binary_and_keeps_the_old_one() {
+    let dir = tempdir().unwrap();
+    let target = dir.path().join("dblocal.exe");
+    let staged = dir.path().join("staged.exe");
+    std::fs::write(&target, b"old build").unwrap();
+    std::fs::write(&staged, b"new build").unwrap();
+
+    apply_windows_zip_swap(&staged, &target, None).expect("swap");
+
+    assert_eq!(std::fs::read(&target).unwrap(), b"new build");
+    assert_eq!(std::fs::read(backup_path(&target)).unwrap(), b"old build");
+}
+
+#[test]
+fn restoring_a_backup_brings_the_old_bytes_back() {
+    let dir = tempdir().unwrap();
+    let target = dir.path().join("dblocal.exe");
+    let backup = backup_path(&target);
+    std::fs::write(&target, b"new build").unwrap();
+    std::fs::write(&backup, b"old build").unwrap();
+
+    restore_backup(&backup, &target).expect("restore");
+
+    assert_eq!(std::fs::read(&target).unwrap(), b"old build");
+}
+
 #[test]
 fn restore_backup_requires_existing_backup() {
     let dir = tempdir().unwrap();
