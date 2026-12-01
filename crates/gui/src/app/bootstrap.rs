@@ -179,6 +179,43 @@ pub fn run_autostart_with_service_guarded(
     run_with_service_mode(service, LaunchMode::LoginAutostart, Some(guard))
 }
 
+/// Rewrites this user's existing login item with the current body, if it is one
+/// this product wrote and an older build left it outdated (round-3 fix).
+///
+/// This runs once per app start on a background thread, because it may spawn
+/// `systemctl --user`; the GUI never waits on it and a failure is only logged.
+/// It never creates or enables a login item, so a user who does not use autostart
+/// sees no change.
+///
+/// In tests it is a no-op: the test platform runs `run_with_service_mode` many
+/// times, and touching the developer's real login item from a test is exactly
+/// what the development rules forbid.
+#[cfg(not(test))]
+fn spawn_login_item_refresh() {
+    let builder = std::thread::Builder::new().name("dblocal-login-item-refresh".to_owned());
+    let spawned = builder.spawn(
+        || match dblocal_core::autostart::refresh_host_login_item() {
+            Ok(dblocal_core::autostart::UpgradeOutcome::Upgraded) => {
+                tracing::info!("login item refreshed to the current unit body");
+            }
+            Ok(dblocal_core::autostart::UpgradeOutcome::Unrecognised) => {
+                tracing::warn!(
+                    "the existing login item was not written by this version; it was left unchanged"
+                );
+            }
+            Ok(_) => {}
+            Err(err) => tracing::warn!("could not refresh the login item: {err}"),
+        },
+    );
+    if let Err(err) = spawned {
+        tracing::warn!("could not start the login-item refresh thread: {err}");
+    }
+}
+
+/// No-op in tests; see the `not(test)` definition.
+#[cfg(test)]
+fn spawn_login_item_refresh() {}
+
 fn run_with_service_mode(
     service: Arc<dyn DblService>,
     mode: LaunchMode,
@@ -203,6 +240,7 @@ fn run_with_service_mode(
 
             start_app_loops(cx);
             start_show_loop(cx);
+            spawn_login_item_refresh();
 
             match mode {
                 LaunchMode::Normal => {

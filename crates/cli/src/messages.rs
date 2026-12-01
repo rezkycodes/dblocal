@@ -51,6 +51,15 @@ pub const AUTOSTART_DISABLED: &str = "autostart: disabled";
 pub const AUTOSTART_LOCATION: &str = "location";
 /// Unknown `autostart` action.
 pub const ERR_AUTOSTART_ACTION: &str = "Unknown autostart action";
+/// `autostart refresh-unit`: the login unit was rewritten with the current body.
+pub const AUTOSTART_REFRESH_UPGRADED: &str = "autostart: refreshed the existing login unit";
+/// `autostart refresh-unit`: the enabled unit already carries the current body.
+pub const AUTOSTART_REFRESH_UP_TO_DATE: &str = "autostart: the login unit is already current";
+/// `autostart refresh-unit`: no enabled systemd unit to refresh here.
+pub const AUTOSTART_REFRESH_NONE: &str = "autostart: no enabled systemd login unit to refresh";
+/// `autostart refresh-unit`: the unit is not one this product wrote.
+pub const AUTOSTART_REFRESH_UNRECOGNISED: &str =
+    "autostart: the existing login unit was not written by this version and was left unchanged";
 /// The running executable path could not be resolved for `autostart enable`.
 pub const ERR_AUTOSTART_EXE: &str = "could not determine the application location";
 
