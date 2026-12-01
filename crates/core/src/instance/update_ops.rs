@@ -425,12 +425,18 @@ fn restart_action_for(
     match pending {
         Some(action) => Ok(action),
         None => {
+            // An injected install kind (tests, packaging overrides) wins, just
+            // as `install_kind_or_detect` did; only with none does the kind come
+            // from the real on-disk path.
             let exe = crate::update::real_exe_path(current_exe);
-            let kind = crate::update::detect_install_kind_with(
-                exe,
-                &crate::update::SystemPackageOwnership,
-            )
-            .map_err(to_facing)?;
+            let kind = match inner.install_kind.clone() {
+                Some(kind) => kind,
+                None => crate::update::detect_install_kind_with(
+                    exe,
+                    &crate::update::SystemPackageOwnership,
+                )
+                .map_err(to_facing)?,
+            };
             Ok(RestartAction::Relaunch {
                 exe_path: kind.path().to_path_buf(),
             })

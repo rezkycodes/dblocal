@@ -848,3 +848,31 @@ fn restart_after_an_external_replace_targets_the_real_path() {
         other => panic!("expected a direct relaunch, got {other:?}"),
     }
 }
+
+/// An injected `install_kind` still decides the relaunch target, as
+/// `install_kind_or_detect` did: only with none set does the kind come from the
+/// real on-disk path.
+#[cfg(unix)]
+#[test]
+fn restart_honours_an_injected_install_kind() {
+    use crate::update::{InstallKind, RestartAction};
+
+    let injected = std::path::PathBuf::from("/opt/injected/dblocal");
+    let h = Harness::with_options(EngineKey::Postgresql, |options| {
+        options.install_kind = Some(InstallKind::PortableTarball {
+            exe_path: injected.clone(),
+        });
+    });
+    // A current-exe path that detection would normally choose instead.
+    let other = std::path::PathBuf::from("/somewhere/else/dblocal");
+    let action =
+        crate::instance::update_ops::restart_action_for_for_test(h.service.inner(), &other)
+            .expect("a restart action");
+    match action {
+        RestartAction::Relaunch { exe_path } => assert_eq!(
+            exe_path, injected,
+            "an injected install kind must win over on-disk detection"
+        ),
+        other => panic!("expected a direct relaunch, got {other:?}"),
+    }
+}

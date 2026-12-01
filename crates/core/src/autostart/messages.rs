@@ -46,9 +46,9 @@ pub const GUI_WINDOW_OPENED: &str = "Autostart: the tray is unavailable, the win
 /// GUI login mode: the window could not be opened.
 pub const GUI_WINDOW_FAILED: &str = "Autostart: could not open the window";
 /// GUI login mode: another DBLocal app already owns this data home, so the
-/// login item started nothing and popped no window.
-pub const GUI_ALREADY_RUNNING: &str =
-    "Autostart: DBLocal is already running for this data home; nothing to start.";
+/// login item started no second app and popped no window; it asked the running
+/// app to start the flagged instances instead.
+pub const GUI_ALREADY_RUNNING: &str = "Autostart: DBLocal is already running for this data home; asked it to start the flagged instances.";
 
 #[cfg(test)]
 mod tests {
