@@ -76,6 +76,14 @@ created: the unit, its `.wants` symlink in either target (only a symlink whose
 target is our unit, never a neighbour), the desktop entry, the plist, or the
 `Run` value. It is idempotent: removing an absent item is a success.
 
+One Linux exception (round 4): while the `systemd --user` unit is **active**, its
+`.wants` symlink is removed (that is what stops the next login) but the unit file
+itself is kept. Removing the file of a running unit makes systemd forget how to
+stop its cgroup (`LoadState=not-found`), so a later logout/session end then
+**SIGKILLs** the servers still inside it instead of SIGTERMing them. `status`
+reports a kept file with no symlink as disabled, and the next `enable` rewrites
+the same file. A unit that is not running is removed outright, exactly as before.
+
 ## `--autostart` mode (`F-AUT-01` AC3)
 
 The login item passes `--autostart`. `cli::run` normalizes that token into the
