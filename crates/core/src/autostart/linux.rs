@@ -251,17 +251,9 @@ impl LinuxBackend {
         // i3/sway) never activate that target, so on those the XDG `.desktop`
         // fallback is the portable mechanism; see docs/architecture/autostart.md.
         //
-        // `RemainAfterExit=yes` is the round-4 fix: the unit stays `active`
-        // after its main process exits, so the database servers the app or the
-        // headless login pass started (they only call `process_group(0)`, so
-        // they stay in the cgroup) are not torn down by a quit. It exists on
-        // every supported systemd, including 249 (Ubuntu 22.04), where
-        // `ExitType=` is ignored. `SuccessExitStatus=1` is part of the fix: a
-        // login pass that starts some flagged instances and fails others exits 1,
-        // and without it that non-zero exit still tears the cgroup down.
-        // `KillMode=control-group` keeps the stop path correct: an explicit
-        // `systemctl --user stop` or a session end sends SIGTERM to every
-        // process first and SIGKILLs only what outlives `TimeoutStopSec`.
+        // The `[Service]` keys keep the database servers in the unit's cgroup
+        // alive across the app's exit and stop them cleanly; each one is
+        // explained on `upgrade::current_unit_body`.
         let body = super::linux::upgrade::current_unit_body(&exec);
         write_file(&self.unit_path, &body)
     }
