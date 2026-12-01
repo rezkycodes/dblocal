@@ -378,11 +378,14 @@ assertion `left == right` failed
 ## Login launch while DBLocal already runs
 
 A GUI login launch goes through the single-instance guard with
-`ShowPolicy::Quiet` (`docs/architecture/single-instance.md`). If an app already
-owns the data home, the login item starts no second app and **does not pop the
-window**; it prints `GUI_ALREADY_RUNNING` and exits 0. Flagged instances are
-already owned by the running app, so they are started exactly as before. The
-headless login pass (no display) is unchanged and does not take the lock.
+`ShowPolicy::Autostart` (`docs/architecture/single-instance.md`). If an app
+already owns the data home, the login item starts no second app and **does not
+pop the window**; it asks the running app to run its flagged-instance pass
+(`start_flagged_instances`) over the channel and exits 0, printing
+`GUI_ALREADY_RUNNING`. The login item cannot run the pass itself: its systemd
+unit is `Type=simple` with the default `KillMode`, so a child it started would die
+when it exits. The headless login pass (no display) is unchanged and does not
+take the lock.
 
 
 

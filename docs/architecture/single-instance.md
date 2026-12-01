@@ -43,24 +43,39 @@ derived from the **canonical** home path).
    (`single_instance/protocol.rs`): no other verbs, paths or secrets; bounded
    size (`MAX_MESSAGE_BYTES = 64`) and bounded time. Transport is `interprocess`
    synchronous local sockets (one API on Unix and Windows, no async runtime).
-   - **Linux:** an **abstract-namespace** socket keyed on the canonical home
-     (`\0dblocal-app-<key>`). Its address is short regardless of the home path
-     (no `sun_path` limit), only a process as the same user with the same home
-     computes it, and the kernel drops the name on crash — no stale file.
-   - **Other Unix:** `<home>/ipc/app.sock`, `0600` in a `0700` directory, cleaned
-     only while holding the lock (`AppGuard::drop` unlinks it while the lock is
-     held).
+   - **Every Unix:** a **file-system** socket at `<home>/ipc/app.sock`, `0600`
+     inside the `0700` `<home>/ipc`, so the OS keeps it to this user. Cleaned only
+     while holding the lock (`AppGuard::drop` unlinks it while the lock is held).
+   - **Long home:** a data home whose `<home>/ipc/app.sock` does not fit
+     `sun_path` (kept under 100 bytes, `SUN_PATH_HEADROOM`) binds and connects
+     through `/proc/self/fd/<ipc dir>/app.sock` on Linux, with the ipc directory
+     held open so the alias stays short and names the same socket. Where that
+     route does not exist (non-Linux, no `/proc`) the app starts without the
+     channel and warns.
    - **Windows:** a named pipe `dblocal-app-<key>` with an owner-only DACL
      (`D:P(A;;GA;;;OW)`); the name is a hash of the canonical home so path
      spelling and letter case do not matter.
-3. **Bounded I/O without socket timeouts.** Reads and writes are bounded by a
-   non-blocking poll, not `set_recv_timeout`/`flush` — interprocess 2.4 reports
-   those as unsupported on Windows named pipes, and `flush()` waits for the
-   reader there. A peer that never sends is abandoned after `RECEIVE_TIMEOUT`
-   (2 s); a peer that never reads is abandoned after `SEND_TIMEOUT` (0.5 s), so a
-   frozen app hangs neither the listener nor the second launch.
+   - **Not an abstract socket.** An earlier revision used a Linux
+     abstract-namespace socket because its address is short. Abstract sockets
+     have **no permissions**: any local user, and a container sharing the network
+     namespace, can connect to or bind the same name (it could raise the window,
+     trigger autostart, or squat the name so a second launch exits 0 with no
+     window). The round-2 review proved this from a second host uid. A file
+     socket inside a private directory fixes it.
+3. **Bounded I/O without pipe non-blocking mode.** The server accepts on one
+   thread and reads each connection on **its own thread** (at most
+   `MAX_CONCURRENT_PEERS` = 8; an extra connection is answered `busy`). A silent
+   peer holds only its own thread, never the accept loop, and on Unix its read
+   also carries `RECEIVE_TIMEOUT` (2 s). The client does the whole connect, send
+   and receive on a helper thread while the caller waits `SHOW_REQUEST_TIMEOUT`
+   plus `CLIENT_SLACK` (3.5 s), so a blocking connect (a saturated Windows pipe)
+   or a frozen owner still returns in time. This replaces the non-blocking poll:
+   on Windows in `PIPE_NOWAIT` mode a read with no data yet reports
+   `ERROR_NO_DATA`, which Rust maps to `BrokenPipe` and interprocess turns into
+   `Ok(0)` **end of stream**, so a poll would drop a request that had not arrived
+   yet.
 4. **A bad peer never stops the listener.** A client that connects and closes, or
-   sends junk, is answered and skipped; the serve loop keeps going. Only a
+   sends junk, is answered `ok` and skipped; the accept loop keeps going. Only a
    non-transient `accept` error ends it, and a transient one pauses briefly
    (`ACCEPT_BACKOFF`) so a permanently failing accept does not spin the CPU.
 
@@ -113,10 +128,11 @@ the older process is never killed.
 
 **Restart now** then relaunches the **real on-disk path**: after an external
 replace, `current_exe()` reports `<path> (deleted)`, so `update::real_exe_path`
-strips that marker and the install kind is detected from the real path before
-spawning (`restart_action_for`). The notice never overrides a live update: while
-`Downloading`, `Verifying`, `Installing` or `Ready`, `notice_restart_required` is
-a no-op, so a running install is not turned into a premature "Restart now".
+strips that marker and the install kind is taken from the injected kind when one
+is set, otherwise detected from the real path (`restart_action_for`). The notice
+never overrides a live update: while `Downloading`, `Verifying`, `Installing` or
+`Ready`, `notice_restart_required` is a no-op, so a running install is not turned
+into a premature "Restart now".
 
 ## Failure modes
 
@@ -125,8 +141,12 @@ a no-op, so a running install is not turned into a premature "Restart now".
 - Running app does not answer → the second launch prints the typed message
   (`DBL-8703`) and exits non-zero; it never hangs, starts a second app or kills
   anything.
-- No polling loop: the listener thread blocks in `accept`; the GUI awaits the
-  flume channel only when a request arrives. Idle CPU and RSS are unchanged.
+- No polling loop: the listener thread blocks in `accept`; per-peer work runs on
+  a short-lived thread; the GUI awaits the flume channel only when a request
+  arrives. No idle CPU or RSS change.
+- A directory that cannot be made private to this user (a chmod failing, for
+  example one owned by someone else) is a degraded start, not ignored: the app
+  runs unguarded with a warning rather than exposing a shared channel.
 
 ## What does not take part
 
