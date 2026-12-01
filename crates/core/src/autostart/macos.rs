@@ -123,8 +123,8 @@ impl AutostartBackend for MacosBackend {
 /// Renders the LaunchAgent plist.
 ///
 /// `AbandonProcessGroup=true` is the macOS counterpart of the Linux
-/// `ExitType=cgroup` fix (round 3): launchd normally SIGKILLs every process with
-/// the job's process-group ID when the job's main process exits, which would take
+/// `RemainAfterExit=yes` fix: launchd normally SIGKILLs every process with the
+/// job's process-group ID when the job's main process exits, which would take
 /// down a login-started app's relaunch (the direct relaunch sets no process
 /// group). With the key set, the app (and its detached engines) outlive the job's
 /// main process. As on Linux, a quit must not change what it leaves running.

@@ -127,6 +127,15 @@ impl LinuxBackend {
 }
 
 /// The current login-item body: the template [`super::write_unit`] writes.
+///
+/// `RemainAfterExit=yes` keeps the unit active — and its servers alive — after
+/// the main process exits, on every supported systemd including 249, where
+/// `ExitType=` does not exist. `SuccessExitStatus=1` covers a partial login pass.
+/// `KillMode=control-group` (the default, written out so a future edit cannot
+/// silently change it) makes a stop SIGTERM every process before any SIGKILL.
+/// `ExitType=cgroup` is kept for systemd 250+: there it additionally keeps the
+/// unit active even if the main process dies from a signal, which
+/// `RemainAfterExit=` alone does not; 249 logs the unknown key and ignores it.
 pub(super) fn current_unit_body(exec: &str) -> String {
     format!(
         "[Unit]\n\
@@ -136,8 +145,10 @@ pub(super) fn current_unit_body(exec: &str) -> String {
          \n\
          [Service]\n\
          Type=simple\n\
+         RemainAfterExit=yes\n\
+         SuccessExitStatus=1\n\
          ExitType=cgroup\n\
-         KillMode=mixed\n\
+         KillMode=control-group\n\
          ExecStart={exec}\n\
          Restart=no\n\
          \n\
@@ -179,7 +190,7 @@ fn previous_unit_bodies(exec: &str) -> Vec<String> {
              WantedBy=default.target\n"
         ),
         // Round 1 shape: bound to the graphical session but still default exit and
-        // kill behaviour (the defect this round fixes).
+        // kill behaviour (the defect round 3 aimed at).
         format!(
             "[Unit]\n\
              Description=DBLocal local database manager\n\
@@ -188,6 +199,26 @@ fn previous_unit_bodies(exec: &str) -> Vec<String> {
              \n\
              [Service]\n\
              Type=simple\n\
+             ExecStart={exec}\n\
+             Restart=no\n\
+             \n\
+             [Install]\n\
+             WantedBy=graphical-session.target\n"
+        ),
+        // Round 3 shape: `ExitType=cgroup` + `KillMode=mixed`. It kept the unit
+        // active but `mixed` SIGKILLed every server on a stop, and systemd 249
+        // ignores `ExitType=` so a quit still took them down there. A unit a user
+        // never saw can only be one of these shipped bodies, so it is replaced.
+        format!(
+            "[Unit]\n\
+             Description=DBLocal local database manager\n\
+             After=graphical-session.target\n\
+             PartOf=graphical-session.target\n\
+             \n\
+             [Service]\n\
+             Type=simple\n\
+             ExitType=cgroup\n\
+             KillMode=mixed\n\
              ExecStart={exec}\n\
              Restart=no\n\
              \n\
@@ -284,7 +315,7 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let exec = super::super::systemd_exec_line(&item(dir.path())).expect("exec");
         let round1 = previous_unit_bodies(&exec)[1].clone();
-        assert!(!round1.contains("ExitType=cgroup"));
+        assert!(!round1.contains("RemainAfterExit"));
         let backend = enabled_with(dir.path(), &round1);
 
         let refresh = backend
@@ -295,7 +326,26 @@ mod tests {
         assert!(!refresh.should_warn());
         let body = fs::read_to_string(backend.unit_path()).expect("unit");
         assert_eq!(body, current_body(dir.path()));
-        assert!(body.contains("ExitType=cgroup"));
+        assert!(body.contains("RemainAfterExit=yes"));
+    }
+
+    #[test]
+    fn the_round3_body_is_upgraded_to_the_current_one() {
+        // A unit left by the round-3 build (`ExitType=cgroup` + `KillMode=mixed`)
+        // must reach the fixed body without the user toggling autostart.
+        let dir = tempdir().expect("tempdir");
+        let exec = super::super::systemd_exec_line(&item(dir.path())).expect("exec");
+        let round3 = previous_unit_bodies(&exec)[2].clone();
+        assert!(round3.contains("KillMode=mixed"));
+        let backend = enabled_with(dir.path(), &round3);
+
+        let refresh = backend
+            .refresh_existing_unit(&item(dir.path()))
+            .expect("refresh");
+        assert_eq!(refresh, UnitRefresh::Upgraded);
+        let body = fs::read_to_string(backend.unit_path()).expect("unit");
+        assert!(body.contains("RemainAfterExit=yes"));
+        assert!(!body.contains("KillMode=mixed"));
     }
 
     #[test]
