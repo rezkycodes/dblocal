@@ -143,6 +143,13 @@ temp over target, keep `.old` backup. `apply` executes the plan steps in order.
 Windows zip plans a detached helper command. macOS plans bundle replacement and
 is not executed.
 
+Every flush of an update file goes through a writable handle on Windows, which
+refuses to flush a read-only one. Releases up to 0.4.4 opened it read-only, so
+their zip swap helper and their backup restore always failed there with "Access
+is denied". The helper is a copy of the running binary, so that stays true for an
+update that starts from such a release; the usual in-place rename does not need
+the helper.
+
 `apply` implements Linux AppImage/portable-tarball replacement:
 
 1. Ensure target directory is writable (OS `access(W_OK)`, no probe file).
@@ -198,8 +205,9 @@ not executed here.
 - Real GitHub CDN redirect hosts beyond the explicit allowlist are not followed
   by `download_update`; production wiring must confirm release asset URLs stay
   within allowlisted hosts or extend policy deliberately.
-- Windows swap helper runtime execution (`--apply-update` mode wiring is CLI
-  work). Command-line construction is unit-tested.
+- The detached Windows helper process (waiting for the parent, relaunching).
+  Command-line construction is unit-tested; the zip swap and the backup restore
+  it runs are tested on every host.
 - Windows MSI detection is path-based by value; not verified on a real Windows
   MSI install in this environment.
 - macOS bundle replacement execution. Plan shape is unit-tested only.
