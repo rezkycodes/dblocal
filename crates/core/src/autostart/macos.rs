@@ -120,6 +120,14 @@ impl AutostartBackend for MacosBackend {
     }
 }
 
+/// Renders the LaunchAgent plist.
+///
+/// `AbandonProcessGroup=true` is the macOS counterpart of the Linux
+/// `ExitType=cgroup` fix (round 3): launchd normally SIGKILLs every process with
+/// the job's process-group ID when the job's main process exits, which would take
+/// down a login-started app's relaunch (the direct relaunch sets no process
+/// group). With the key set, the app (and its detached engines) outlive the job's
+/// main process. As on Linux, a quit must not change what it leaves running.
 fn plist_body(item: &LoginItem) -> AutostartResult<String> {
     let exe = item.exe.to_str().ok_or(AutostartError::InvalidExe {
         reason: "not utf-8",
@@ -144,6 +152,8 @@ fn plist_body(item: &LoginItem) -> AutostartResult<String> {
          {args}\
          \x20   </array>\n\
          \x20   <key>RunAtLoad</key>\n\
+         \x20   <true/>\n\
+         \x20   <key>AbandonProcessGroup</key>\n\
          \x20   <true/>\n\
          </dict>\n\
          </plist>\n",
@@ -225,6 +235,11 @@ mod tests {
         assert!(body.contains("--autostart"));
         assert!(body.contains("DB Local.app"), "path kept: {body}");
         assert!(body.contains("<key>RunAtLoad</key>"));
+        assert!(
+            body.contains("<key>AbandonProcessGroup</key>"),
+            "launchd kills the job's process group on exit unless told otherwise, \
+             which would take down a relaunched login-started app: {body}"
+        );
         assert!(body.ends_with("</plist>\n"));
         let calls = runner.calls.lock().expect("lock").clone();
         assert!(
