@@ -335,6 +335,23 @@ mod tests {
         CatalogState::new(document, snapshot)
     }
 
+    /// A `generated_at` one year after the bundled snapshot's own stamp.
+    ///
+    /// Derived from the bundled file so the test keeps working whatever date a
+    /// future catalog refresh carries: the cache must win over the bundled one.
+    fn stamp_newer_than_bundled() -> String {
+        let bundled = load_bundled_snapshot().expect("bundled");
+        let stamp = bundled
+            .document()
+            .generated_at
+            .as_deref()
+            .expect("bundled generated_at");
+        let bundled_at: jiff::Timestamp = stamp.parse().expect("bundled RFC 3339 stamp");
+        jiff::Timestamp::from_second(bundled_at.as_second() + 365 * 24 * 60 * 60)
+            .expect("stamp in range")
+            .to_string()
+    }
+
     #[test]
     fn ttl_comes_from_the_shared_constants() {
         assert_eq!(catalog_ttl(), Duration::from_secs(24 * 60 * 60));
@@ -367,7 +384,7 @@ mod tests {
 
         // Newer than the bundled snapshot, so the cache is the one in use.
         let mut doc = sample_document();
-        doc.generated_at = Some("2026-12-01T00:00:00Z".to_owned());
+        doc.generated_at = Some(stamp_newer_than_bundled());
         let cached = CachedDocument::new(doc.clone(), now - Duration::from_secs(3_600), None);
         write_cache(&catalog_cache_path(&paths), &cached).expect("write");
         let state = load_or_bundled(&paths, now, ttl).expect("cache");
@@ -568,7 +585,7 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let paths = DblPaths::with_root(dir.path());
         let mut doc = sample_document();
-        doc.generated_at = Some("2026-12-01T00:00:00Z".to_owned());
+        doc.generated_at = Some(stamp_newer_than_bundled());
         doc.versions.push(crate::catalog::dto::CatalogVersion {
             engine: "future_db".to_owned(),
             version: "1.0.0".to_owned(),
