@@ -163,9 +163,60 @@ jobs:
         run: cargo xtask ci
 
       - name: Install cargo-deny and cargo-audit
+        if: runner.os != 'Windows'
         uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
           tool: cargo-deny,cargo-audit
+
+      # taiki-e/install-action needs `unzip` on Windows, which the windows-latest
+      # image stopped putting on PATH (2026-12-07 image). Download the pinned
+      # release assets instead, verify each against its GitHub sha256 digest,
+      # and extract with tar and Expand-Archive, which ship with the image.
+      - name: Install cargo-deny and cargo-audit (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tools = @(
+            @{
+              Url    = 'https://github.com/EmbarkStudios/cargo-deny/releases/download/0.21.0/cargo-deny-0.21.0-x86_64-pc-windows-msvc.tar.gz'
+              File   = 'cargo-deny-0.21.0-x86_64-pc-windows-msvc.tar.gz'
+              Sha256 = '8c445ef95217269d3cee234b18e2f543f8f1653f4a9801d9439df24bfcef4824'
+              Exe    = 'cargo-deny.exe'
+            },
+            @{
+              Url    = 'https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/cargo-audit-x86_64-pc-windows-msvc-v0.23.0.zip'
+              File   = 'cargo-audit-x86_64-pc-windows-msvc-v0.23.0.zip'
+              Sha256 = 'aafeb61206730029601a72e669a12231f8674427e6248d02f6cb382cb36d56b4'
+              Exe    = 'cargo-audit.exe'
+            }
+          )
+          $staging = Join-Path $env:RUNNER_TEMP 'cargo-tools-staging'
+          $bin = Join-Path $env:RUNNER_TEMP 'cargo-tools'
+          New-Item -ItemType Directory -Force -Path $staging, $bin | Out-Null
+          foreach ($tool in $tools) {
+            $archive = Join-Path $staging $tool.File
+            Invoke-WebRequest -Uri $tool.Url -OutFile $archive -UseBasicParsing
+            $actual = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash.ToLowerInvariant()
+            if ($actual -ne $tool.Sha256) {
+              throw "sha256 mismatch for $($tool.File): expected $($tool.Sha256), got $actual"
+            }
+            $unpack = Join-Path $staging ([System.IO.Path]::GetFileNameWithoutExtension($tool.File))
+            New-Item -ItemType Directory -Force -Path $unpack | Out-Null
+            if ($tool.File.EndsWith('.zip')) {
+              Expand-Archive -Path $archive -DestinationPath $unpack -Force
+            } else {
+              tar -xzf $archive -C $unpack
+              if ($LASTEXITCODE -ne 0) { throw "tar failed for $($tool.File)" }
+            }
+            $exe = Get-ChildItem -Path $unpack -Filter $tool.Exe -Recurse | Select-Object -First 1
+            if (-not $exe) { throw "$($tool.Exe) not found in $($tool.File)" }
+            Copy-Item -Path $exe.FullName -Destination (Join-Path $bin $tool.Exe) -Force
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+          $env:PATH = "$bin;$env:PATH"
+          cargo deny --version
+          cargo audit --version
 
       - name: cargo deny
         # -A license-not-encountered: the allowlist is a policy set for the full
