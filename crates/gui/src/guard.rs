@@ -15,11 +15,11 @@
 //! The window-raising itself lives in [`crate::app::bootstrap`]; the listener only
 //! signals it through [`ShowSignal`], so the I/O thread never touches GPUI.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use dblocal_core::paths::DblPaths;
 use dblocal_core::single_instance::{
-    self, AppGuard, AppGuardOutcome, ShowRequest, SingleInstanceError,
+    self, AppGuard, AppGuardOutcome, ListenerExit, ShowRequest, SingleInstanceError,
 };
 
 /// What [`run_guarded`] decided for this launch.
@@ -46,20 +46,49 @@ pub enum ShowPolicy {
     Autostart,
 }
 
+/// What the listener thread is doing, for a log line or a failing test.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ListenerState {
+    /// No listener thread: the channel could not be bound or the thread could
+    /// not be started (the guard warnings say which).
+    Absent,
+    /// The accept loop is running.
+    Serving,
+    /// The loop ended because the listening handle became unusable; the text is
+    /// the error. Later launches report `DBL-8703` until the app restarts.
+    Exited(String),
+    /// The thread ended without reporting a reason, which means it panicked.
+    Died,
+}
+
+impl std::fmt::Display for ListenerState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Absent => f.write_str("not running (no listener thread)"),
+            Self::Serving => f.write_str("serving"),
+            Self::Exited(reason) => write!(f, "exited: {reason}"),
+            Self::Died => f.write_str("ended without a reason (the thread panicked)"),
+        }
+    }
+}
+
 /// Keeps the guard alive for the process lifetime and serves requests.
 ///
-/// Dropping it releases the lock (the kernel does the rest) and stops the listener
-/// thread.
+/// Dropping it releases the lock and unlinks the socket (the kernel does the
+/// rest). The listener thread is detached: it blocks in `accept` until the
+/// process exits.
 pub struct AppGuardHandle {
     guard: std::sync::Mutex<Option<AppGuard>>,
     signal: ShowSignal,
-    _thread: Option<std::thread::JoinHandle<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+    exit: Arc<OnceLock<ListenerExit>>,
 }
 
 impl std::fmt::Debug for AppGuardHandle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AppGuardHandle")
             .field("locked", &self.locked())
+            .field("listener", &self.listener_state())
             .finish_non_exhaustive()
     }
 }
@@ -76,6 +105,16 @@ impl AppGuardHandle {
     /// A channel the GUI event loop can watch for incoming requests.
     pub fn signal(&self) -> &ShowSignal {
         &self.signal
+    }
+
+    /// Whether the accept loop is still serving, and why not if it is not.
+    pub fn listener_state(&self) -> ListenerState {
+        match (&self.thread, self.exit.get()) {
+            (None, _) => ListenerState::Absent,
+            (Some(_), Some(exit)) => ListenerState::Exited(exit.reason().to_owned()),
+            (Some(thread), None) if thread.is_finished() => ListenerState::Died,
+            (Some(_), None) => ListenerState::Serving,
+        }
     }
 
     /// Warnings recorded while acquiring the guard, for a single log line.
@@ -96,8 +135,9 @@ impl AppGuardHandle {
 impl Drop for AppGuardHandle {
     fn drop(&mut self) {
         // Dropping the guard releases the lock and unlinks the socket (while the
-        // lock is still held). The listener thread exits when its accept fails
-        // after the socket is gone.
+        // lock is still held). The listener thread is not stopped: unlinking a
+        // listening socket does not fail its `accept`, so it blocks there until
+        // the process exits.
         if let Ok(mut slot) = self.guard.lock() {
             *slot = None;
         }
@@ -178,9 +218,12 @@ fn version() -> &'static str {
 /// Wraps a guard in a handle and starts a thread that forwards requests to the
 /// GUI through the signal.
 ///
-/// The loop keeps serving after a bad peer and after a transient accept error:
-/// one client that connects and closes, or sends junk, must never take the
-/// channel down and make every later launch fail.
+/// The loop keeps serving after a bad peer and after an `accept` error that is
+/// not fatal (a peer that vanished, or the process running short of descriptors or
+/// memory): one client that connects and closes, or sends junk, must never take
+/// the channel down and make every later launch fail. If it does end, the core
+/// loop has already written why to stderr, and the handle reports it through
+/// [`AppGuardHandle::listener_state`].
 fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
     for warning in guard.warnings() {
         // Both a structured log line and a plain stderr line: the release GUI has
@@ -190,8 +233,10 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
         eprintln!("single-instance guard: {warning}");
     }
     let signal = ShowSignal::channel();
-    let thread = guard.take_listener().map(|listener| {
+    let exit = Arc::new(OnceLock::new());
+    let thread = guard.take_listener().and_then(|listener| {
         let tx = signal.sender();
+        let ended = Arc::clone(&exit);
         let builder = std::thread::Builder::new().name("dblocal-show-listener".to_owned());
         builder
             .spawn(move || {
@@ -199,25 +244,35 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
                 // the "restart required" notice. Each peer is served on its own
                 // thread inside `serve_forever`, so the channel never waits on a
                 // silent client; this thread only forwards the decoded request.
-                listener.serve_forever(move |request| {
+                let reason = listener.serve_forever(move |request| {
                     let _ = tx.send(request);
                 });
+                let _ = ended.set(reason);
             })
-            .map_err(|err| tracing::warn!("could not start the show listener thread: {err}"))
+            .map_err(|err| {
+                tracing::warn!("could not start the show listener thread: {err}");
+                eprintln!("single-instance guard: could not start the show listener thread: {err}");
+            })
             .ok()
     });
     Arc::new(AppGuardHandle {
         guard: std::sync::Mutex::new(Some(guard)),
         signal,
-        _thread: thread.flatten(),
+        thread,
+        exit,
     })
 }
+
+#[cfg(test)]
+mod trail;
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+    use super::trail::{Trail, connect, exchange, read_reply, send};
     use super::*;
+    use dblocal_core::single_instance::SHOW_REQUEST_TIMEOUT;
     use std::time::Duration;
 
     #[test]
@@ -230,6 +285,7 @@ mod tests {
             panic!("first launch must own the home");
         };
         let rx = handle.signal().receiver();
+        assert_eq!(handle.listener_state(), ListenerState::Serving);
 
         let second = run_guarded_at(&dir, false, ShowPolicy::Show);
         assert!(
@@ -246,30 +302,63 @@ mod tests {
     #[test]
     fn a_bad_peer_does_not_take_the_listener_down() {
         // A client that connects and closes (or sends junk) must be answered and
-        // ignored, and a later good launch must still reach the app.
+        // ignored, and a later good launch must still reach the app. Every step
+        // is timed; a failure names the step, the listener's state and whether the
+        // whole process froze (see `trail`), instead of just `NoAnswer`.
         let home = tempfile::tempdir().expect("home");
         let dir = home.path().join("ipc");
+        let mut trail = Trail::start(&dir);
         let first = run_guarded_at(&dir, false, ShowPolicy::Show);
         let GuardDecision::Primary(handle) = first else {
-            panic!("first launch must own the home");
+            panic!("first launch must own the home: {first:?}");
         };
         let rx = handle.signal().receiver();
+        let patient = Duration::from_secs(10);
+        let connect_dir = || connect(&dir).map_err(|err| format!("connect failed: {err}"));
+        let show_arrives = || {
+            let expected = ShowRequest::show(env!("CARGO_PKG_VERSION"));
+            match rx.recv_timeout(patient) {
+                Ok(request) if request == expected => Ok(()),
+                Ok(other) => Err(format!("expected {expected:?}, the app got {other:?}")),
+                Err(err) => Err(format!("the app got no request within 10 s: {err}")),
+            }
+        };
 
-        // Poke the channel directly: one empty connection, one junk line.
-        poke(&dir, b"");
-        poke(&dir, b"hello\n");
-        std::thread::sleep(Duration::from_millis(200));
+        // Bad peer 1 connects and closes without a byte.
+        trail.step("bad peer 1: connect, close at once", &handle, || {
+            connect_dir().map(drop)
+        });
+        // Bad peer 2 sends junk. Waiting for the listener's answer, instead of a
+        // fixed sleep, proves it has read the junk and is still answering.
+        let junk = trail.step("bad peer 2: connect", &handle, connect_dir);
+        trail.step("bad peer 2: send junk", &handle, || send(&junk, b"hello\n"));
+        trail.step("bad peer 2: the listener answers it", &handle, || {
+            read_reply(junk, patient).and_then(|reply| match reply.as_str() {
+                "ok" => Ok(()),
+                other => Err(format!("expected 'ok', got '{other}'")),
+            })
+        });
+        trail.step("the listener is still serving", &handle, || {
+            Trail::listener_alive(&handle)
+        });
 
-        // A real second launch must still be served.
-        let second = run_guarded_at(&dir, false, ShowPolicy::Show);
-        assert!(
-            matches!(second, GuardDecision::HandedOff),
-            "the listener must survive a bad peer: {second:?}"
+        // The second launch, by hand and bounded like the real one (3 s), so a
+        // failure names the stage: connect, write or the wait for the reply.
+        trail.step("second launch: exchange by hand", &handle, || {
+            exchange(&dir, SHOW_REQUEST_TIMEOUT)
+        });
+        trail.step("second launch: the app got `show`", &handle, show_arrives);
+
+        // And once through the real client path, which must still hand off.
+        trail.step(
+            "second launch: real handoff",
+            &handle,
+            || match run_guarded_at(&dir, false, ShowPolicy::Show) {
+                GuardDecision::HandedOff => Ok(()),
+                other => Err(format!("{other:?}")),
+            },
         );
-        let request = rx
-            .recv_timeout(Duration::from_secs(2))
-            .expect("the good launch is served after the bad ones");
-        assert_eq!(request, ShowRequest::show(env!("CARGO_PKG_VERSION")));
+        trail.step("real handoff: the app got `show`", &handle, show_arrives);
     }
 
     #[test]
@@ -306,6 +395,11 @@ mod tests {
             !handle.warnings().is_empty(),
             "the degradation is reported for the log"
         );
+        assert_eq!(
+            handle.listener_state(),
+            ListenerState::Absent,
+            "a degraded start has no listener thread"
+        );
     }
 
     #[test]
@@ -318,52 +412,5 @@ mod tests {
             matches!(decision, GuardDecision::Primary(_)),
             "with no owner the launch becomes primary"
         );
-    }
-
-    /// Connects to the home's channel and sends `bytes`, then closes.
-    #[cfg(unix)]
-    fn poke(dir: &std::path::Path, bytes: &[u8]) {
-        use interprocess::local_socket::ToFsName as _;
-        use std::io::Write as _;
-        let sock = dir.join(dblocal_core::single_instance::socket_name());
-        let mut stream = interprocess::local_socket::ConnectOptions::new()
-            .name(
-                sock.as_path()
-                    .to_fs_name::<interprocess::local_socket::GenericFilePath>()
-                    .expect("socket path"),
-            )
-            .connect_sync()
-            .expect("connect to the channel");
-        if !bytes.is_empty() {
-            let _ = stream.write_all(bytes);
-        }
-        // Dropping closes; for the empty case that is the whole point.
-        drop(stream);
-    }
-
-    /// The Windows pipe variant of [`poke`], over the same derived name the app
-    /// binds.
-    #[cfg(windows)]
-    fn poke(dir: &std::path::Path, bytes: &[u8]) {
-        use interprocess::local_socket::{GenericNamespaced, ToNsName as _};
-        use std::io::Write as _;
-        let home = dir.parent().expect("home");
-        let name = format!(
-            "{}-{}",
-            dblocal_core::single_instance::PIPE_PREFIX,
-            dblocal_core::single_instance::home_key(home)
-        );
-        let mut stream = interprocess::local_socket::ConnectOptions::new()
-            .name(
-                name.as_str()
-                    .to_ns_name::<GenericNamespaced>()
-                    .expect("pipe name"),
-            )
-            .connect_sync()
-            .expect("connect to the channel");
-        if !bytes.is_empty() {
-            let _ = stream.write_all(bytes);
-        }
-        drop(stream);
     }
 }
