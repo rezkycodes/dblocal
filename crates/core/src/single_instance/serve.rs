@@ -384,7 +384,14 @@ pub(super) fn spawn_peer_thread(job: PeerJob) -> io::Result<()> {
 /// tracing subscriber, so stderr (journald, a terminal) is what anyone sees.
 pub(super) fn report_line(line: &str) {
     tracing::warn!("{line}");
-    eprintln!("{line}");
+    write_report(&mut io::stderr().lock(), line);
+}
+
+/// Writes one report line and ignores a failed write. Not `eprintln!`: it panics when
+/// stderr is hung up or closed (EIO, EPIPE), and a panic here would end the accept loop
+/// this line is about.
+fn write_report(out: &mut dyn io::Write, line: &str) {
+    let _ = writeln!(out, "{line}");
 }
 
 #[cfg(test)]
@@ -540,6 +547,34 @@ mod tests {
     fn a_streak_that_was_never_reported_ends_silently() {
         let mut streak = Streak::new("accept failed");
         assert_eq!(streak.cleared(), None);
+    }
+
+    /// A stderr that fails every write, as a hung-up terminal (EIO) or a pipe whose
+    /// reader quit (EPIPE) does.
+    struct BrokenStderr(io::ErrorKind);
+
+    impl io::Write for BrokenStderr {
+        fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+            Err(self.0.into())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(self.0.into())
+        }
+    }
+
+    #[test]
+    fn a_report_to_a_broken_stderr_does_not_panic() {
+        for kind in [io::ErrorKind::BrokenPipe, io::ErrorKind::Other] {
+            write_report(&mut BrokenStderr(kind), "single-instance listener: x");
+        }
+    }
+
+    #[test]
+    fn a_report_is_written_as_one_line() {
+        let mut out = Vec::new();
+        write_report(&mut out, "single-instance listener: x");
+        assert_eq!(out, b"single-instance listener: x\n");
     }
 
     /// A served channel whose `accept` and thread start can be made to fail.

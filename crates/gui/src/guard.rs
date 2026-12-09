@@ -230,7 +230,7 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
         // no tracing subscriber, and "start normally, log a warning" must be
         // observable (journald/stderr) rather than silently swallowed.
         tracing::warn!("single-instance guard: {warning}");
-        eprintln!("single-instance guard: {warning}");
+        warn_stderr(&format!("single-instance guard: {warning}"));
     }
     let signal = ShowSignal::channel();
     let exit = Arc::new(OnceLock::new());
@@ -251,7 +251,9 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
             })
             .map_err(|err| {
                 tracing::warn!("could not start the show listener thread: {err}");
-                eprintln!("single-instance guard: could not start the show listener thread: {err}");
+                warn_stderr(&format!(
+                    "single-instance guard: could not start the show listener thread: {err}"
+                ));
             })
             .ok()
     });
@@ -261,6 +263,14 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
         thread,
         exit,
     })
+}
+
+/// Writes one line to stderr and ignores a failed write. Not `eprintln!`: it panics
+/// when stderr is hung up or closed (EIO, EPIPE), and these lines are written while
+/// the guard is being set up and the listener is being started.
+fn warn_stderr(line: &str) {
+    use std::io::Write as _;
+    let _ = writeln!(std::io::stderr().lock(), "{line}");
 }
 
 #[cfg(test)]
