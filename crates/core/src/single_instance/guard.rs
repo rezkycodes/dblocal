@@ -39,7 +39,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 use interprocess::local_socket::traits::Listener as _;
@@ -52,21 +52,24 @@ use super::error::SingleInstanceError;
 #[cfg(windows)]
 use super::owner;
 use super::policy;
-use super::protocol::{
-    MAX_MESSAGE_BYTES, POLL_INTERVAL, RECEIVE_TIMEOUT, SHOW_REQUEST_TIMEOUT, ShowRequest,
-};
+use super::protocol::{MAX_MESSAGE_BYTES, POLL_INTERVAL, SHOW_REQUEST_TIMEOUT, ShowRequest};
+use super::serve::{self, ListenerExit};
 use crate::paths::DblPaths;
 
 /// How long a restart relaunch waits for its exiting parent to release the lock.
 pub const RESTART_WAIT: Duration = Duration::from_secs(10);
 /// Poll interval while a restart relaunch waits for the lock.
 pub const RESTART_POLL: Duration = Duration::from_millis(50);
-/// How long the listener pauses after a transient accept error before retrying.
+/// How long the listener pauses after a failed `accept` before retrying.
 ///
-/// A permanently failing accept (for example a socket file removed underneath
-/// us) must not spin the CPU; a short pause keeps the loop cheap and still lets a
-/// real client through promptly.
+/// A failing accept must not spin the CPU; a short pause keeps the loop cheap and
+/// still lets a real client through promptly. An error that is not just a peer
+/// going away (running out of descriptors or memory, or one never seen before)
+/// doubles the pause each time, up to [`ACCEPT_BACKOFF_MAX`], and the loop keeps
+/// serving.
 pub const ACCEPT_BACKOFF: Duration = Duration::from_millis(50);
+/// The longest pause between retries while `accept` keeps failing.
+pub const ACCEPT_BACKOFF_MAX: Duration = Duration::from_secs(2);
 /// Most connections served at once.
 ///
 /// Each peer is read on its own thread, because a blocking read is the only
@@ -159,76 +162,43 @@ impl Drop for AppGuard {
 /// A bound local channel that serves one message per connection.
 #[derive(Debug)]
 pub struct ShowListener {
-    listener: Listener,
-    active: Arc<AtomicUsize>,
+    pub(super) listener: Listener,
+    pub(super) active: Arc<AtomicUsize>,
 }
 
 impl ShowListener {
-    /// Serves the channel until it is gone, calling `on_request` for every
-    /// decoded message.
+    /// Serves the channel until the listening handle is unusable, calling
+    /// `on_request` for every decoded message.
     ///
     /// Accepting happens on this thread; the read, decode and reply of each
     /// connection happen on a short-lived thread, so a peer that connects and
     /// never sends (or never reads its reply) cannot block the next launch. At
-    /// most [`MAX_CONCURRENT_PEERS`] such threads exist; an extra connection is
-    /// answered `busy` and dropped.
+    /// most [`MAX_CONCURRENT_PEERS`] such threads exist; an extra connection, and
+    /// one whose thread cannot be started, is answered `busy` and dropped.
     ///
-    /// A bad peer is answered (`ok`) and skipped; a transient accept error only
-    /// pauses. The loop ends when the channel itself is gone, which happens when
-    /// the process (and so the guard) exits.
-    pub fn serve_forever<F>(self, on_request: F)
+    /// A bad peer is answered (`ok`) and skipped. An `accept` error that is only a
+    /// peer going away pauses briefly; one that means the process is short of
+    /// descriptors or memory (or is unknown) pauses with a growing backoff and the
+    /// loop keeps serving; every such streak writes a rate-limited line to stderr
+    /// and the tracing log. Only an error that means the listening handle itself
+    /// is unusable ends the loop; that is reported the same way and returned.
+    pub fn serve_forever<F>(self, on_request: F) -> ListenerExit
     where
         F: Fn(ShowRequest) + Send + Sync + 'static,
     {
+        let Self { listener, active } = self;
         let sink: Arc<dyn Fn(ShowRequest) + Send + Sync> = Arc::new(on_request);
-        loop {
-            let stream = match self.listener.accept() {
-                Ok(stream) => stream,
-                Err(err) if is_transient_accept(&err) => {
-                    std::thread::sleep(ACCEPT_BACKOFF);
-                    continue;
-                }
-                Err(err) => {
-                    tracing::warn!("single-instance listener stopped: {err}");
-                    return;
-                }
-            };
-            if self.active.fetch_add(1, Ordering::SeqCst) >= MAX_CONCURRENT_PEERS {
-                self.active.fetch_sub(1, Ordering::SeqCst);
-                write_reply(&stream, b"busy\n");
-                continue;
-            }
-            let sink = Arc::clone(&sink);
-            let active = Arc::clone(&self.active);
-            let spawned = std::thread::Builder::new()
-                .name("dblocal-show-peer".to_owned())
-                .spawn(move || {
-                    let request = read_bounded(&stream, RECEIVE_TIMEOUT)
-                        .and_then(|bytes| ShowRequest::decode(&bytes));
-                    // Always answer, so the sender's bounded wait never hangs on
-                    // a bad peer.
-                    write_reply(&stream, b"ok\n");
-                    active.fetch_sub(1, Ordering::SeqCst);
-                    if let Some(request) = request {
-                        sink(request);
-                    }
-                });
-            if spawned.is_err() {
-                self.active.fetch_sub(1, Ordering::SeqCst);
-            }
-        }
+        serve::run(
+            serve::Env {
+                accept: || listener.accept(),
+                spawn: serve::spawn_peer_thread,
+                report: serve::report_line,
+                pacing: serve::Pacing::DEFAULT,
+            },
+            &active,
+            &sink,
+        )
     }
-}
-
-/// Whether an `accept` error means "try again" rather than "the channel is dead".
-fn is_transient_accept(err: &std::io::Error) -> bool {
-    matches!(
-        err.kind(),
-        std::io::ErrorKind::WouldBlock
-            | std::io::ErrorKind::Interrupted
-            | std::io::ErrorKind::ConnectionAborted
-            | std::io::ErrorKind::NotConnected
-    )
 }
 
 /// Tries to become the single app for the data home behind `paths`.
@@ -720,10 +690,10 @@ pub(super) fn connect_stream(channel: &Channel) -> std::io::Result<Stream> {
 /// applied as the socket read timeout, so a silent peer frees its thread after it.
 ///
 /// The bound is a parameter, not a constant: the server reads a *request* within
-/// [`RECEIVE_TIMEOUT`], while a second launch waits for the *reply* within
+/// [`RECEIVE_TIMEOUT`](super::protocol::RECEIVE_TIMEOUT), while a second launch waits for the *reply* within
 /// [`SHOW_REQUEST_TIMEOUT`]. Using one for the other made the client give up after
 /// 2 s while its `DBL-8703` message claimed 3000 ms (round-3 cosmetic bug).
-fn read_bounded(stream: &Stream, timeout: Duration) -> Option<Vec<u8>> {
+pub(super) fn read_bounded(stream: &Stream, timeout: Duration) -> Option<Vec<u8>> {
     #[cfg(unix)]
     {
         use interprocess::local_socket::traits::Stream as _;
@@ -759,7 +729,7 @@ fn read_bounded(stream: &Stream, timeout: Duration) -> Option<Vec<u8>> {
 }
 
 /// Writes a short reply, ignoring a peer that has already gone.
-fn write_reply(stream: &Stream, reply: &[u8]) {
+pub(super) fn write_reply(stream: &Stream, reply: &[u8]) {
     let mut writer = stream;
     let _ = writer.write_all(reply).and_then(|()| writer.flush());
 }
@@ -769,34 +739,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn transient_accept_errors_are_retried_and_real_ones_are_fatal() {
-        for kind in [
-            std::io::ErrorKind::WouldBlock,
-            std::io::ErrorKind::Interrupted,
-            std::io::ErrorKind::ConnectionAborted,
-            std::io::ErrorKind::NotConnected,
-        ] {
-            assert!(
-                is_transient_accept(&std::io::Error::from(kind)),
-                "{kind:?} must only pause the listener"
-            );
-        }
-        for kind in [
-            std::io::ErrorKind::PermissionDenied,
-            std::io::ErrorKind::AddrInUse,
-            std::io::ErrorKind::NotFound,
-        ] {
-            assert!(
-                !is_transient_accept(&std::io::Error::from(kind)),
-                "{kind:?} must end the listener"
-            );
-        }
-    }
-
-    #[test]
     fn the_backoff_and_cap_are_small() {
         const { assert!(MAX_CONCURRENT_PEERS <= 16) };
         assert!(!CLIENT_SLACK.is_zero());
+        assert!(ACCEPT_BACKOFF < ACCEPT_BACKOFF_MAX);
+        assert!(ACCEPT_BACKOFF_MAX <= Duration::from_secs(2));
     }
 
     #[test]

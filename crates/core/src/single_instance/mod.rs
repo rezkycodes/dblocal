@@ -62,6 +62,7 @@ mod guard;
 mod owner;
 mod policy;
 pub mod protocol;
+mod serve;
 
 #[cfg(test)]
 mod tests;
@@ -69,15 +70,16 @@ mod tests;
 pub use error::{CODE_LOCK_FAILED, CODE_NO_ANSWER, CODE_SOCKET_FAILED, SingleInstanceError};
 
 pub use guard::{
-    ACCEPT_BACKOFF, AppGuard, AppGuardOutcome, CLIENT_SLACK, MAX_CONCURRENT_PEERS, RESTART_POLL,
-    RESTART_WAIT, SUN_PATH_HEADROOM, ShowListener, acquire_app_guard, acquire_app_guard_at,
-    request_autostart, request_show,
+    ACCEPT_BACKOFF, ACCEPT_BACKOFF_MAX, AppGuard, AppGuardOutcome, CLIENT_SLACK,
+    MAX_CONCURRENT_PEERS, RESTART_POLL, RESTART_WAIT, SUN_PATH_HEADROOM, ShowListener,
+    acquire_app_guard, acquire_app_guard_at, request_autostart, request_show,
 };
 pub use policy::{home_key, ipc_dir, newer_version, socket_name};
 pub use protocol::{
     AUTOSTART_VERB, MAX_MESSAGE_BYTES, POLL_INTERVAL, RECEIVE_TIMEOUT, SEND_TIMEOUT,
     SHOW_REQUEST_TIMEOUT, SHOW_VERB, ShowRequest,
 };
+pub use serve::ListenerExit;
 
 /// The argument a restarted copy of the app is launched with after an update.
 ///
