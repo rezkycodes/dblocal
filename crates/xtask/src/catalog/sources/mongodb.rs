@@ -10,14 +10,22 @@
 //! archive once to record its size and to cross-check that the bytes really hash
 //! to the published SHA-256 (the same "trust but verify" the other sources use).
 //!
+//! `full.json` is **not uniform**: release candidates, enterprise-only targets
+//! and pre-3.x bundles routinely omit `archive.sha256` (and live data can drop
+//! any other field the same way). Deserialization therefore treats every field
+//! as optional, and strictness is enforced only on the handful of entries
+//! DBLocal ships: [`resolve_builds`] requires an HTTPS `archive.url` and a
+//! well-formed `archive.sha256` for those, and fails the build loudly otherwise.
+//! A missing hash is never papered over.
+//!
 //! SSPL is the upstream licence; DBLocal never redistributes the archive (it is
 //! downloaded from mongodb.com on the user's request), but the version row
 //! records the licence for the dialog note.
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use sha2::{Digest, Sha256};
 
-use super::helpers::require_https;
+use super::helpers::{is_sha256_hex, require_https};
 use super::{
     Arch, ArchiveFormat, CatalogArtifact, CatalogDocument, CatalogVersion, Os, Source, SourceError,
 };
@@ -31,40 +39,62 @@ pub const MONGODB_LICENSE: &str = "SSPL-1.0";
 /// The LTS lines DBLocal offers, newest first.
 pub const MONGODB_LINES: &[(u64, u64)] = &[(9, 0), (8, 0), (7, 0)];
 
+/// Reads a JSON `null` as `T::default()`; with `#[serde(default)]` an absent key
+/// does too. Used for every field of entries DBLocal may not ship, so a stray
+/// `null` upstream cannot fail the whole document.
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 /// One `versions[]` entry in `full.json`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct MongodbRelease {
-    /// Version tag, for example `8.0.38`.
+    /// Version tag, for example `8.0.38`. Empty when upstream omits it, which
+    /// never parses as a version, so such an entry is simply never selected.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub version: String,
     /// Whether MongoDB marks this as a production (stable) release.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub production_release: bool,
     /// Every build attached to this release.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub downloads: Vec<MongodbDownload>,
 }
 
 /// One `downloads[]` entry: a build for one target, arch and edition.
+///
+/// Missing identity fields read as empty strings, which match none of the
+/// builds DBLocal pins.
 #[derive(Debug, Clone, Deserialize)]
 pub struct MongodbDownload {
     /// Build target, for example `ubuntu2204` or `windows`.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub target: String,
     /// CPU architecture, for example `x86_64` or `aarch64`.
+    #[serde(default, deserialize_with = "null_as_default")]
     pub arch: String,
     /// Edition: `base`, `targeted` or `enterprise`. Only `base`/`targeted` are used.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub edition: String,
-    /// The archive and its upstream SHA-256.
-    pub archive: MongodbArchive,
+    /// The archive and its upstream SHA-256, when upstream lists them.
+    pub archive: Option<MongodbArchive>,
 }
 
 /// The archive descriptor inside a download entry.
-#[derive(Debug, Clone, Deserialize)]
+///
+/// Upstream omits `sha256` on many entries (release candidates, enterprise-only
+/// targets, pre-3.x bundles), so both fields are optional here. Entries DBLocal
+/// ships are checked strictly by [`validated_archive`], never by serde.
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct MongodbArchive {
     /// HTTPS archive URL.
-    pub url: String,
+    pub url: Option<String>,
     /// Upstream lowercase-hex SHA-256 of the archive.
-    pub sha256: String,
+    pub sha256: Option<String>,
 }
 
 /// The whole `full.json` document.
@@ -139,7 +169,9 @@ const LINUX_TARGET: &str = "ubuntu2204";
 /// Builds MongoDB catalog versions and artifacts from a parsed `full.json`.
 ///
 /// For each offered line: the `ubuntu2204` `x86_64` and `aarch64` targeted
-/// builds (Linux) and the Windows `x86_64` `base` zip. Every archive is
+/// builds (Linux) and the Windows `x86_64` `base` zip. Every selected entry is
+/// validated first ([`resolve_builds`]), so a missing or malformed hash fails
+/// the build before the first (hundreds of MB) download. Each archive is then
 /// downloaded once to record its size and confirm the published SHA-256, unless
 /// an identical verified entry already exists in `existing`.
 pub fn mongodb_from_full(
@@ -148,26 +180,41 @@ pub fn mongodb_from_full(
     existing: Option<&CatalogDocument>,
 ) -> Result<(Vec<CatalogVersion>, Vec<CatalogArtifact>), SourceError> {
     let picked = select_lts_versions(full)?;
-    let mut versions = Vec::with_capacity(picked.len());
-    let mut artifacts = Vec::new();
+    let builds = resolve_builds(full, &picked)?;
 
-    for choice in &picked {
-        versions.push(CatalogVersion {
-            engine: "mongodb".to_owned(),
-            version: choice.version.clone(),
-            major_line: choice
-                .version
-                .split('.')
-                .next()
-                .unwrap_or(&choice.version)
-                .to_owned(),
-            release_date: None,
-            eol: false,
-            line: Some(choice.line.clone()),
-            status: Some("lts".to_owned()),
-            license: Some(MONGODB_LICENSE.to_owned()),
-        });
+    let versions = picked.iter().map(catalog_version).collect();
+    let mut artifacts = Vec::with_capacity(builds.len());
+    for build in builds {
+        let size_bytes = verify_size(&build.url, &build.sha256, &build.version, source, existing)?;
+        artifacts.push(catalog_artifact(build, size_bytes));
+    }
+    Ok((versions, artifacts))
+}
 
+/// A selected build whose `full.json` entry passed validation. Nothing has been
+/// downloaded yet.
+struct ResolvedBuild {
+    version: String,
+    spec: ArtifactSpec,
+    /// HTTPS archive URL.
+    url: String,
+    /// Lowercase 64-hex SHA-256 published by upstream.
+    sha256: String,
+}
+
+/// Finds and validates the archive of every build DBLocal offers for `picked`.
+///
+/// Only the pinned `(target, arch, edition)` entries of the picked releases are
+/// inspected, so the many unrelated entries that lack a SHA-256 upstream are
+/// never looked at. A pinned entry that is absent, or whose archive, URL or
+/// SHA-256 is missing, empty or malformed, is an error: the catalog must never
+/// carry an artifact whose hash upstream did not publish.
+fn resolve_builds(
+    full: &MongodbFull,
+    picked: &[PickedMongodbVersion],
+) -> Result<Vec<ResolvedBuild>, SourceError> {
+    let mut builds = Vec::new();
+    for choice in picked {
         let release = full
             .versions
             .iter()
@@ -178,60 +225,122 @@ pub fn mongodb_from_full(
                     choice.version
                 ))
             })?;
-
         for spec in artifact_specs(&choice.version) {
-            let download = release
-                .downloads
-                .iter()
-                .find(|entry| {
-                    entry.target == spec.target
-                        && entry.arch == spec.arch.as_str()
-                        && entry.edition == spec.edition
-                })
-                .ok_or_else(|| {
-                    SourceError::new(format!(
-                        "MongoDB {} has no {}/{}/{} build",
-                        choice.version, spec.target, spec.arch, spec.edition
-                    ))
-                })?;
-            require_https(&download.archive.url)?;
-            let expected_sha = download.archive.sha256.to_ascii_lowercase();
-            if expected_sha.len() != 64 || !expected_sha.bytes().all(|b| b.is_ascii_hexdigit()) {
-                return Err(SourceError::new(format!(
-                    "MongoDB {} {} has a malformed SHA-256: {:?}",
-                    choice.version, download.archive.url, download.archive.sha256
-                )));
-            }
-            let size_bytes = verify_size(
-                &download.archive.url,
-                &expected_sha,
-                &choice.version,
-                source,
-                existing,
-            )?;
-            artifacts.push(CatalogArtifact {
-                id: format!(
-                    "mongodb-{}-{}-{}",
-                    choice.version,
-                    spec.os.as_str(),
-                    spec.arch
-                ),
-                engine: "mongodb".to_owned(),
+            let download = find_download(release, &spec).ok_or_else(|| {
+                SourceError::new(format!(
+                    "MongoDB {} has no {}/{}/{} build",
+                    choice.version, spec.target, spec.arch, spec.edition
+                ))
+            })?;
+            let (url, sha256) = validated_archive(&choice.version, &spec, download)?;
+            builds.push(ResolvedBuild {
                 version: choice.version.clone(),
-                os: spec.os.as_str().to_owned(),
-                arch: spec.arch.as_str().to_owned(),
-                url: download.archive.url.clone(),
-                sha256: expected_sha,
-                size_bytes,
-                format: spec.format.as_str().to_owned(),
-                strip_prefix: spec.strip_prefix(&choice.version),
-                min_glibc: None,
-                variant: None,
+                spec,
+                url,
+                sha256,
             });
         }
     }
+    Ok(builds)
+}
 
-    Ok((versions, artifacts))
+/// The `downloads[]` entry of `release` that matches `spec` exactly.
+fn find_download<'a>(
+    release: &'a MongodbRelease,
+    spec: &ArtifactSpec,
+) -> Option<&'a MongodbDownload> {
+    release.downloads.iter().find(|entry| {
+        entry.target == spec.target
+            && entry.arch == spec.arch.as_str()
+            && entry.edition == spec.edition
+    })
+}
+
+/// Returns the HTTPS URL and lowercase SHA-256 of a pinned download, or a
+/// descriptive error naming the exact entry and what is wrong with it.
+fn validated_archive(
+    version: &str,
+    spec: &ArtifactSpec,
+    download: &MongodbDownload,
+) -> Result<(String, String), SourceError> {
+    let label = format!(
+        "MongoDB {version} {}/{}/{}",
+        spec.target, spec.arch, spec.edition
+    );
+    let archive = download
+        .archive
+        .as_ref()
+        .ok_or_else(|| SourceError::new(format!("{label} has no archive in full.json")))?;
+    let url = require_field(archive.url.as_deref(), &label, "archive url")?;
+    require_https(url).map_err(|err| SourceError::new(format!("{label}: {err}")))?;
+    let published = require_field(archive.sha256.as_deref(), &label, "sha256")?;
+    let sha256 = published.to_ascii_lowercase();
+    if !is_sha256_hex(&sha256) {
+        return Err(SourceError::new(format!(
+            "{label} ({url}) has a malformed SHA-256: {published:?}"
+        )));
+    }
+    Ok((url.to_owned(), sha256))
+}
+
+/// Distinguishes an absent field from an empty one in the error message.
+fn require_field<'a>(
+    value: Option<&'a str>,
+    label: &str,
+    field: &str,
+) -> Result<&'a str, SourceError> {
+    match value {
+        None => Err(SourceError::new(format!(
+            "{label} has no {field} in full.json; refusing to publish an unverified archive"
+        ))),
+        Some("") => Err(SourceError::new(format!(
+            "{label} has an empty {field} in full.json; refusing to publish an unverified archive"
+        ))),
+        Some(value) => Ok(value),
+    }
+}
+
+/// The catalog version row for a picked LTS release.
+fn catalog_version(choice: &PickedMongodbVersion) -> CatalogVersion {
+    CatalogVersion {
+        engine: "mongodb".to_owned(),
+        version: choice.version.clone(),
+        major_line: choice
+            .version
+            .split('.')
+            .next()
+            .unwrap_or(&choice.version)
+            .to_owned(),
+        release_date: None,
+        eol: false,
+        line: Some(choice.line.clone()),
+        status: Some("lts".to_owned()),
+        license: Some(MONGODB_LICENSE.to_owned()),
+    }
+}
+
+/// The catalog artifact row for a validated, size-verified build.
+fn catalog_artifact(build: ResolvedBuild, size_bytes: u64) -> CatalogArtifact {
+    let spec = &build.spec;
+    CatalogArtifact {
+        id: format!(
+            "mongodb-{}-{}-{}",
+            build.version,
+            spec.os.as_str(),
+            spec.arch
+        ),
+        engine: "mongodb".to_owned(),
+        version: build.version.clone(),
+        os: spec.os.as_str().to_owned(),
+        arch: spec.arch.as_str().to_owned(),
+        size_bytes,
+        format: spec.format.as_str().to_owned(),
+        strip_prefix: spec.strip_prefix(&build.version),
+        min_glibc: None,
+        variant: None,
+        url: build.url,
+        sha256: build.sha256,
+    }
 }
 
 /// One artifact DBLocal emits for a version.
@@ -331,6 +440,9 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 #[cfg(test)]
+mod full_json_tests;
+
+#[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -339,9 +451,9 @@ mod tests {
 
     use super::*;
 
-    struct FakeSource {
-        bytes: BTreeMap<String, Vec<u8>>,
-        calls: AtomicUsize,
+    pub(super) struct FakeSource {
+        pub(super) bytes: BTreeMap<String, Vec<u8>>,
+        pub(super) calls: AtomicUsize,
     }
 
     impl Source for FakeSource {
@@ -441,7 +553,9 @@ mod tests {
         let mut full = full;
         for release in &mut full.versions {
             for download in &mut release.downloads {
-                download.archive.sha256 = real_sha(&bytes[&download.archive.url]);
+                let archive = download.archive.as_mut().expect("archive");
+                let url = archive.url.clone().expect("url");
+                archive.sha256 = Some(real_sha(&bytes[&url]));
             }
         }
         let source = FakeSource {
@@ -480,21 +594,21 @@ mod tests {
         // other two their correct bytes, so the build reaches the download and
         // rejects the mismatch rather than the (valid) SHA format.
         let good = b"archive-bytes".to_vec();
+        let mut bytes = BTreeMap::new();
         for release in &mut full.versions {
             for download in &mut release.downloads {
-                if download.archive.url
-                    == "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-9.0.8.tgz"
-                {
-                    download.archive.sha256 = "0".repeat(64);
-                } else {
-                    download.archive.sha256 = real_sha(&good);
-                }
-            }
-        }
-        let mut bytes = BTreeMap::new();
-        for release in &full.versions {
-            for download in &release.downloads {
-                bytes.insert(download.archive.url.clone(), good.clone());
+                let archive = download.archive.as_mut().expect("archive");
+                let url = archive.url.clone().expect("url");
+                archive.sha256 = Some(
+                    if url
+                        == "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-9.0.8.tgz"
+                    {
+                        "0".repeat(64)
+                    } else {
+                        real_sha(&good)
+                    },
+                );
+                bytes.insert(url, good.clone());
             }
         }
         let source = FakeSource {

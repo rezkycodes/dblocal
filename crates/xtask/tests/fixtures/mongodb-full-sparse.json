@@ -1,0 +1,290 @@
+{
+  "versions": [
+    {
+      "changes": "https://jira.mongodb.org/issues/?jql=fixVersion%20%3D%20%229.0.9%22",
+      "continuous_release": false,
+      "current": true,
+      "date": "11/18/2026",
+      "development_release": false,
+      "downloads": [
+        {
+          "arch": "x86_64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-debugsymbols-9.0.9.tgz",
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-9.0.9.tgz"
+          },
+          "edition": "targeted",
+          "packages": [
+            "https://repo.mongodb.org/apt/ubuntu/dists/jammy/mongodb-org/9.0/multiverse/binary-amd64/mongodb-org-server_9.0.9_amd64.deb"
+          ],
+          "target": "ubuntu2204"
+        },
+        {
+          "arch": "aarch64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-debugsymbols-9.0.9.tgz",
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-9.0.9.tgz"
+          },
+          "edition": "targeted",
+          "target": "ubuntu2204"
+        },
+        {
+          "arch": "x86_64",
+          "archive": {
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-9.0.9.zip"
+          },
+          "edition": "base",
+          "msi": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-9.0.9-signed.msi",
+          "target": "windows"
+        },
+        {
+          "arch": "x86_64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-rhel10-debugsymbols-9.0.9.tgz",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-rhel10-9.0.9.tgz"
+          },
+          "edition": "targeted",
+          "target": "rhel10"
+        },
+        {
+          "arch": "x86_64",
+          "archive": {
+            "debug_symbols": "https://downloads.mongodb.com/linux/mongodb-linux-x86_64-enterprise-ubuntu2204-debugsymbols-9.0.9.tgz",
+            "url": "https://downloads.mongodb.com/linux/mongodb-linux-x86_64-enterprise-ubuntu2204-9.0.9.tgz"
+          },
+          "crypt_shared": {
+            "sha1": "2222222222222222222222222222222222222222",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://downloads.mongodb.com/linux/mongo_crypt_shared_v1-linux-x86_64-enterprise-ubuntu2204-9.0.9.tgz"
+          },
+          "edition": "enterprise",
+          "target": "ubuntu2204"
+        }
+      ],
+      "githash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "lts_release": true,
+      "production_release": true,
+      "public_githash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "release_candidate": false,
+      "version": "9.0.9"
+    },
+    {
+      "changes": "https://jira.mongodb.org/issues/?jql=fixVersion%20%3D%20%228.2.12-rc1%22",
+      "continuous_release": false,
+      "current": false,
+      "date": "06/23/2026",
+      "development_release": true,
+      "downloads": [
+        {
+          "arch": "ppc64le",
+          "archive": {
+            "debug_symbols": "https://downloads.mongodb.com/linux/mongodb-linux-ppc64le-enterprise-rhel81-debugsymbols-8.2.12-rc1.tgz",
+            "url": "https://downloads.mongodb.com/linux/mongodb-linux-ppc64le-enterprise-rhel81-8.2.12-rc1.tgz"
+          },
+          "edition": "enterprise",
+          "target": "rhel81"
+        },
+        {
+          "arch": "x86_64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-debugsymbols-8.2.12-rc1.tgz",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.2.12-rc1.tgz"
+          },
+          "edition": "targeted",
+          "target": "ubuntu2204"
+        },
+        {
+          "arch": "aarch64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-debugsymbols-8.2.12-rc1.tgz",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-8.2.12-rc1.tgz"
+          },
+          "edition": "targeted",
+          "target": "ubuntu2204"
+        },
+        {
+          "arch": "x86_64",
+          "archive": {
+            "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.2.12-rc1.zip"
+          },
+          "edition": "base",
+          "msi": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.2.12-rc1-signed.msi",
+          "target": "windows"
+        }
+      ],
+      "githash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "lts_release": false,
+      "production_release": false,
+      "public_githash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "release_candidate": true,
+      "version": "8.2.12-rc1"
+    },
+    {
+      "changes": "https://jira.mongodb.org/issues/?jql=fixVersion%20%3D%20%228.0.40%22",
+      "continuous_release": false,
+      "current": false,
+      "date": "11/18/2026",
+      "development_release": false,
+      "downloads": [
+        {
+          "arch": "x86_64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-debugsymbols-8.0.40.tgz",
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.0.40.tgz"
+          },
+          "edition": "targeted",
+          "target": "ubuntu2204"
+        },
+        {
+          "arch": "aarch64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-debugsymbols-8.0.40.tgz",
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-8.0.40.tgz"
+          },
+          "edition": "targeted",
+          "target": "ubuntu2204"
+        },
+        {
+          "arch": "x86_64",
+          "archive": {
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.40.zip"
+          },
+          "edition": "base",
+          "msi": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.40-signed.msi",
+          "target": "windows"
+        }
+      ],
+      "githash": "cccccccccccccccccccccccccccccccccccccccc",
+      "lts_release": false,
+      "notes": "https://www.mongodb.com/docs/manual/release-notes/8.0/",
+      "production_release": true,
+      "public_githash": "cccccccccccccccccccccccccccccccccccccccc",
+      "release_candidate": false,
+      "version": "8.0.40"
+    },
+    {
+      "changes": "https://jira.mongodb.org/issues/?jql=fixVersion%20%3D%20%228.0.28%22",
+      "continuous_release": false,
+      "current": false,
+      "date": "07/16/2026",
+      "development_release": false,
+      "downloads": [
+        {
+          "arch": "aarch64",
+          "archive": {
+            "debug_symbols": "https://downloads.mongodb.com/linux/mongodb-linux-aarch64-enterprise-rhel10-debugsymbols-8.0.28.tgz",
+            "url": "https://downloads.mongodb.com/linux/mongodb-linux-aarch64-enterprise-rhel10-8.0.28.tgz"
+          },
+          "edition": "enterprise",
+          "target": "rhel10"
+        },
+        {
+          "arch": "x86_64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-rhel10-debugsymbols-8.0.28.tgz",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-rhel10-8.0.28.tgz"
+          },
+          "edition": "targeted",
+          "target": "rhel10"
+        }
+      ],
+      "githash": "dddddddddddddddddddddddddddddddddddddddd",
+      "lts_release": false,
+      "production_release": true,
+      "public_githash": "dddddddddddddddddddddddddddddddddddddddd",
+      "release_candidate": false,
+      "version": "8.0.28"
+    },
+    {
+      "changes": "https://jira.mongodb.org/issues/?jql=fixVersion%20%3D%20%227.0.50%22",
+      "continuous_release": false,
+      "current": false,
+      "date": "11/18/2026",
+      "development_release": false,
+      "downloads": [
+        {
+          "arch": "x86_64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-debugsymbols-7.0.50.tgz",
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-7.0.50.tgz"
+          },
+          "edition": "targeted",
+          "target": "ubuntu2204"
+        },
+        {
+          "arch": "aarch64",
+          "archive": {
+            "debug_symbols": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-debugsymbols-7.0.50.tgz",
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-7.0.50.tgz"
+          },
+          "edition": "targeted",
+          "target": "ubuntu2204"
+        },
+        {
+          "arch": "x86_64",
+          "archive": {
+            "sha1": "1111111111111111111111111111111111111111",
+            "sha256": "0c982986710a026635603031674053ca851fc0e3ea760094a34f59b84f7f6da6",
+            "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-7.0.50.zip"
+          },
+          "edition": "base",
+          "msi": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-7.0.50-signed.msi",
+          "target": "windows"
+        }
+      ],
+      "githash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "lts_release": false,
+      "production_release": true,
+      "public_githash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "release_candidate": false,
+      "version": "7.0.50"
+    },
+    {
+      "changes": "https://jira.mongodb.org/issues/?jql=fixVersion%20%3D%20%222.6.1%22",
+      "continuous_release": false,
+      "current": false,
+      "date": "05/05/2014",
+      "development_release": false,
+      "downloads": [
+        {
+          "arch": "x86_64",
+          "archive": {
+            "url": "http://downloads.mongodb.org/linux/mongodb-linux-x86_64-2.6.1.tgz"
+          },
+          "edition": "base",
+          "target": "linux_x86_64"
+        },
+        {
+          "arch": "i386",
+          "archive": {
+            "url": "http://downloads.mongodb.org/win32/mongodb-win32-i386-2.6.1.zip"
+          },
+          "edition": "base",
+          "target": "windows_i686"
+        }
+      ],
+      "githash": "ffffffffffffffffffffffffffffffffffffffff",
+      "lts_release": false,
+      "production_release": true,
+      "public_githash": "ffffffffffffffffffffffffffffffffffffffff",
+      "release_candidate": false,
+      "version": "2.6.1"
+    }
+  ]
+}
