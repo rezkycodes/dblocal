@@ -84,10 +84,33 @@ derived from the **canonical** home path).
    `ERROR_NO_DATA`, which Rust maps to `BrokenPipe` and interprocess turns into
    `Ok(0)` **end of stream**, so a poll would drop a request that had not arrived
    yet.
-4. **A bad peer never stops the listener.** A client that connects and closes, or
-   sends junk, is answered `ok` and skipped; the accept loop keeps going. Only a
-   non-transient `accept` error ends it, and a transient one pauses briefly
-   (`ACCEPT_BACKOFF`) so a permanently failing accept does not spin the CPU.
+4. **A bad peer or a resource error never stops the listener.** A client that
+   connects and closes, or sends junk, is answered `ok` and skipped; the accept
+   loop keeps going. If the loop ended, the socket would be dropped and every
+   later launch would report `DBL-8703` until the app restarted, so an `accept`
+   error ends it only when retrying cannot help. The loop is in
+   `single_instance/serve.rs`, and `classify_accept_error` sorts each error:
+   - a peer that went away before it was taken (`ECONNABORTED`, `ECONNRESET`,
+     `EINTR`, `EAGAIN`, a broken pipe) pauses `ACCEPT_BACKOFF` (50 ms) and says
+     nothing;
+   - anything else, in particular running out of descriptors (`EMFILE`,
+     `ENFILE`), memory or buffers (`ENOMEM`, `ENOBUFS`,
+     `ERROR_NO_SYSTEM_RESOURCES`) and errors never seen before, pauses with a
+     doubling backoff from `ACCEPT_BACKOFF` up to `ACCEPT_BACKOFF_MAX` (2 s) and
+     the loop keeps serving. The first failure of a streak, at most one line
+     every 30 s after that, and the recovery are written to stderr and the
+     tracing log (the release GUI has no tracing subscriber, so stderr is what
+     shows);
+   - only an error that says the listening handle is unusable (`EBADF`,
+     `EINVAL`, `ENOTSOCK`; `ERROR_INVALID_HANDLE` on Windows) ends the loop. That
+     is reported the same way and `ShowListener::serve_forever` returns a
+     `ListenerExit`; the GUI keeps it for `AppGuardHandle::listener_state`.
+
+   A peer whose thread cannot be started is answered `busy` before it is dropped,
+   like one over the cap. Known limit: unlinking `app.sock` does **not** make
+   `accept` fail on Linux (the listening descriptor stays valid), so the loop
+   cannot notice a removed socket file; only the guard that owns the file removes
+   it, and only while the process exits.
 
 ## Launch decisions
 
