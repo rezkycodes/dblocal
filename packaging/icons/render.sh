@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Regenerate Localith raster PNGs and Windows ICO from the SVG master.
+# Regenerate Localith raster PNGs and Windows ICO.
 #
 # Usage:
-#   packaging/icons/render.sh
+#   packaging/icons/render.sh [--master <path-to-master.png>]
+#
+# When --master is provided, sizes 24..512 are downscaled cleanly from the
+# high-resolution master PNG, and size 16 is rendered from the hand-simplified
+# packaging/icons/localith-16.svg. Otherwise all sizes render from
+# packaging/linux/localith.svg (byte-reproducible for packaging checks).
 #
 # Requires: ImageMagick (`magick`).
 set -euo pipefail
@@ -14,7 +19,13 @@ resolve_dir() {
 script_dir="$(resolve_dir "$(dirname -- "$0")")"
 repo_root="$(resolve_dir "$script_dir/../..")"
 
+master_png=""
+if [ "${1:-}" = "--master" ] && [ -n "${2:-}" ]; then
+  master_png="$2"
+fi
+
 svg="$repo_root/packaging/linux/localith.svg"
+svg16="$script_dir/localith-16.svg"
 png_dir="$script_dir/png"
 ico_out="$script_dir/localith.ico"
 
@@ -33,13 +44,32 @@ mkdir -p "$png_dir"
 sizes=(16 24 32 48 64 128 256 512)
 for size in "${sizes[@]}"; do
   out="$png_dir/localith-${size}.png"
-  magick -background none -density 384 "$svg" \
-    -resize "${size}x${size}!" \
-    -colorspace sRGB \
-    -strip \
-    -define png:exclude-chunk=date,time \
-    -define png:color-type=6 \
-    "PNG32:${out}"
+  if [ "$size" -eq 16 ] && [ -f "$svg16" ]; then
+    magick -background none -density 384 "$svg16" \
+      -resize "16x16!" \
+      -colorspace sRGB \
+      -strip \
+      -define png:exclude-chunk=date,time \
+      -define png:color-type=6 \
+      "PNG32:${out}"
+  elif [ -n "$master_png" ]; then
+    magick "$master_png" \
+      -filter Lanczos \
+      -resize "${size}x${size}!" \
+      -colorspace sRGB \
+      -strip \
+      -define png:exclude-chunk=date,time \
+      -define png:color-type=6 \
+      "PNG32:${out}"
+  else
+    magick -background none -density 384 "$svg" \
+      -resize "${size}x${size}!" \
+      -colorspace sRGB \
+      -strip \
+      -define png:exclude-chunk=date,time \
+      -define png:color-type=6 \
+      "PNG32:${out}"
+  fi
 done
 
 # Build Windows ICO with PNG-compressed entries (16, 24, 32, 48, 64, 128, 256).
