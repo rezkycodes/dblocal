@@ -193,6 +193,11 @@ pub fn run_login_mode(_headless: bool) -> u8 {
 
 /// Builds the production service for a headless login pass.
 pub fn build_login_service() -> localith_core::Result<Arc<dyn localith_core::service::DblService>> {
+    if let localith_core::migrate::MigrationOutcome::Migrated(report) =
+        localith_core::migrate::maybe_migrate_from_env()?
+    {
+        eprintln!("{}", report.format_summary());
+    }
     build_service_for_paths(localith_core::paths::DblPaths::from_env()?)
 }
 

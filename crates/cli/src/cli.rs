@@ -625,6 +625,16 @@ fn run_with_service(
     stdout_is_tty: bool,
     stderr_is_tty: bool,
 ) -> u8 {
+    match localith_core::migrate::maybe_migrate_from_env() {
+        Ok(localith_core::migrate::MigrationOutcome::NotNeeded) => {}
+        Ok(localith_core::migrate::MigrationOutcome::Migrated(report)) => {
+            output::stderr_line(err, &report.format_summary());
+        }
+        Err(e) => {
+            output::stderr_line(err, &messages::service_open_error(&e.diagnostic()));
+            return EXIT_GENERAL;
+        }
+    }
     let paths = match DblPaths::from_env() {
         Ok(p) => p,
         Err(e) => {

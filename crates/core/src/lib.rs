@@ -11,6 +11,7 @@ pub mod engine;
 pub mod error;
 pub mod fsutil;
 pub mod instance;
+pub mod migrate;
 pub mod model;
 pub mod paths;
 pub mod platform;

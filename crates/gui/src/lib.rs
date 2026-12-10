@@ -228,6 +228,20 @@ fn run_autostart_with_guard(handle: Arc<guard::AppGuardHandle>) -> Result<RunOut
 /// Builds the production service. On failure it shows a small error window and
 /// exits with a non-zero code; it never panics and never leaves a black window.
 fn build_real_service() -> Result<Arc<dyn DblService>> {
+    match localith_core::migrate::maybe_migrate_from_env() {
+        Ok(localith_core::migrate::MigrationOutcome::NotNeeded) => {}
+        Ok(localith_core::migrate::MigrationOutcome::Migrated(report)) => {
+            let summary = report.format_summary();
+            tracing::info!("{summary}");
+            eprintln!("{summary}");
+        }
+        Err(err) => {
+            let message = err.user_message();
+            tracing::error!("data migration failed: {message}");
+            show_startup_failure(&message);
+            std::process::exit(1);
+        }
+    }
     let paths = DblPaths::from_env()?;
     match LocalService::new(paths, ServiceOptions::default()) {
         Ok(service) => Ok(Arc::new(service)),

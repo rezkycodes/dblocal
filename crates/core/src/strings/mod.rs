@@ -30,6 +30,8 @@ pub const ERR_IO: &str = "Could not read or write the file.";
 pub const ERR_NETWORK: &str = "The network connection failed. Check your connection and try again.";
 /// `DblError::Storage`.
 pub const ERR_STORAGE: &str = "Could not access the local Localith database.";
+pub const ERR_MIGRATION_BLOCKED: &str = "DBLocal is still running on ~/.dblocal. Quit DBLocal first, then start Localith again to migrate your data.";
+pub const ERR_MIGRATION_FAILED: &str = "Could not migrate your DBLocal data to Localith. Your existing DBLocal data in ~/.dblocal was left untouched.";
 /// `DblError::Engine`.
 pub const ERR_ENGINE: &str = "The database engine failed to run. See the log for details.";
 /// `DblError::Secret`.
