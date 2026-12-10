@@ -551,6 +551,21 @@ impl Workspace {
     }
 
     /// The latest toast line (copy confirmations, LTH-coded failures).
+    /// Shows a one-time startup notice (e.g. DBLocal -> Localith migration
+    /// summary, including any unverified instances and kept old folder).
+    pub(crate) fn set_startup_notice(&mut self, text: &str, cx: &mut Context<Self>) {
+        let single_line = text
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        if !single_line.is_empty() {
+            self.toast = Some(SharedString::from(single_line));
+            cx.notify();
+        }
+    }
+
     pub(crate) fn toast_text(&self) -> Option<SharedString> {
         self.toast.clone()
     }

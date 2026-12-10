@@ -82,6 +82,7 @@ impl KeychainOpener for PlatformKeychain {
 
 /// Stores credentials in the operating system keychain.
 pub struct KeyringBackend {
+    service: String,
     opener: Box<dyn KeychainOpener>,
 }
 
@@ -94,9 +95,16 @@ impl KeyringBackend {
     /// Builds a backend targeting a specific keychain service name (used by data
     /// migration to read/clean up legacy `.dblocal` entries).
     pub fn for_service(service: impl Into<String>) -> Self {
+        let service = service.into();
         Self {
-            opener: Box::new(PlatformKeychain::new(service)),
+            opener: Box::new(PlatformKeychain::new(service.clone())),
+            service,
         }
+    }
+
+    /// Returns the keychain service name targeted by this backend.
+    pub fn service_name(&self) -> &str {
+        &self.service
     }
 
     /// Builds a backend with an injected opener.
@@ -104,7 +112,10 @@ impl KeyringBackend {
     /// Used by tests to drive every branch offline without a real keychain.
     #[cfg(test)]
     fn opened_by(opener: Box<dyn KeychainOpener>) -> Self {
-        Self { opener }
+        Self {
+            service: crate::consts::HOME_DIR_NAME.to_owned(),
+            opener,
+        }
     }
 
     /// `true` when the platform store was initialised successfully.

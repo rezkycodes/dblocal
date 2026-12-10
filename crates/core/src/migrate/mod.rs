@@ -5,23 +5,28 @@
 //! Localith migrates instances, runtimes, secrets, settings, toolchains, shims,
 //! config backups, and the login unit in a staged, idempotent sequence:
 //!
-//! 1. Acquire `<old>/ipc/app.lock` (non-blocking) so we never migrate underneath
+//! 1. Acquire an exclusive migration lock at `<new>/ipc/migrate.lock` (so two
+//!    concurrent CLI/GUI launches can never race or delete each other's files),
+//!    then re-check whether migration is still needed.
+//! 2. Acquire `<old>/ipc/app.lock` (non-blocking) so we never migrate underneath
 //!    a running DBLocal GUI.
-//! 2. Cleanly stop any database servers started by DBLocal via proper engine
-//!    shutdown.
-//! 3. Copy everything into `<new>/.migration-staging`, rewriting absolute paths
+//! 3. Clean up any partial state from an earlier interrupted run, first stopping
+//!    any server belonging to the incomplete `<new>` home.
+//! 4. Cleanly stop any database servers started by DBLocal via proper engine
+//!    shutdown using the legacy `.dblocal` keychain service.
+//! 5. Copy everything into `<new>/.migration-staging`, rewriting absolute paths
 //!    in `state.db`, generated engine config files, and toolchain shims, and
 //!    copying secrets (`dblocal:<id>` -> `localith:<id>`) without deleting old
-//!    data or old keychain entries yet.
-//! 4. Promote staged files into `<new>` under a `.migration-in-progress` marker
-//!    and verify that migrated instances start cleanly under Localith.
-//! 5. Only after verification succeeds: migrate the login item, remove the
-//!    marker, delete migrated legacy `.dblocal` keychain entries, and remove
-//!    `<old>`.
-//!
-//! If any step fails or the process is killed mid-way, `<old>` remains intact
-//! and usable by DBLocal, and the next Localith launch cleans up incomplete
-//! staging/in-progress state and restarts safely.
+//!    data or old keychain entries yet. Real copy/rewrite/secret errors are
+//!    fatal, roll back, and report the reason.
+//! 6. Promote staged files into `<new>` under `.migration-in-progress` and
+//!    attempt to start-verify every migrated instance under Localith. Individual
+//!    start failures (e.g. busy port, missing runtime) are non-fatal: migration
+//!    still commits so the user can open Localith, while `~/.dblocal` and its
+//!    keychain entries are kept intact and every unverified instance is reported.
+//! 7. Remove `.migration-in-progress`, migrate the login item, and delete
+//!    `<old>` plus legacy `.dblocal` keychain entries ONLY when every migrated
+//!    instance was verified.
 
 mod stage;
 mod verify;
@@ -47,10 +52,40 @@ pub const OLD_KEYRING_SERVICE: &str = ".dblocal";
 pub const OLD_KEY_PREFIX: &str = "dblocal:";
 /// New Localith credential key prefix.
 pub const NEW_KEY_PREFIX: &str = "localith:";
+/// Exclusive lock file held inside `<new_root>/ipc/` for the entire migration.
+pub const MIGRATE_LOCK_FILE: &str = "migrate.lock";
 /// Staging directory created inside the target Localith home during migration.
 pub(crate) const STAGING_DIR_NAME: &str = ".migration-staging";
 /// Marker file present while promoted files are awaiting instance verification.
 pub(crate) const IN_PROGRESS_MARKER: &str = ".migration-in-progress";
+
+/// An instance that was migrated but could not be start-verified (e.g. busy
+/// port, missing runtime, or already broken before migration).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnverifiedInstance {
+    name: String,
+    reason: String,
+}
+
+impl UnverifiedInstance {
+    /// Creates a record of an unverified instance.
+    pub fn new(name: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            reason: reason.into(),
+        }
+    }
+
+    /// Name of the migrated instance that could not be verified.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Human-readable reason verification did not succeed (never a secret).
+    pub fn reason(&self) -> &str {
+        &self.reason
+    }
+}
 
 /// One shell or environment PATH reference to `~/.dblocal/bin` that the user
 /// should update manually. Localith never edits shell rc files.
@@ -89,6 +124,8 @@ pub struct MigrationReport {
     new_root: PathBuf,
     instances_migrated: usize,
     instances_verified: usize,
+    unverified_instances: Vec<UnverifiedInstance>,
+    old_data_kept: bool,
     secrets_migrated: usize,
     toolchains_migrated: bool,
     login_item_migrated: bool,
@@ -114,6 +151,17 @@ impl MigrationReport {
     /// Number of database instances verified to start under Localith.
     pub fn instances_verified(&self) -> usize {
         self.instances_verified
+    }
+
+    /// Instances that could not be start-verified during migration.
+    pub fn unverified_instances(&self) -> &[UnverifiedInstance] {
+        &self.unverified_instances
+    }
+
+    /// `true` when `~/.dblocal` and legacy keychain entries were kept untouched
+    /// because at least one instance could not be verified.
+    pub fn old_data_kept(&self) -> bool {
+        self.old_data_kept
     }
 
     /// Number of instance credentials migrated.
@@ -146,6 +194,18 @@ impl MigrationReport {
             self.instances_verified,
             self.secrets_migrated,
         )];
+        if !self.unverified_instances.is_empty() {
+            lines.push("Could not verify the following instance(s):".to_owned());
+            for item in &self.unverified_instances {
+                lines.push(format!("  - {}: {}", item.name(), item.reason()));
+            }
+        }
+        if self.old_data_kept {
+            lines.push(format!(
+                "Kept {} and its legacy keychain entries untouched until all instances are verified.",
+                self.old_root.display()
+            ));
+        }
         if self.toolchains_migrated {
             lines.push("Migrated toolchains and updated shims in bin/.".to_owned());
         }
@@ -168,7 +228,7 @@ impl MigrationReport {
 pub enum MigrationOutcome {
     /// No migration was needed (no legacy home, or Localith already has data).
     NotNeeded,
-    /// Data was migrated and verified.
+    /// Data was migrated (and committed).
     Migrated(MigrationReport),
 }
 
@@ -280,44 +340,66 @@ pub fn migrate_home(
     new_root: &Path,
     options: &MigrateOptions,
 ) -> Result<MigrationOutcome> {
+    // Fast-path check before creating `<new_root>/ipc/migrate.lock`.
     if !should_migrate(old_root, new_root) {
         return Ok(MigrationOutcome::NotNeeded);
     }
+
+    // 1. Hold an exclusive migration lock in `<new_root>/ipc/migrate.lock` for
+    //    the whole migration so concurrent CLI/GUI processes never race.
+    let _migrate_lock = stage::acquire_migration_lock(new_root)?;
+
+    // Re-check under the lock in case another process just committed.
+    if !should_migrate(old_root, new_root) {
+        return Ok(MigrationOutcome::NotNeeded);
+    }
+
     tracing::info!(
         old = %old_root.display(),
         new = %new_root.display(),
         "starting DBLocal -> Localith data migration"
     );
 
-    // 1. Refuse to migrate underneath a running DBLocal GUI app.
+    // 2. Refuse to migrate underneath a running DBLocal GUI app.
     let _old_lock = stage::acquire_old_app_lock(old_root)?;
 
-    // Clean up any partial state left by a previously interrupted migration.
+    // 3. Stop any stale servers belonging to an incomplete `<new_root>` and
+    //    clean up partial files left by a previously interrupted migration.
     verify::cleanup_incomplete_new_root(new_root)?;
 
-    // 2. Cleanly stop any database servers started by DBLocal.
+    // 4. Cleanly stop any database servers started by DBLocal (using the legacy
+    //    `.dblocal` keychain service so password-authenticated shutdown works).
     let previously_running = stage::stop_old_instances(old_root)?;
 
-    // 3. Stage copies and rewrite paths/secrets without touching old_root.
+    // 5. Stage copies and rewrite paths/secrets without touching old_root.
+    //    Any real copy, path-rewrite, or secret failure is fatal with rollback.
     let staging = new_root.join(STAGING_DIR_NAME);
-    let staged = stage::stage_migration(old_root, &staging, new_root)?;
-
-    // 4. Promote staged files under `.migration-in-progress` and verify instances.
-    verify::promote_staging(&staging, new_root)?;
-    let verified_count = if options.verify_instances {
-        match verify::verify_migrated_instances(new_root, &previously_running) {
-            Ok(count) => count,
-            Err(err) => {
-                tracing::error!("migration verification failed; rolling back new home");
-                let _ = verify::rollback_failed_migration(new_root, &staged.keychain_entries);
-                return Err(err);
-            }
+    let staged = match stage::stage_migration(old_root, &staging, new_root) {
+        Ok(staged) => staged,
+        Err(err) => {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(err);
         }
-    } else {
-        0
     };
 
-    // 5. Verification succeeded: migrate login item, commit marker, clean old state.
+    // 6. Promote staged files under `.migration-in-progress` and verify instances.
+    //    Individual instance start failures are non-fatal: we still commit so
+    //    Localith opens, while keeping `~/.dblocal` and legacy secrets intact.
+    if let Err(err) = verify::promote_staging(&staging, new_root) {
+        let _ = verify::rollback_failed_migration(new_root, &staged.keychain_entries);
+        return Err(migration_error(format!(
+            "could not promote staged migration files: {err}"
+        )));
+    }
+    let (verified_count, unverified_instances) = if options.verify_instances {
+        verify::verify_migrated_instances(new_root, &previously_running)
+    } else {
+        (0, Vec::new())
+    };
+    let keep_old_data = !unverified_instances.is_empty();
+
+    // 7. Commit migration: migrate login item, remove marker, and only remove
+    //    `<old_root>` + legacy `.dblocal` keychain entries when all verified.
     let login_item_migrated = if options.migrate_login_item {
         verify::migrate_login_item(
             options.home_dir.as_deref(),
@@ -329,7 +411,7 @@ pub fn migrate_home(
         false
     };
 
-    verify::finalize_migration(old_root, new_root, &staged.keychain_entries)?;
+    verify::finalize_migration(old_root, new_root, &staged.keychain_entries, keep_old_data)?;
 
     let path_notices = verify::detect_path_notices(old_root, new_root, options.home_dir.as_deref());
     let report = MigrationReport {
@@ -337,6 +419,8 @@ pub fn migrate_home(
         new_root: new_root.to_path_buf(),
         instances_migrated: staged.instances_migrated,
         instances_verified: verified_count,
+        unverified_instances,
+        old_data_kept: keep_old_data,
         secrets_migrated: staged.secrets_migrated,
         toolchains_migrated: staged.toolchains_migrated,
         login_item_migrated,
@@ -345,6 +429,8 @@ pub fn migrate_home(
     tracing::info!(
         instances = report.instances_migrated,
         verified = report.instances_verified,
+        unverified = report.unverified_instances.len(),
+        old_data_kept = report.old_data_kept,
         secrets = report.secrets_migrated,
         "completed DBLocal -> Localith data migration"
     );

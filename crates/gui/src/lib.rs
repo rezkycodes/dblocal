@@ -178,8 +178,8 @@ fn run_inner() -> Result<RunOutcome> {
         app::run_with_mock()?;
         return Ok(RunOutcome::Ran);
     }
-    let service = build_real_service()?;
-    app::run_with_service(service)?;
+    let (service, notice) = build_real_service()?;
+    app::run_with_service_and_notice(service, None, notice)?;
     Ok(RunOutcome::Ran)
 }
 
@@ -199,8 +199,8 @@ fn run_autostart_inner() -> Result<RunOutcome> {
         ))?;
         return Ok(RunOutcome::Ran);
     }
-    let service = build_real_service()?;
-    app::run_autostart_with_service(service)?;
+    let (service, notice) = build_real_service()?;
+    app::run_autostart_with_service_and_notice(service, None, notice)?;
     Ok(RunOutcome::Ran)
 }
 
@@ -210,8 +210,8 @@ fn run_with_guard(handle: Arc<guard::AppGuardHandle>) -> Result<RunOutcome> {
         eprintln!("{report}");
         std::process::exit(vulkan::EXIT_VULKAN as i32);
     }
-    let service = build_real_service()?;
-    app::run_with_service_guarded(service, handle)?;
+    let (service, notice) = build_real_service()?;
+    app::run_with_service_and_notice(service, Some(handle), notice)?;
     Ok(RunOutcome::Ran)
 }
 
@@ -220,20 +220,21 @@ fn run_autostart_with_guard(handle: Arc<guard::AppGuardHandle>) -> Result<RunOut
         eprintln!("{report}");
         std::process::exit(vulkan::EXIT_VULKAN as i32);
     }
-    let service = build_real_service()?;
-    app::run_autostart_with_service_guarded(service, handle)?;
+    let (service, notice) = build_real_service()?;
+    app::run_autostart_with_service_and_notice(service, Some(handle), notice)?;
     Ok(RunOutcome::Ran)
 }
 
 /// Builds the production service. On failure it shows a small error window and
 /// exits with a non-zero code; it never panics and never leaves a black window.
-fn build_real_service() -> Result<Arc<dyn DblService>> {
-    match localith_core::migrate::maybe_migrate_from_env() {
-        Ok(localith_core::migrate::MigrationOutcome::NotNeeded) => {}
+fn build_real_service() -> Result<(Arc<dyn DblService>, Option<String>)> {
+    let migration_notice = match localith_core::migrate::maybe_migrate_from_env() {
+        Ok(localith_core::migrate::MigrationOutcome::NotNeeded) => None,
         Ok(localith_core::migrate::MigrationOutcome::Migrated(report)) => {
             let summary = report.format_summary();
             tracing::info!("{summary}");
             eprintln!("{summary}");
+            Some(summary)
         }
         Err(err) => {
             let message = err.user_message();
@@ -241,10 +242,10 @@ fn build_real_service() -> Result<Arc<dyn DblService>> {
             show_startup_failure(&message);
             std::process::exit(1);
         }
-    }
+    };
     let paths = DblPaths::from_env()?;
     match LocalService::new(paths, ServiceOptions::default()) {
-        Ok(service) => Ok(Arc::new(service)),
+        Ok(service) => Ok((Arc::new(service), migration_notice)),
         Err(err) => {
             let message = err.user_message();
             tracing::error!("could not start LocalService: {message}");

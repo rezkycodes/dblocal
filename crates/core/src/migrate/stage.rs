@@ -1,9 +1,10 @@
-//! Staging phase of DBLocal -> Localith migration: lock check, clean engine
-//! stop, non-destructive copy, SQLite/config/shim path rewrites, and secret
-//! copy.
+//! Staging phase of DBLocal -> Localith migration: migration lock, legacy app
+//! lock check, clean engine stop using legacy `.dblocal` secrets,
+//! non-destructive copy, SQLite/config/shim path rewrites, and secret copy.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
@@ -13,13 +14,13 @@ use crate::error::Result;
 use crate::instance::{LocalService, ServiceOptions};
 use crate::model::{CredentialBackend, CredentialRef, InstanceId, InstanceStatus};
 use crate::paths::DblPaths;
-use crate::secrets::{FileBackend, KeyringBackend, SecretBackend};
+use crate::secrets::{FileBackend, KeyringBackend, SecretBackend, SecretStore};
 use crate::service::DblService;
 use crate::single_instance::{IPC_DIR, LOCK_FILE};
 
 use super::{
-    NEW_KEY_PREFIX, OLD_BACKUPS_DIR_NAME, OLD_KEY_PREFIX, OLD_KEYRING_SERVICE, migration_blocked,
-    migration_error,
+    MIGRATE_LOCK_FILE, NEW_KEY_PREFIX, OLD_BACKUPS_DIR_NAME, OLD_KEY_PREFIX, OLD_KEYRING_SERVICE,
+    migration_blocked, migration_error,
 };
 
 /// A keychain credential that was copied to `.localith` so the finalizer knows
@@ -48,6 +49,32 @@ struct CredentialRow {
     username: String,
 }
 
+/// Acquires an exclusive, non-blocking lock at `<new_root>/ipc/migrate.lock`.
+///
+/// Held for the entire duration of `migrate_home` so two concurrent CLI or GUI
+/// processes cannot race on cleanup, promotion, or deletion of `<old_root>`.
+pub(crate) fn acquire_migration_lock(new_root: &Path) -> Result<File> {
+    let ipc_dir = new_root.join(IPC_DIR);
+    ensure_private_dir(&ipc_dir)?;
+    let lock_path = ipc_dir.join(MIGRATE_LOCK_FILE);
+    let file = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)
+        .map_err(|err| migration_error(format!("could not open migration lock: {err}")))?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::WouldBlock) => Err(migration_blocked(
+            "another Localith process is currently migrating ~/.dblocal",
+        )),
+        Err(TryLockError::Error(err)) => Err(migration_error(format!(
+            "could not acquire migration lock: {err}"
+        ))),
+    }
+}
+
 /// Acquires the legacy `<old_root>/ipc/app.lock` non-blockingly when present.
 ///
 /// If a DBLocal GUI holds the lock, returns a clear error telling the user to
@@ -73,16 +100,28 @@ pub(crate) fn acquire_old_app_lock(old_root: &Path) -> Result<Option<File>> {
     }
 }
 
+/// Builds a [`SecretStore`] targeting the legacy `.dblocal` keychain service
+/// and `old_paths`'s file fallback, used when stopping running DBLocal servers
+/// so password-authenticated engine shutdown succeeds.
+pub(crate) fn old_secret_store(old_paths: &DblPaths) -> SecretStore<KeyringBackend, FileBackend> {
+    SecretStore::new(
+        KeyringBackend::for_service(OLD_KEYRING_SERVICE),
+        FileBackend::from_paths(old_paths),
+    )
+}
+
 /// Cleanly stops every database instance currently running under `old_root`.
 ///
-/// Returns the IDs of instances that were running so verification knows which
-/// ones to leave running after migration.
+/// Uses [`old_secret_store`] so keychain-backed DBLocal instances receive a
+/// proper password-authenticated shutdown instead of falling back to signals.
 pub(crate) fn stop_old_instances(old_root: &Path) -> Result<Vec<InstanceId>> {
     if !old_root.join(consts::STATE_DB_FILE).is_file() {
         return Ok(Vec::new());
     }
     let old_paths = DblPaths::with_root(old_root);
-    let service = LocalService::new(old_paths, ServiceOptions::one_shot())?;
+    let mut opts = ServiceOptions::one_shot();
+    opts.secrets = Some(Arc::new(old_secret_store(&old_paths)));
+    let service = LocalService::new(old_paths, opts)?;
     let views = service.list_instances()?;
     let mut running_ids = Vec::new();
     for view in views {
@@ -143,21 +182,25 @@ pub(crate) fn stage_migration(
     ] {
         let src = old_root.join(dir_name);
         if src.is_dir() {
-            copy_tree(&src, &staging.join(dir_name))?;
+            copy_tree(&src, &staging.join(dir_name)).map_err(|err| {
+                migration_error(format!("could not copy '{dir_name}' directory: {err}"))
+            })?;
         }
     }
 
     // Backups directory: dblocal-backups -> localith-backups.
     let old_backups = old_root.join(OLD_BACKUPS_DIR_NAME);
     if old_backups.is_dir() {
-        copy_tree(&old_backups, &staging.join(consts::DIR_BACKUPS))?;
+        copy_tree(&old_backups, &staging.join(consts::DIR_BACKUPS))
+            .map_err(|err| migration_error(format!("could not copy backups directory: {err}")))?;
     }
 
     // Optional cache files.
     for cache_file in ["catalog-cache.json", "toolchains-cache.json"] {
         let src = old_root.join(cache_file);
         if src.is_file() {
-            fs::copy(&src, staging.join(cache_file))?;
+            fs::copy(&src, staging.join(cache_file))
+                .map_err(|err| migration_error(format!("could not copy '{cache_file}': {err}")))?;
         }
     }
 
@@ -330,7 +373,7 @@ fn stage_secrets(
     let new_keyring = KeyringBackend::new();
 
     let mut migrated = 0usize;
-    let mut keychain_entries = Vec::new();
+    let mut keychain_entries: Vec<MigratedKeychainEntry> = Vec::new();
 
     for row in creds {
         let old_ref = CredentialRef::new(
@@ -346,17 +389,15 @@ fn stage_secrets(
             row.username.clone(),
         );
 
-        match row.backend {
-            CredentialBackend::File => {
-                let secret = old_file.get(&old_ref)?;
-                new_file.set(&new_ref, &secret)?;
-                migrated += 1;
-            }
-            CredentialBackend::Keychain => {
-                let secret = old_keyring.get(&old_ref)?;
+        let res = match row.backend {
+            CredentialBackend::File => old_file
+                .get(&old_ref)
+                .and_then(|secret| new_file.set(&new_ref, &secret)),
+            CredentialBackend::Keychain => old_keyring.get(&old_ref).and_then(|secret| {
                 match new_keyring.set(&new_ref, &secret) {
                     Ok(()) => {
                         keychain_entries.push(MigratedKeychainEntry { old_ref, new_ref });
+                        Ok(())
                     }
                     Err(crate::DblError::Unsupported { .. }) => {
                         let fallback_ref = CredentialRef::new(
@@ -366,13 +407,25 @@ fn stage_secrets(
                             row.username.clone(),
                         );
                         new_file.set(&fallback_ref, &secret)?;
-                        update_credential_backend(staged_db, &row.instance_id, "file")?;
+                        update_credential_backend(staged_db, &row.instance_id, "file")
                     }
-                    Err(err) => return Err(err),
+                    Err(err) => Err(err),
                 }
-                migrated += 1;
+            }),
+        };
+
+        if let Err(err) = res {
+            // Roll back any newly written .localith keychain entries on fatal secret error.
+            for entry in &keychain_entries {
+                let _ = new_keyring.delete(&entry.new_ref);
             }
+            return Err(migration_error(format!(
+                "could not migrate credential for instance '{}': {}",
+                row.instance_id,
+                err.user_message()
+            )));
         }
+        migrated += 1;
     }
 
     Ok((migrated, keychain_entries))
@@ -396,7 +449,8 @@ fn stage_toolchains(old_root: &Path, staging: &Path, new_root: &Path) -> Result<
 
     if old_tc.is_dir() {
         let staged_tc = staging.join("toolchains");
-        copy_tree(&old_tc, &staged_tc)?;
+        copy_tree(&old_tc, &staged_tc)
+            .map_err(|err| migration_error(format!("could not copy toolchains: {err}")))?;
         let old_ini = staged_tc.join("php").join("conf.d").join("99-dblocal.ini");
         let new_ini = staged_tc.join("php").join("conf.d").join("99-localith.ini");
         if old_ini.is_file() && !new_ini.exists() {
@@ -408,7 +462,8 @@ fn stage_toolchains(old_root: &Path, staging: &Path, new_root: &Path) -> Result<
 
     if old_bin.is_dir() {
         let staged_bin = staging.join("bin");
-        copy_tree(&old_bin, &staged_bin)?;
+        copy_tree(&old_bin, &staged_bin)
+            .map_err(|err| migration_error(format!("could not copy shims: {err}")))?;
         rewrite_shims_dir(&staged_bin, old_root, new_root)?;
         migrated = true;
     }
