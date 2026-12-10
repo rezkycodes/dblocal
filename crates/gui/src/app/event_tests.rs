@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
+use gpui_kit::TestAppContext;
 use localith_core::model::InstanceStatus;
 use localith_core::service::{DblService, OperationId, UserFacingError};
-use gpui_kit::TestAppContext;
 
 use super::Workspace;
 use super::test_service::QuietService;

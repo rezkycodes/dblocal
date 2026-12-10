@@ -9,9 +9,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use gpui_kit::TestAppContext;
 use localith_core::model::InstanceStatus;
 use localith_core::service::DblService;
-use gpui_kit::TestAppContext;
 
 use crate::app::scripted_service::ScriptedService;
 use crate::app::{InnerTab, Workspace};

@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use localith_core::DblError;
 use localith_core::model::{InstanceId, InstanceStatus};
-use localith_core::service::{DblService, InstanceView, OperationId, ServiceEvent, UserFacingError};
+use localith_core::service::{
+    DblService, InstanceView, OperationId, ServiceEvent, UserFacingError,
+};
 
 use crate::cli::{EXIT_BAD_ARGS, EXIT_ENGINE_FAILED, EXIT_GENERAL, EXIT_NOT_FOUND};
 use crate::messages;

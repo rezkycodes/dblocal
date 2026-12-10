@@ -11,9 +11,9 @@
 use std::io::Write;
 use std::sync::Arc;
 
+use gpui_kit::{BorrowAppContext as _, TestAppContext};
 use localith_core::model::InstanceStatus;
 use localith_core::service::DblService;
-use gpui_kit::{BorrowAppContext as _, TestAppContext};
 use tracing_subscriber::fmt::MakeWriter;
 
 use super::bootstrap::{

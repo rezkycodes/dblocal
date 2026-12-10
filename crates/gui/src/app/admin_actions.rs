@@ -11,13 +11,13 @@
 //! straight into [`SecretDialog`] and dropped when it closes, so they never
 //! enter a toast, a log line or the card state.
 
+use gpui_kit::component::input::InputState;
+use gpui_kit::{App, AppContext as _, Context, Entity, SharedString, Window};
 use localith_core::admin::PrivilegeLevel;
 use localith_core::model::InstanceId;
 use localith_core::secret::SecretString;
 use localith_core::service::{UriFormat, UserFacingError};
 use localith_core::strings;
-use gpui_kit::component::input::InputState;
-use gpui_kit::{App, AppContext as _, Context, Entity, SharedString, Window};
 
 use super::Workspace;
 use super::admin_dialogs::{DropDialog, SecretDialog, SecretKind};

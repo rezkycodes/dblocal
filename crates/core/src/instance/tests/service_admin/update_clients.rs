@@ -601,7 +601,10 @@ fn the_system_host_resolves_a_real_binary_on_path() {
         assert!(host.path_exists(&path));
     }
     // A name that cannot exist resolves to nothing.
-    assert!(host.which("localith-definitely-not-installed-xyz").is_none());
+    assert!(
+        host.which("localith-definitely-not-installed-xyz")
+            .is_none()
+    );
     assert!(host.desktop_entries().is_empty());
 }
 

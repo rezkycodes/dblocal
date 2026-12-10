@@ -15,8 +15,8 @@
 
 use std::collections::HashMap;
 
-use localith_core::model::InstanceId;
 use gpui_kit::SharedString;
+use localith_core::model::InstanceId;
 
 /// How many lines the GUI keeps in memory (domain value, one source of truth).
 pub fn capacity() -> usize {

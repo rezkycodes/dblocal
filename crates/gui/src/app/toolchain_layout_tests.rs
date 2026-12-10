@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
-use localith_core::service::{DblService, mock::MockService};
 use gpui_kit::component::Root;
 use gpui_kit::{AppContext as _, TestAppContext, px, size};
+use localith_core::service::{DblService, mock::MockService};
 
 use super::Workspace;
 

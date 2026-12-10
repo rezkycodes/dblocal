@@ -7,8 +7,6 @@
 //! `toolchain_state.rs`. Every paint comes from the active theme or
 //! [`crate::theme::tokens`] (zero colour literals).
 
-use localith_core::strings;
-use localith_core::toolchain::catalog::{Profile, ToolId};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
@@ -17,6 +15,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Window, div, px,
 };
+use localith_core::strings;
+use localith_core::toolchain::catalog::{Profile, ToolId};
 
 use crate::format;
 use crate::theme::tokens;

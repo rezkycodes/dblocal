@@ -123,14 +123,26 @@ fn doctor_reports_missing_not_first_shadow_and_dangling() {
     );
 
     // First: clean.
-    let findings = diagnose("/home/u/.localith/bin:/usr/bin", shims, Os::Linux, &[], None);
+    let findings = diagnose(
+        "/home/u/.localith/bin:/usr/bin",
+        shims,
+        Os::Linux,
+        &[],
+        None,
+    );
     assert!(
         findings.is_empty(),
         "clean PATH must have no findings: {findings:?}"
     );
 
     // Not first.
-    let findings = diagnose("/usr/bin:/home/u/.localith/bin", shims, Os::Linux, &[], None);
+    let findings = diagnose(
+        "/usr/bin:/home/u/.localith/bin",
+        shims,
+        Os::Linux,
+        &[],
+        None,
+    );
     assert!(
         findings
             .iter()

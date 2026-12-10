@@ -851,8 +851,9 @@ mod tests {
         // The login item passes the raw `--autostart` token; normalization turns
         // it into the hidden subcommand before parsing.
         let normalized = normalize_autostart_flag(vec![OsString::from(AUTOSTART_FLAG)]);
-        let cli = Cli::try_parse_from(std::iter::once(OsString::from("localith")).chain(normalized))
-            .expect("parses");
+        let cli =
+            Cli::try_parse_from(std::iter::once(OsString::from("localith")).chain(normalized))
+                .expect("parses");
         assert!(matches!(cli.command, Some(Command::AutostartRun { .. })));
         // Without the flag, nothing changes.
         let plain = normalize_autostart_flag(vec![OsString::from("list")]);

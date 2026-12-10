@@ -6,7 +6,6 @@
 //! update is started, cancelled, retried, restarted, or explained. The same
 //! read model drives both, so neither can claim a state the other is not in.
 
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -17,6 +16,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
+use localith_core::strings;
 
 use super::Workspace;
 use super::create_dialog::overlay;

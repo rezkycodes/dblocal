@@ -6,10 +6,10 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use localith_core::model::InstanceStatus;
-use localith_core::service::UserFacingError;
 use gpui_kit::Focusable as _;
 use gpui_kit::TestAppContext;
+use localith_core::model::InstanceStatus;
+use localith_core::service::UserFacingError;
 
 use super::databases_support::{
     fixture, open_databases, press_enter_in_drop, set_db_name, set_drop_text, set_user_name, settle,

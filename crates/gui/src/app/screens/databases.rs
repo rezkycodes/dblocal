@@ -22,9 +22,6 @@
 //! connection error. An engine without a database/user model (Valkey) shows the
 //! typed message the service returns; the view never invents text.
 
-use localith_core::admin::PrivilegeLevel;
-use localith_core::service::InstanceView;
-use localith_core::strings;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
@@ -33,6 +30,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, div, px,
 };
+use localith_core::admin::PrivilegeLevel;
+use localith_core::service::InstanceView;
+use localith_core::strings;
 
 use super::Workspace;
 use super::page;

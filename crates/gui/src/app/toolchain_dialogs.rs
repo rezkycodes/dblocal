@@ -5,7 +5,6 @@
 //! * [`render_path_consent`] — explicit consent before modifying shell startup
 //!   files or the Windows user `Path`, showing the exact lines and target files.
 
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
@@ -13,6 +12,7 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
+use localith_core::strings;
 
 use crate::format;
 use crate::theme::tokens;

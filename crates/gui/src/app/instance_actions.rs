@@ -4,14 +4,14 @@
 //! Every handler here routes its `DblService` call through
 //! [`Workspace::bg`](super::background), so nothing blocks a frame.
 
-use localith_core::model::{AuthMode, DeleteMode, EngineKey, InstanceId, Port};
-use localith_core::service::{UriFormat, UserFacingError};
-use localith_core::strings;
 use gpui_kit::ClipboardItem;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{WindowExt as _, notification::Notification};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, SharedString, Window};
+use localith_core::model::{AuthMode, DeleteMode, EngineKey, InstanceId, Port};
+use localith_core::service::{UriFormat, UserFacingError};
+use localith_core::strings;
 
 use super::create_submit;
 use super::{CreateDraft, CreateForm, InnerTab, UriView, Workspace};

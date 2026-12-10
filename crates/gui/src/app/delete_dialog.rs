@@ -4,8 +4,6 @@
 //! typing the instance name). The dialog shows the current data-directory size
 //! and explains what each mode does.
 
-use localith_core::model::DeleteMode;
-use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::label::Label;
@@ -14,6 +12,8 @@ use gpui_kit::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
     Window, div, prelude::*, px,
 };
+use localith_core::model::DeleteMode;
+use localith_core::strings;
 
 use crate::format;
 

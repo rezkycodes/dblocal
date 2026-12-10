@@ -4,8 +4,6 @@
 //! plaintext is fetched from the service only while the user has it revealed
 //! and is dropped again on hide and on tab close.
 
-use localith_core::model::{AuthMode, InstanceStatus};
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -14,6 +12,8 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, Sizable, Theme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, IntoElement, ParentElement, SharedString, Styled, div, px};
+use localith_core::model::{AuthMode, InstanceStatus};
+use localith_core::strings;
 
 use crate::format;
 

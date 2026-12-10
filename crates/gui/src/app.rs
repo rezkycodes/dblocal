@@ -123,16 +123,16 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
-use localith_core::admin::PrivilegeLevel;
-use localith_core::clients::DetectedClient;
-use localith_core::model::{DeleteMode, EngineKey, InstanceId, Runtime};
-use localith_core::service::{CatalogView, DblService, InstanceView, UriFormat, UserFacingError};
-use localith_core::strings;
 use gpui_kit::component::{ActiveTheme, command::CommandState, h_flex, input::InputState};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement,
     Render, SharedString, Subscription, Task, Window, div, prelude::*,
 };
+use localith_core::admin::PrivilegeLevel;
+use localith_core::clients::DetectedClient;
+use localith_core::model::{DeleteMode, EngineKey, InstanceId, Runtime};
+use localith_core::service::{CatalogView, DblService, InstanceView, UriFormat, UserFacingError};
+use localith_core::strings;
 
 use crate::logs::LogStore;
 use crate::quit::QuitMachine;

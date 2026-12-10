@@ -7,9 +7,9 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use gpui_kit::TestAppContext;
 use localith_core::model::InstanceStatus;
 use localith_core::service::DblService;
-use gpui_kit::TestAppContext;
 
 use super::bootstrap::{AppRuntime, QuitLedger, start_app_loops};
 use super::bootstrap_tests::CountingService;

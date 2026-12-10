@@ -6,7 +6,6 @@
 //! native traffic lights. The tray seam is here too: `tray_available` stays
 //! `false` until Wave 2 wires it, and the status bar says so.
 
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -14,6 +13,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, Sizable, TITLE_BAR_HEIGHT, TitleBar, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
+use localith_core::strings;
 
 use crate::format;
 

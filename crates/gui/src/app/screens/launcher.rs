@@ -14,13 +14,13 @@
 //! (instances exist, no tab open) share this layout, so the empty window never
 //! reads as a blank page.
 
-use localith_core::model::EngineKey;
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, Theme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
+use localith_core::model::EngineKey;
+use localith_core::strings;
 
 use crate::format;
 use crate::theme::tokens;

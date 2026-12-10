@@ -11,9 +11,9 @@
 
 use std::sync::Arc;
 
+use gpui_kit::{Context, Window};
 use localith_core::service::UserFacingError;
 use localith_core::strings;
-use gpui_kit::{Context, Window};
 
 use super::Workspace;
 use super::login_item::{HostLoginItem, LoginItemControl};

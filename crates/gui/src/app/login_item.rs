@@ -60,9 +60,10 @@ impl HostLoginItem {
     /// Builds the backend for this host, or the typed error that explains why
     /// there is none.
     pub fn new() -> Result<Self, UserFacingError> {
-        let backend =
-            localith_core::autostart::host_backend(Arc::new(SystemRunner) as Arc<dyn CommandRunner>)
-                .map_err(facing)?;
+        let backend = localith_core::autostart::host_backend(
+            Arc::new(SystemRunner) as Arc<dyn CommandRunner>
+        )
+        .map_err(facing)?;
         let exe = std::env::current_exe().map_err(|err| {
             facing(AutostartError::StatusFailed {
                 detail: err.to_string(),

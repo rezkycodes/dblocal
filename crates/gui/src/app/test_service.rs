@@ -303,7 +303,9 @@ impl DblService for QuietService {
                 engine.canonical_port(),
                 &credential,
             ),
-            _ => localith_core::engine::uri::build_uri(engine, engine.canonical_port(), &credential),
+            _ => {
+                localith_core::engine::uri::build_uri(engine, engine.canonical_port(), &credential)
+            }
         })
     }
     fn tail_logs(&self, _id: &InstanceId, _lines: usize) -> Result<Vec<String>> {

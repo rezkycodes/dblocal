@@ -9,11 +9,11 @@
 
 use std::sync::Arc;
 
+use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 use localith_core::model::{
     AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port, StartFailure,
 };
 use localith_core::service::{DblService, FailureInfo, mock::MockService};
-use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use super::config_state::{config_action_id, config_row_id};
 use super::{InnerTab, Workspace};

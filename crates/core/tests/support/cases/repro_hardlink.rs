@@ -175,7 +175,8 @@ fn repro_the_shipped_postgres_archive_extracts() {
 }
 
 fn cached_archive(name: &str) -> Option<PathBuf> {
-    let cache = std::env::var_os("HOME").map(|home| Path::new(&home).join(".cache/localith-dev"))?;
+    let cache =
+        std::env::var_os("HOME").map(|home| Path::new(&home).join(".cache/localith-dev"))?;
     let path = cache.join(name);
     path.is_file().then_some(path)
 }

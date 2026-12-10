@@ -8,6 +8,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::{AppContext as _, Context, Entity, SharedString, Task, Window};
 use localith_core::config::{OpenCommand, OpenLauncher as _, SystemOpenLauncher};
 use localith_core::download::{CancellationToken, DownloadEvent, ProgressSink};
 use localith_core::paths::DblPaths;
@@ -16,8 +18,6 @@ use localith_core::toolchain::catalog::{CatalogState, Profile, ToolId, VersionSp
 use localith_core::toolchain::fsops::ToolchainPaths;
 use localith_core::toolchain::ops::ToolchainService;
 use localith_core::toolchain::php_ini::SettingKey;
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::{AppContext as _, Context, Entity, SharedString, Task, Window};
 
 use super::Workspace;
 use super::toolchain_state::{

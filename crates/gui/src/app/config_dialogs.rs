@@ -4,7 +4,6 @@
 //! kept as a backup too, so the action is explained before it runs. `Escape`
 //! closes it through `Workspace::close_modals`, which also returns focus.
 
-use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::label::Label;
@@ -12,6 +11,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
+use localith_core::strings;
 
 use super::Workspace;
 use super::config_state::config_action_id;

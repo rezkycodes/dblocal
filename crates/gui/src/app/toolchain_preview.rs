@@ -7,6 +7,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use gpui_kit::{Context, Window};
 use localith_core::platform::{Arch, Os};
 use localith_core::service::DblService;
 use localith_core::toolchain::catalog::{
@@ -17,7 +18,6 @@ use localith_core::toolchain::ops::InstalledListing;
 use localith_core::toolchain::path::Finding;
 use localith_core::toolchain::php_ini::{PhpSettings, SettingKey};
 use localith_core::toolchain::registry::ActiveVersion;
-use gpui_kit::{Context, Window};
 
 use super::Workspace;
 use super::toolchain_state::{

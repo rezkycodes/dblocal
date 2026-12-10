@@ -8,10 +8,10 @@
 
 use std::sync::Arc;
 
+use gpui_kit::TestAppContext;
 use localith_core::model::{EngineKey, InstanceStatus};
 use localith_core::service::{DblService, UriFormat};
 use localith_core::strings;
-use gpui_kit::TestAppContext;
 
 use crate::app::test_service::{QuietService, SECRET};
 use crate::app::{InnerTab, Workspace};

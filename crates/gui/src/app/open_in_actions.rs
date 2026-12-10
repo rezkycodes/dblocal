@@ -7,10 +7,10 @@
 //! background executor, so a slow `which` scan or a spawning process never
 //! blocks a frame.
 
+use gpui_kit::{Context, SharedString};
 use localith_core::clients::{ClientKind, DetectedClient};
 use localith_core::model::{EngineKey, InstanceId};
 use localith_core::strings;
-use gpui_kit::{Context, SharedString};
 
 use super::Workspace;
 use super::open_in::OpenInMenu;

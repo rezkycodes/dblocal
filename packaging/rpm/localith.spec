@@ -48,6 +48,8 @@ Requires:       zlib
 Recommends:     vulkan-loader
 Recommends:     libwayland-client
 Recommends:     mesa-libEGL
+Obsoletes:      dblocal < 0.5.0
+Conflicts:      dblocal < 0.5.0
 
 %description
 Localith installs and runs local PostgreSQL, MySQL, MariaDB, and Valkey

@@ -11,7 +11,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use localith_core::platform::{Arch, Os};
-use localith_core::toolchain::catalog::{CatalogState, CatalogStatus, parse_catalog_allow_loopback};
+use localith_core::toolchain::catalog::{
+    CatalogState, CatalogStatus, parse_catalog_allow_loopback,
+};
 use localith_core::toolchain::fsops::ToolchainPaths;
 use localith_core::toolchain::ops::ToolchainService;
 use tempfile::TempDir;

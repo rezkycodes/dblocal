@@ -37,13 +37,14 @@ fn race_one_round(round: usize) {
     let a = Arc::new(first);
     let b = Arc::new(second);
 
-    let run =
-        |service: Arc<LocalService>, barrier: Arc<Barrier>, id: localith_core::model::InstanceId| {
-            std::thread::spawn(move || {
-                barrier.wait();
-                service.start_instance(&id).map(|op| op.as_str().to_owned())
-            })
-        };
+    let run = |service: Arc<LocalService>,
+               barrier: Arc<Barrier>,
+               id: localith_core::model::InstanceId| {
+        std::thread::spawn(move || {
+            barrier.wait();
+            service.start_instance(&id).map(|op| op.as_str().to_owned())
+        })
+    };
     let a_handle = run(Arc::clone(&a), Arc::clone(&barrier), id.clone());
     let b_handle = run(Arc::clone(&b), Arc::clone(&barrier), id.clone());
 

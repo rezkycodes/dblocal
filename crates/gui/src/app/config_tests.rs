@@ -8,10 +8,10 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use gpui_kit::TestAppContext;
 use localith_core::config::{BackupInfo, ConfigView};
 use localith_core::model::{EngineKey, InstanceStatus};
 use localith_core::service::UserFacingError;
-use gpui_kit::TestAppContext;
 
 use super::databases_support::{fixture, settle};
 use super::scripted_service::ScriptedService;

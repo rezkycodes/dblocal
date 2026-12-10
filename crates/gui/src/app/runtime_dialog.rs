@@ -5,13 +5,13 @@
 //! two buttons run or cancel it. It follows the delete-dialog shape and uses the
 //! same overlay, focus-trap, theme tokens and button styles.
 
-use localith_core::model::Runtime;
-use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
+use localith_core::model::Runtime;
+use localith_core::strings;
 
 use crate::format;
 

@@ -32,10 +32,10 @@ mod a11y_platform;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use localith_core::service::{DblService, mock::MockService};
-use localith_gui::app::Workspace;
 use gpui_kit::accesskit::TreeUpdate;
 use gpui_kit::{App, AppContext as _, Application, Context, Window, WindowOptions, px, size};
+use localith_core::service::{DblService, mock::MockService};
+use localith_gui::app::Workspace;
 
 use a11y_platform::A11yPlatform;
 

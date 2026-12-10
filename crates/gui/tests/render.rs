@@ -19,12 +19,12 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use localith_core::service::{DblService, mock::MockService};
-use localith_gui::app::Workspace;
 use gpui_kit::{
     AnyWindowHandle, AppContext as _, AssetSource, Bounds, Context, HeadlessAppContext,
     SharedString, WindowBounds, WindowOptions, px, size,
 };
+use localith_core::service::{DblService, mock::MockService};
+use localith_gui::app::Workspace;
 
 struct GuiAssets;
 impl AssetSource for GuiAssets {

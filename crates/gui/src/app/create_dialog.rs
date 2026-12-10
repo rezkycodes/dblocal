@@ -10,9 +10,6 @@
 //! Validation goes through the service's `validate_spec`, so the form and the
 //! real backend agree on every rule.
 
-use localith_core::model::AuthMode;
-use localith_core::service::EngineEntry;
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
@@ -21,6 +18,9 @@ use gpui_kit::{
     AnyElement, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, SharedString,
     Styled, Window, div, prelude::*, px,
 };
+use localith_core::model::AuthMode;
+use localith_core::service::EngineEntry;
+use localith_core::strings;
 
 use crate::format;
 

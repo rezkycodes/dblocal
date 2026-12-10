@@ -16,12 +16,12 @@
 
 use std::sync::Arc;
 
-use localith_core::model::{EngineKey, InstanceStatus};
-use localith_core::service::DblService;
 use gpui_kit::component::Root;
 use gpui_kit::{
     AppContext as _, Entity, FocusHandle, Keystroke, TestAppContext, VisualTestContext,
 };
+use localith_core::model::{EngineKey, InstanceStatus};
+use localith_core::service::DblService;
 
 use crate::app::Workspace;
 use crate::app::test_service::QuietService;

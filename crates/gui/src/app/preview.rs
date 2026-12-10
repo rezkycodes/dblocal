@@ -7,9 +7,9 @@
 
 use std::sync::Arc;
 
+use gpui_kit::{AppContext as _, Context, Window};
 use localith_core::model::InstanceStatus;
 use localith_core::service::DblService;
-use gpui_kit::{AppContext as _, Context, Window};
 
 use super::{InnerTab, Workspace};
 
@@ -485,12 +485,14 @@ impl Workspace {
     ) -> Self {
         let mut workspace = Self::preview_update_available(service, window, cx);
         workspace.update.begin_operation(sample_operation());
-        workspace.apply_update_progress_for_preview(localith_core::update::UpdateProgress::Failed {
-            code: "LTH-8005".to_owned(),
-            message:
-                "The download is corrupt or does not match its checksum. Try downloading again."
-                    .to_owned(),
-        });
+        workspace.apply_update_progress_for_preview(
+            localith_core::update::UpdateProgress::Failed {
+                code: "LTH-8005".to_owned(),
+                message:
+                    "The download is corrupt or does not match its checksum. Try downloading again."
+                        .to_owned(),
+            },
+        );
         workspace
     }
 
@@ -972,7 +974,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let workspace = Self::preview(service, window, cx);
-        if let Some(handle) = workspace.dock_group_focus(localith_core::model::EngineKey::Postgresql)
+        if let Some(handle) =
+            workspace.dock_group_focus(localith_core::model::EngineKey::Postgresql)
         {
             handle.focus(window, cx);
         }

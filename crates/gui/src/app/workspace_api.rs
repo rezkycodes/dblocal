@@ -4,12 +4,12 @@
 //! of construction and event handling; these are one-liners the element tree
 //! needs and nothing more.
 
-use localith_core::model::{AuthMode, DeleteMode, EngineKey, InstanceId, Port, Runtime};
-use localith_core::service::{CatalogView, InstanceView, UriFormat};
-use localith_core::strings;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{command::CommandState, input::InputState};
 use gpui_kit::{App, Context, Entity, SharedString, Window};
+use localith_core::model::{AuthMode, DeleteMode, EngineKey, InstanceId, Port, Runtime};
+use localith_core::service::{CatalogView, InstanceView, UriFormat};
+use localith_core::strings;
 
 use crate::format::{self, PaletteAction};
 

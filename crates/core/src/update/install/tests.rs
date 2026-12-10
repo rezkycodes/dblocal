@@ -717,7 +717,10 @@ fn apply_refuses_read_only_target_directory_and_leaves_it_untouched() {
         original_bytes,
         "target changed"
     );
-    assert!(!dir.path().join("localith.old").exists(), ".old left behind");
+    assert!(
+        !dir.path().join("localith.old").exists(),
+        ".old left behind"
+    );
     let names: Vec<String> = fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().to_string())

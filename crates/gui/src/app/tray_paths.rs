@@ -8,8 +8,8 @@
 
 use std::sync::Arc;
 
-use localith_core::service::DblService;
 use gpui_kit::{App, AppContext as _};
+use localith_core::service::DblService;
 
 use super::bootstrap::{AppRuntime, clear_main_window, open_main_window, request_app_quit};
 
