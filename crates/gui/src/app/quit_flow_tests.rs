@@ -8,9 +8,9 @@
 
 use std::sync::Arc;
 
+use gpui_kit::TestAppContext;
 use localith_core::model::InstanceStatus;
 use localith_core::service::DblService;
-use gpui_kit::TestAppContext;
 
 use super::Workspace;
 use localith_core::service::OperationId;
@@ -367,7 +367,9 @@ fn early_finish_through_the_real_bridge_completes_the_ledger() {
                 .expect("broadcast");
             Ok(op)
         }
-        fn list_instances(&self) -> localith_core::Result<Vec<localith_core::service::InstanceView>> {
+        fn list_instances(
+            &self,
+        ) -> localith_core::Result<Vec<localith_core::service::InstanceView>> {
             Ok(vec![Self::view()])
         }
         fn catalog(&self) -> localith_core::Result<localith_core::service::CatalogView> {

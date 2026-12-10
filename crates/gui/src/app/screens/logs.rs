@@ -5,7 +5,6 @@
 //! when the failure is the typed port-in-use error, implemented as
 //! `suggest_port` + `change_port` + `start_instance` (`F-PRT-02` AC1–AC2).
 
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -15,6 +14,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, IntoElement, ParentElement, SharedString, Styled, div, px};
+use localith_core::strings;
 
 use crate::format;
 use crate::logs::LogBuffer;

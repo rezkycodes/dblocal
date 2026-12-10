@@ -247,7 +247,10 @@ fn each_managed_prefix_is_denied_at_the_start_of_the_path() {
 fn each_build_tooling_suffix_is_denied_anywhere() {
     for (path, suffix) in [
         ("/home/u/.cargo/bin/localith", "/.cargo/bin/"),
-        ("/home/u/src/localith/target/debug/localith", "/target/debug/"),
+        (
+            "/home/u/src/localith/target/debug/localith",
+            "/target/debug/",
+        ),
         (
             "/home/u/src/localith/target/release/localith",
             "/target/release/",

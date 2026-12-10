@@ -8,11 +8,11 @@
 use std::sync::Arc;
 use std::thread;
 
+use flume::{Receiver, Sender};
 use localith_core::model::{DownloadProgress, InstanceId};
 use localith_core::service::{
     DblService, InstanceView, OperationId, OperationStage, ServiceEvent, UserFacingError,
 };
-use flume::{Receiver, Sender};
 use tokio::sync::broadcast::error::RecvError;
 
 /// An event the UI thread must react to.

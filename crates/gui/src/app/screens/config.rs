@@ -15,10 +15,6 @@
 //! Identifiers are derived from the instance id and the key, so two instances
 //! with the same keys cannot collide in the a11y tree (the W2-B2 trap).
 
-use localith_core::config::ConfigSetting;
-use localith_core::model::EngineKey;
-use localith_core::service::InstanceView;
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
@@ -28,6 +24,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, div, px,
 };
+use localith_core::config::ConfigSetting;
+use localith_core::model::EngineKey;
+use localith_core::service::InstanceView;
+use localith_core::strings;
 
 use super::Workspace;
 use super::page;

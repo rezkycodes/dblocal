@@ -1,7 +1,5 @@
 //! Shared PATH panel and PHP settings card for the Toolchains pages (v0.3.0).
 
-use localith_core::strings;
-use localith_core::toolchain::php_ini::SettingKey;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
@@ -12,6 +10,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Window, div, px,
 };
+use localith_core::strings;
+use localith_core::toolchain::php_ini::SettingKey;
 
 use crate::app::Workspace;
 use crate::app::components::icon;

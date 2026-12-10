@@ -7,9 +7,9 @@
 
 use std::sync::Arc;
 
+use gpui_kit::TestAppContext;
 use localith_core::service::{DblService, UpdateStatus, UserFacingError};
 use localith_core::update::InstallKind;
-use gpui_kit::TestAppContext;
 
 use crate::app::scripted_service::ScriptedService;
 use crate::app::{Workspace, login_item};

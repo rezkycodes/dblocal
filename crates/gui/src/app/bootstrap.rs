@@ -7,12 +7,12 @@
 
 use std::sync::Arc;
 
-use localith_core::service::DblService;
 use gpui_kit::component::{Root, TitleBar};
 use gpui_kit::{
     App, AppContext as _, BorrowAppContext, Global, QuitMode, WindowAppearance, WindowBounds,
     WindowHandle, WindowKind, WindowOptions, px, size,
 };
+use localith_core::service::DblService;
 
 use super::Workspace;
 use super::tray_paths::handle_tray_action;

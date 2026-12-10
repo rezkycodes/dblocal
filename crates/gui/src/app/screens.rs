@@ -18,8 +18,6 @@ mod overview;
 mod toolchain;
 mod toolchain_panels;
 
-use localith_core::model::InstanceStatus;
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::label::Label;
@@ -30,6 +28,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
+use localith_core::model::InstanceStatus;
+use localith_core::strings;
 
 use crate::format;
 use crate::theme::tokens;

@@ -13,7 +13,6 @@
 //!   the location of the item, and a typed error when a write fails — the
 //!   switch never shows enabled after a failed enable.
 
-use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::label::Label;
@@ -23,6 +22,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
+use localith_core::strings;
 
 use super::Workspace;
 use super::create_dialog::overlay;

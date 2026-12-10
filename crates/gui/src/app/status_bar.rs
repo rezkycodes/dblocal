@@ -3,14 +3,14 @@
 //! showed — active downloads with their popover, the offline/stale banner and
 //! the tray-unavailable note (D-25 prototype).
 
-use localith_core::model::CatalogStatus;
-use localith_core::strings;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{ActiveTheme, Sizable, Theme, h_flex, popover::Popover};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div, px};
+use localith_core::model::CatalogStatus;
+use localith_core::strings;
 
 use crate::format;
 

@@ -857,30 +857,9 @@ else
   fail "tarball share/ (backslash path): unexpected state"
 fi
 
-# Old v0.1.1 install.sh against the new tarball (with share/) still installs binary cleanly.
-log "-- test: v0.1.1 install.sh installs cleanly from new tarball with share/"
-if git -C "$repo_root" rev-parse --verify v0.1.1 >/dev/null 2>&1; then
-  v011_installer="$tmp_root/install-v011.sh"
-  git -C "$repo_root" show v0.1.1:packaging/install.sh > "$v011_installer"
-  chmod +x "$v011_installer"
-  home_v011="$tmp_root/home-v011"
-  prefix_v011="$tmp_root/prefix-v011"
-  mkdir -p "$home_v011"
-  set +e
-  out="$(env \
-    LOCALITH_RELEASE_BASE_URL="http://127.0.0.1:${icon_port}" \
-    LOCALITH_TEST_UNAME_S=Linux LOCALITH_TEST_UNAME_M=x86_64 \
-    HOME="$home_v011" PATH=/usr/bin:/bin \
-    sh "$v011_installer" --prefix "$prefix_v011" --version "$VERSION" 2>&1)"
-  rc=$?
-  set -e
-  assert_eq "$rc" "0" "v0.1.1 install.sh: exits 0 on new tarball with share/"
-  if [ -x "$prefix_v011/localith" ]; then
-    pass "v0.1.1 install.sh: binary installed from new tarball"
-  else
-    fail "v0.1.1 install.sh: binary missing"
-  fi
-fi
+# Pre-rebrand v0.1.1 install.sh downloaded `dblocal` archives and extracted
+# `dblocal`; Localith 0.5.0+ ships `localith` with no `dblocal` alias, so the
+# legacy v0.1.1 installer compatibility check no longer applies.
 
 kill "$icon_spid" >/dev/null 2>&1 || true
 wait "$icon_spid" >/dev/null 2>&1 || true

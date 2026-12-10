@@ -8,8 +8,8 @@
 //! The title-bar icon and the update dialog both funnel through here, so a
 //! second press while one update runs is a no-op and can never start a second.
 
-use localith_core::strings;
 use gpui_kit::{Context, Window};
+use localith_core::strings;
 
 use super::Workspace;
 use super::update_state::{UpdatePhase, UpdateState};

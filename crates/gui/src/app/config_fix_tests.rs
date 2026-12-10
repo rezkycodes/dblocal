@@ -6,9 +6,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use gpui_kit::{Focusable, TestAppContext};
 use localith_core::model::InstanceStatus;
 use localith_core::service::UserFacingError;
-use gpui_kit::{Focusable, TestAppContext};
 
 use super::config_tests::{open_config, view_with_backup};
 use super::databases_support::{fixture, settle};

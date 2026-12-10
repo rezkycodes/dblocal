@@ -559,16 +559,22 @@ impl DblService for TwoFlaggedService {
         })
     }
     fn refresh_catalog(&self, _force: bool) -> localith_core::Result<OperationId> {
-        Err(localith_core::DblError::NotImplemented("test double".into()))
+        Err(localith_core::DblError::NotImplemented(
+            "test double".into(),
+        ))
     }
     fn validate_spec(&self, _spec: &InstanceSpec) -> localith_core::Result<()> {
         Ok(())
     }
     fn suggest_port(&self, _engine: EngineKey) -> localith_core::Result<Port> {
-        Err(localith_core::DblError::NotImplemented("test double".into()))
+        Err(localith_core::DblError::NotImplemented(
+            "test double".into(),
+        ))
     }
     fn create_instance(&self, _spec: InstanceSpec) -> localith_core::Result<OperationId> {
-        Err(localith_core::DblError::NotImplemented("test double".into()))
+        Err(localith_core::DblError::NotImplemented(
+            "test double".into(),
+        ))
     }
     fn start_instance(&self, id: &InstanceId) -> localith_core::Result<OperationId> {
         if id == &self.blocked_id {
@@ -578,17 +584,23 @@ impl DblService for TwoFlaggedService {
         }
     }
     fn stop_instance(&self, _id: &InstanceId) -> localith_core::Result<OperationId> {
-        Err(localith_core::DblError::NotImplemented("test double".into()))
+        Err(localith_core::DblError::NotImplemented(
+            "test double".into(),
+        ))
     }
     fn delete_instance(
         &self,
         _id: &InstanceId,
         _mode: DeleteMode,
     ) -> localith_core::Result<OperationId> {
-        Err(localith_core::DblError::NotImplemented("test double".into()))
+        Err(localith_core::DblError::NotImplemented(
+            "test double".into(),
+        ))
     }
     fn change_port(&self, _id: &InstanceId, _port: Port) -> localith_core::Result<()> {
-        Err(localith_core::DblError::NotImplemented("test double".into()))
+        Err(localith_core::DblError::NotImplemented(
+            "test double".into(),
+        ))
     }
     fn data_size(&self, _id: &InstanceId) -> localith_core::Result<u64> {
         Ok(0)
@@ -604,7 +616,9 @@ impl DblService for TwoFlaggedService {
         _id: &InstanceId,
         _format: UriFormat,
     ) -> localith_core::Result<SecretString> {
-        Err(localith_core::DblError::NotImplemented("test double".into()))
+        Err(localith_core::DblError::NotImplemented(
+            "test double".into(),
+        ))
     }
     fn tail_logs(&self, _id: &InstanceId, _lines: usize) -> localith_core::Result<Vec<String>> {
         Ok(Vec::new())

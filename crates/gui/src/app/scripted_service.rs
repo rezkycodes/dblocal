@@ -718,7 +718,10 @@ impl DblService for ScriptedService {
             Err(err) => Err(clone_error(err)),
         }
     }
-    fn config_open_raw(&self, id: &InstanceId) -> ServiceResult<localith_core::config::OpenCommand> {
+    fn config_open_raw(
+        &self,
+        id: &InstanceId,
+    ) -> ServiceResult<localith_core::config::OpenCommand> {
         self.bump(|counts| counts.config_open_raw += 1);
         self.mutations
             .lock()

@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use gpui_kit::{AppContext as _, BorrowAppContext, Context, Task};
 use localith_core::model::CatalogStatus;
 use localith_core::model::InstanceId;
 use localith_core::service::CatalogView;
 use localith_core::strings;
-use gpui_kit::{AppContext as _, BorrowAppContext, Context, Task};
 
 use super::Workspace;
 
@@ -229,9 +229,9 @@ mod tests {
 
     use std::sync::Arc;
 
+    use gpui_kit::TestAppContext;
     use localith_core::model::InstanceStatus;
     use localith_core::service::DblService;
-    use gpui_kit::TestAppContext;
 
     use super::super::test_service::QuietService;
     use super::Workspace;

@@ -7,9 +7,9 @@
 //! reduction out of `app.rs` keeps that file under its size cap; the behaviour is
 //! unchanged.
 
+use gpui_kit::{Context, SharedString};
 use localith_core::model::InstanceId;
 use localith_core::strings;
-use gpui_kit::{Context, SharedString};
 
 use super::Workspace;
 use super::admin_state;

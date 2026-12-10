@@ -79,7 +79,11 @@ impl OpRun {
     }
 
     /// Whether `InstanceChanged` for `id` carried `status`.
-    pub fn saw_status(&self, id: &InstanceId, status: localith_core::model::InstanceStatus) -> bool {
+    pub fn saw_status(
+        &self,
+        id: &InstanceId,
+        status: localith_core::model::InstanceStatus,
+    ) -> bool {
         self.events.iter().any(|event| {
             matches!(event, ServiceEvent::InstanceChanged { view } if view.id == *id && view.status == status)
         })

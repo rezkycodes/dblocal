@@ -4,7 +4,6 @@
 //! Rendering only. The groups, the filter and the runtime rows all come from
 //! [`crate::format`], so the decisions are unit-tested without a window.
 
-use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -14,6 +13,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
+use localith_core::strings;
 
 use crate::format::{self, StatusGlyph};
 use crate::theme::tokens;

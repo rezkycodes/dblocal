@@ -22,8 +22,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use localith_core::single_instance::ShowRequest;
 use interprocess::local_socket::Stream;
+use localith_core::single_instance::ShowRequest;
 
 use super::{AppGuardHandle, ListenerState};
 

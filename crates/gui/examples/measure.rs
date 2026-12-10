@@ -19,8 +19,8 @@ use std::fs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use localith_core::service::{DblService, mock::MockService};
 use gpui_kit::{App, Bounds, WindowBounds, WindowKind, WindowOptions, div, prelude::*, px, size};
+use localith_core::service::{DblService, mock::MockService};
 
 const TARGET_RSS_MB: f64 = 220.0;
 const TARGET_CPU_PCT: f64 = 1.5;

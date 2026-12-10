@@ -6,9 +6,9 @@
 
 use std::borrow::Cow;
 
+use gpui_kit::{AssetSource, Hsla, SharedString, rgb};
 use localith_core::model::EngineKey;
 use localith_core::toolchain::ToolId;
-use gpui_kit::{AssetSource, Hsla, SharedString, rgb};
 
 const ICON_POSTGRESQL: &[u8] = include_bytes!("../assets/icons/postgresql.svg");
 const ICON_MYSQL: &[u8] = include_bytes!("../assets/icons/mysql.svg");

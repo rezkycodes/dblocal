@@ -9,10 +9,10 @@
 
 use std::sync::Arc;
 
+use gpui_kit::TestAppContext;
 use localith_core::clients::{ClientError, ClientKind};
 use localith_core::model::EngineKey;
 use localith_core::service::{DblService, UserFacingError};
-use gpui_kit::TestAppContext;
 
 use crate::app::Workspace;
 use crate::app::scripted_service::ScriptedService;

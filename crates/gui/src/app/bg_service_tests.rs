@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
+use gpui_kit::TestAppContext;
 use localith_core::error::Result;
 use localith_core::model::{
     ArchivedData, AuthMode, DeleteMode, EngineKey, InstanceId, InstanceName, InstanceSpec,
@@ -16,7 +17,6 @@ use localith_core::secret::SecretString;
 use localith_core::service::{
     CatalogView, DblService, InstanceView, OperationId, ServiceEvent, UriFormat,
 };
-use gpui_kit::TestAppContext;
 use tokio::sync::broadcast;
 
 use super::Workspace;
@@ -167,7 +167,9 @@ fn startup_refresh_catalog_does_not_block_instance_list(cx: &mut TestAppContext)
     }
 
     impl localith_core::service::DblService for RefreshSlowService {
-        fn list_instances(&self) -> localith_core::Result<Vec<localith_core::service::InstanceView>> {
+        fn list_instances(
+            &self,
+        ) -> localith_core::Result<Vec<localith_core::service::InstanceView>> {
             self.list_calls.fetch_add(1, Ordering::SeqCst);
             Ok(vec![])
         }

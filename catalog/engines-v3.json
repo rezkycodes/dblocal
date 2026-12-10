@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_at": "2026-12-09T00:00:00Z",
-  "source_url": "https://raw.githubusercontent.com/rezkycodes/dblocal/main/catalog/engines-v3.json",
+  "source_url": "https://raw.githubusercontent.com/rezkycodes/localith/main/catalog/engines-v3.json",
   "versions": [
     {
       "engine": "mariadb",

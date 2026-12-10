@@ -587,8 +587,7 @@ pub const UI_DATABASES_USERS: &str = "Users and privileges";
 /// Databases tab: new user action.
 pub const UI_DATABASES_NEW_USER: &str = "New user";
 /// Databases tab: the boundary note that Localith manages servers, not data.
-pub const UI_DATABASES_BOUNDARY: &str =
-    "Localith manages the server, not the data. To browse tables, open the instance in your client.";
+pub const UI_DATABASES_BOUNDARY: &str = "Localith manages the server, not the data. To browse tables, open the instance in your client.";
 /// Databases tab: superuser password card heading.
 pub const UI_DATABASES_PASSWORD_HEADING: &str = "Superuser password";
 /// Databases tab: superuser password card body.

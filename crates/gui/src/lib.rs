@@ -18,12 +18,12 @@ pub mod vulkan;
 
 use std::sync::Arc;
 
+use gpui_kit::AppContext as _;
 use localith_core::Result;
 use localith_core::paths::DblPaths;
 use localith_core::service::{DblService, LocalService, ServiceOptions};
 use localith_core::single_instance;
 use localith_core::strings;
-use gpui_kit::AppContext as _;
 
 /// Outcome of a GUI launch, so the CLI can pick an exit code.
 #[derive(Debug)]
@@ -150,7 +150,10 @@ pub fn run_autostart_guarded() -> RunOutcome {
             // pop no window, and tell the running app to run its flagged-instance
             // pass, so the single running app owns every engine it starts and the
             // login item stays short-lived.
-            eprintln!("{}", localith_core::autostart::messages::GUI_ALREADY_RUNNING);
+            eprintln!(
+                "{}",
+                localith_core::autostart::messages::GUI_ALREADY_RUNNING
+            );
             RunOutcome::HandedOff
         }
         guard::GuardDecision::Unreachable(err) => RunOutcome::Unreachable(err),

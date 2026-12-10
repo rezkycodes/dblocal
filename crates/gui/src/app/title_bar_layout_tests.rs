@@ -20,17 +20,17 @@
 
 use std::sync::Arc;
 
-use localith_core::model::{
-    AuthMode, CatalogStatus, EngineKey, Instance, InstanceId, InstanceName, InstanceSpec,
-    InstanceStatus, Port,
-};
-use localith_core::service::{DblService, InstanceView, mock::MockService};
 use gpui_kit::component::{Root, TITLE_BAR_HEIGHT, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Entity, IntoElement, ParentElement, Pixels, Render, Styled, TestAppContext, VisualTestContext,
     Window, div, px, size,
 };
+use localith_core::model::{
+    AuthMode, CatalogStatus, EngineKey, Instance, InstanceId, InstanceName, InstanceSpec,
+    InstanceStatus, Port,
+};
+use localith_core::service::{DblService, InstanceView, mock::MockService};
 
 use super::Workspace;
 

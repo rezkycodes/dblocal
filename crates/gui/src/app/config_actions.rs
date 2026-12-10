@@ -11,11 +11,11 @@
 //! schedules it, and the start runs when the stop's `OperationFinished` arrives,
 //! because starting a `Stopping` instance would be refused.
 
+use gpui_kit::component::input::InputState;
+use gpui_kit::{AppContext as _, Context, Entity, SharedString, Window};
 use localith_core::model::InstanceId;
 use localith_core::service::UserFacingError;
 use localith_core::strings;
-use gpui_kit::component::input::InputState;
-use gpui_kit::{AppContext as _, Context, Entity, SharedString, Window};
 
 use super::Workspace;
 use super::config_state::ConfigAction;

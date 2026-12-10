@@ -6,12 +6,12 @@
 //! The heading follows the operation: a failed create says "could not be
 //! created", a failed start/restart says "could not start".
 
-use localith_core::service::{OperationId, UserFacingError};
-use localith_core::strings;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, Sizable, Theme, h_flex, v_flex};
 use gpui_kit::{Context, Div, IntoElement, ParentElement, Styled, div, px};
+use localith_core::service::{OperationId, UserFacingError};
+use localith_core::strings;
 
 use super::components::{banner, icon};
 use super::{InnerTab, Workspace};

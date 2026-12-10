@@ -5,6 +5,8 @@ Priority: optional
 Architecture: __ARCH__
 Depends: __DEPENDS__
 Recommends: __RECOMMENDS__
+Replaces: dblocal
+Conflicts: dblocal
 Maintainer: Localith Contributors <noreply@commandcode.ai>
 Homepage: https://github.com/rezkycodes/localith
 Description: Local database server manager

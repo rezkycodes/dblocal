@@ -59,7 +59,10 @@ fn file_name_never_contains_a_colon() {
         let name = name(key);
         assert!(!name.contains(':'), "name for {key:?} contains ':': {name}");
         // A colon on NTFS would name an alternate data stream of `localith`.
-        assert_ne!(name, "localith", "name must never collapse to the bare stem");
+        assert_ne!(
+            name, "localith",
+            "name must never collapse to the bare stem"
+        );
     }
 }
 

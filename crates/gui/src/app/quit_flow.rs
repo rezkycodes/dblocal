@@ -7,14 +7,14 @@
 #[cfg(test)]
 use std::time::Duration;
 
-use localith_core::model::InstanceId;
-use localith_core::service::OperationId;
-use localith_core::strings;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, IntoElement};
+use localith_core::model::InstanceId;
+use localith_core::service::OperationId;
+use localith_core::strings;
 
 use crate::quit::{QuitAction, QuitEvent, QuitState, running_instance_ids};
 use crate::tray::TrayAction;

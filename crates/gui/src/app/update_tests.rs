@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
+use gpui_kit::TestAppContext;
 use localith_core::service::{AvailableUpdateView, DblService, OperationId, UpdateStatus};
 use localith_core::update::{InstallKind, UpdateProgress};
-use gpui_kit::TestAppContext;
 
 use super::Workspace;
 use super::update_state::UpdatePhase;

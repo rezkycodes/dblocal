@@ -9,6 +9,7 @@ use crate::app::tray_paths::*;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use gpui_kit::{TestAppContext, WindowAppearance};
 use localith_core::error::Result;
 use localith_core::model::{
     ArchivedData, AuthMode, DeleteMode, EngineKey, InstanceId, InstanceName, InstanceSpec,
@@ -18,7 +19,6 @@ use localith_core::secret::SecretString;
 use localith_core::service::{
     CatalogView, DblService, InstanceView, OperationId, ServiceEvent, UriFormat,
 };
-use gpui_kit::{TestAppContext, WindowAppearance};
 use std::io::Write;
 use tokio::sync::broadcast;
 use tracing_subscriber::fmt::MakeWriter;

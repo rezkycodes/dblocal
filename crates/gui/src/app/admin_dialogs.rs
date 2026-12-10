@@ -7,9 +7,6 @@
 //! fixed. Nothing here holds a secret after the dialog closes: the value lives
 //! in [`SecretDialog`] and is dropped with it.
 
-use localith_core::model::InstanceId;
-use localith_core::secret::SecretString;
-use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::input::{Input, InputState};
@@ -18,6 +15,9 @@ use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
+use localith_core::model::InstanceId;
+use localith_core::secret::SecretString;
+use localith_core::strings;
 
 use super::Workspace;
 use super::admin_state::{dialog_id, dialog_row_id};

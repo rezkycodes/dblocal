@@ -167,8 +167,8 @@ fn parse_port(text: &str) -> Result<Option<Port>, SubmitError> {
 }
 
 fn build_spec(draft: &CreateDraft, port: Option<Port>) -> Result<InstanceSpec, SubmitError> {
-    let name =
-        localith_core::model::InstanceName::new(draft.name.clone()).map_err(SubmitError::Service)?;
+    let name = localith_core::model::InstanceName::new(draft.name.clone())
+        .map_err(SubmitError::Service)?;
     let spec = InstanceSpec::new(name, draft.engine, draft.version.clone(), port, draft.auth)
         .map_err(SubmitError::Service)?;
     Ok(spec.with_console_enabled(draft.console_enabled))
