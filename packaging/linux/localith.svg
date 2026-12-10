@@ -1,20 +1,26 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Localith icon: design generated with an AI image tool by the project owner
-     and redrawn as vector for the project; released under GPL-3.0-only like
-     the rest of the project. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Localith">
-  <title>Localith</title>
-
-  <!-- Rounded-square tile with transparent corners -->
-  <rect x="7" y="7" width="114" height="114" rx="27" ry="27" fill="#15253e"/>
-
-  <!-- 3-band database cylinder -->
-  <ellipse cx="63.4" cy="37" rx="35.8" ry="13.5" fill="#7debde"/>
-  <path d="M27.6 41.4 A35.8 13.5 0 0 0 99.2 41.4 V57.1 A35.8 13.5 0 0 1 27.6 57.1 Z" fill="#12c4a4"/>
-  <path d="M27.6 61.5 A35.8 13.5 0 0 0 99.2 61.5 V76.3 A35.8 13.5 0 0 1 27.6 76.3 Z" fill="#12c4a4"/>
-  <path d="M27.6 80.7 A35.8 13.5 0 0 0 99.2 80.7 V94.8 A35.8 13.5 0 0 1 27.6 94.8 Z" fill="#12c4a4"/>
-
-  <!-- Status dot with navy ring cut out of the cylinder -->
-  <circle cx="90.7" cy="93.9" r="16.7" fill="#15253e"/>
-  <circle cx="90.7" cy="93.9" r="12.35" fill="#7efb5f"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22262C"/>
+      <stop offset="100%" stop-color="#0D0F12"/>
+    </linearGradient>
+    <linearGradient id="l-front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E6E7EA"/>
+    </linearGradient>
+    <linearGradient id="orange-plate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF7A12"/>
+      <stop offset="100%" stop-color="#E56B32"/>
+    </linearGradient>
+  </defs>
+  <!-- Industrial Black rounded squircle -->
+  <rect x="44" y="44" width="424" height="424" rx="108" fill="url(#bg)" stroke="#3D434B" stroke-width="6"/>
+  <!-- Isometric white L monolith -->
+  <path d="M242 126 L152 178 C148 180 146 184 146 189 L146 323 C146 328 148 332 152 334 L252 392 C256 394 260 394 264 392 L360 336 C364 334 366 330 366 325 L366 296 C366 291 362 287 357 289 L348 294 L258 346 L202 314 L202 204 L244 180 C248 178 250 174 250 169 L250 131 C250 126 246 124 242 126 Z" fill="url(#l-front)"/>
+  <!-- Subtle right facet shadow on lower L -->
+  <path d="M258 346 L357 289 C362 287 366 291 366 296 L366 325 C366 330 364 334 360 336 L264 392 C260 394 258 394 258 390 Z" fill="#FFFFFF" opacity="0.92"/>
+  <!-- Bottom Steel Gray isometric plate -->
+  <path d="M242 260 L242 282 C242 286 244 289 247 291 L276 308 C280 310 284 310 288 308 L362 265 C365 263 367 260 367 256 L367 244 C367 240 365 237 362 235 L346 226 L284 262 C280 264 276 264 272 262 L248 248 C244 246 242 251 242 260 Z" fill="#525860"/>
+  <!-- Top Oxide Orange isometric diamond plate -->
+  <path d="M294 168 L244 197 C241 199 239 202 239 206 L239 229 C239 233 241 236 244 238 L279 258 C283 260 287 260 291 258 L363 216 C367 214 367 208 363 206 L302 168 C299 166 296 166 294 168 Z" fill="url(#orange-plate)"/>
 </svg>
