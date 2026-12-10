@@ -31,6 +31,10 @@ pub const CODE_NETWORK: &str = "LTH-3002";
 pub const CODE_STORAGE: &str = "LTH-3003";
 /// Code for [`DblError::RuntimeRemoval`].
 pub const CODE_RUNTIME_REMOVAL: &str = "LTH-3004";
+/// Code for [`DblError::MigrationBlocked`].
+pub const CODE_MIGRATION_BLOCKED: &str = "LTH-3005";
+/// Code for [`DblError::MigrationFailed`].
+pub const CODE_MIGRATION_FAILED: &str = "LTH-3006";
 /// Code for [`DblError::Engine`].
 pub const CODE_ENGINE: &str = "LTH-4001";
 /// Code for [`DblError::Secret`].
@@ -141,6 +145,20 @@ pub enum DblError {
         reason: String,
     },
 
+    /// Data migration from DBLocal was blocked because DBLocal is still running.
+    #[error("migration blocked: {reason}")]
+    MigrationBlocked {
+        /// Diagnostic detail for logs.
+        reason: String,
+    },
+
+    /// Data migration from DBLocal failed; legacy data was left intact.
+    #[error("migration failed: {reason}")]
+    MigrationFailed {
+        /// Diagnostic detail for logs.
+        reason: String,
+    },
+
     /// SQLite or state file failure.
     #[error("storage error: {reason}")]
     Storage {
@@ -242,6 +260,8 @@ impl DblError {
             Self::RuntimeBusy { .. } => CODE_RUNTIME_BUSY,
             Self::UnsafeRuntimePath { .. } => CODE_UNSAFE_RUNTIME_PATH,
             Self::RuntimeRemoval { .. } => CODE_RUNTIME_REMOVAL,
+            Self::MigrationBlocked { .. } => CODE_MIGRATION_BLOCKED,
+            Self::MigrationFailed { .. } => CODE_MIGRATION_FAILED,
         }
     }
 
@@ -280,6 +300,8 @@ impl DblError {
             Self::RuntimeBusy { .. } => crate::strings::ERR_RUNTIME_BUSY,
             Self::UnsafeRuntimePath { .. } => crate::strings::ERR_UNSAFE_RUNTIME_PATH,
             Self::RuntimeRemoval { .. } => crate::strings::ERR_RUNTIME_REMOVAL,
+            Self::MigrationBlocked { .. } => crate::strings::ERR_MIGRATION_BLOCKED,
+            Self::MigrationFailed { .. } => crate::strings::ERR_MIGRATION_FAILED,
         };
         text.to_owned()
     }

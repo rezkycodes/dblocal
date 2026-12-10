@@ -61,12 +61,22 @@ trait KeychainOpener: Send + Sync {
 }
 
 /// Opens real `keyring` entries through the platform store.
-#[derive(Debug, Default, Clone, Copy)]
-struct PlatformKeychain;
+#[derive(Debug, Clone)]
+struct PlatformKeychain {
+    service: String,
+}
+
+impl PlatformKeychain {
+    fn new(service: impl Into<String>) -> Self {
+        Self {
+            service: service.into(),
+        }
+    }
+}
 
 impl KeychainOpener for PlatformKeychain {
     fn open(&self, reference: &CredentialRef) -> Result<Box<dyn KeychainEntry + Send>> {
-        Ok(Box::new(entry_for(reference)?))
+        Ok(Box::new(entry_for_service(&self.service, reference)?))
     }
 }
 
@@ -78,8 +88,14 @@ pub struct KeyringBackend {
 impl KeyringBackend {
     /// Builds a backend that uses the platform keychain.
     pub fn new() -> Self {
+        Self::for_service(crate::consts::HOME_DIR_NAME)
+    }
+
+    /// Builds a backend targeting a specific keychain service name (used by data
+    /// migration to read/clean up legacy `.dblocal` entries).
+    pub fn for_service(service: impl Into<String>) -> Self {
         Self {
-            opener: Box::new(PlatformKeychain),
+            opener: Box::new(PlatformKeychain::new(service)),
         }
     }
 
@@ -149,10 +165,14 @@ impl SecretBackend for KeyringBackend {
 /// reference's `key_ref` so the keyring and the file fallback name the same
 /// secret, which also keeps the schema-agnostic `localith:<instance-id>` shape
 /// easy to audit.
+#[cfg(test)]
 fn entry_for(reference: &CredentialRef) -> Result<keyring::Entry> {
+    entry_for_service(crate::consts::HOME_DIR_NAME, reference)
+}
+
+fn entry_for_service(service: &str, reference: &CredentialRef) -> Result<keyring::Entry> {
     validate_key_ref(reference)?;
-    keyring::Entry::new(crate::consts::HOME_DIR_NAME, reference.key_ref())
-        .map_err(|err| classify(err, reference))
+    keyring::Entry::new(service, reference.key_ref()).map_err(|err| classify(err, reference))
 }
 
 /// Maps a keyring error onto the contract's error taxonomy.
