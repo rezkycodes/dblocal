@@ -12,8 +12,8 @@
 
 use super::frame::Frame;
 use super::{
-    DOCK, Workspace, dark_primary, light_primary, render, render_clicked,
-    render_clicked_then_keyboard, render_keyboard,
+    DOCK, Workspace, dark_ring, light_ring, render, render_clicked, render_clicked_then_keyboard,
+    render_keyboard,
 };
 
 fn near(px: [u8; 4], rgb: [u8; 3], tol: u8) -> bool {
@@ -63,7 +63,7 @@ fn new_ring_bbox(
 
 #[test]
 fn a_focused_engine_card_draws_the_theme_ring() {
-    for (dark, ring) in [(true, dark_primary()), (false, light_primary())] {
+    for (dark, ring) in [(true, dark_ring()), (false, light_ring())] {
         let before = render(dark, "ring-before.png", Workspace::preview_create);
         let after = render_keyboard(
             dark,
@@ -97,7 +97,7 @@ fn a_focused_engine_card_draws_the_theme_ring() {
 /// full outline's bbox is tall; a top-edge-only line's bbox is ~2 device px.
 #[test]
 fn a_focused_version_row_draws_a_full_outline() {
-    for (dark, ring) in [(true, dark_primary()), (false, light_primary())] {
+    for (dark, ring) in [(true, dark_ring()), (false, light_ring())] {
         let before = render(dark, "vring-before.png", Workspace::preview_create);
         let after = render_keyboard(
             dark,
@@ -133,7 +133,7 @@ fn a_focused_version_row_draws_a_full_outline() {
 /// `G2`: a focused **engine-group header** draws the ring on all four edges.
 #[test]
 fn a_focused_group_header_draws_a_full_outline() {
-    for (dark, ring) in [(true, dark_primary()), (false, light_primary())] {
+    for (dark, ring) in [(true, dark_ring()), (false, light_ring())] {
         let before = render(dark, "hring-before.png", Workspace::preview);
         let after = render_keyboard(
             dark,
@@ -173,7 +173,7 @@ const TAB_POINT: (u32, u32) = (310, 52);
 /// after a keyboard event draws it. Crops go to the render dir.
 #[test]
 fn a_clicked_tab_draws_no_ring_but_a_keyboard_focused_tab_does() {
-    for (dark, ring) in [(true, dark_primary()), (false, light_primary())] {
+    for (dark, ring) in [(true, dark_ring()), (false, light_ring())] {
         let theme = if dark { "dark" } else { "light" };
         let base = render(
             dark,

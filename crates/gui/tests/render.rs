@@ -128,6 +128,9 @@ fn dark_danger() -> [u8; 3] {
 fn dark_primary() -> [u8; 3] {
     token(true, "primary.background")
 }
+fn dark_ring() -> [u8; 3] {
+    token(true, "ring")
+}
 fn dark_warning() -> [u8; 3] {
     token(true, "warning.background")
 }
@@ -142,6 +145,9 @@ fn light_card() -> [u8; 3] {
 }
 fn light_primary() -> [u8; 3] {
     token(false, "primary.background")
+}
+fn light_ring() -> [u8; 3] {
+    token(false, "ring")
 }
 fn light_warning() -> [u8; 3] {
     token(false, "warning.background")
@@ -591,7 +597,7 @@ fn log_viewer_body(frame: &Frame, border: [u8; 3]) -> (u32, u32, u32, u32) {
     let (w, h) = frame.dims();
     let s = frame.scale;
     let x0 = (DOCK + 40) * s;
-    let x1 = (LOGICAL_W - 40) * s;
+    let x1 = (w / s).saturating_sub(40) * s;
     let mut border_ys: Vec<u32> = Vec::new();
     let mut y = 120 * s;
     while y < h.saturating_sub(40 * s) {
@@ -800,7 +806,7 @@ fn renders_logs_body_bands_from_layout() {
     let border_light = wash_over(false, "table.row.border", "group_box.background");
 
     let diagnosis = render(true, "logs-diagnosis-dark.png", Workspace::preview_failure);
-    assert_log_bands(&diagnosis, border_dark, dark_bg(), 8, "DIAG");
+    assert_log_bands(&diagnosis, border_dark, dark_card(), 8, "DIAG");
     let danger_tinted = diagnosis.count_tint(
         (DOCK, 100, LOGICAL_W - 20, LOGICAL_H / 2),
         dark_bg(),
@@ -817,10 +823,10 @@ fn renders_logs_body_bands_from_layout() {
     );
 
     let light = render(false, "logs-light.png", Workspace::preview_logs);
-    assert_log_bands(&light, border_light, light_bg(), 2, "LOGS");
+    assert_log_bands(&light, border_light, light_card(), 2, "LOGS");
 
     let short = render(false, "logs-short-light.png", Workspace::preview_logs_short);
-    assert_log_bands(&short, border_light, light_bg(), 1, "SHORT");
+    assert_log_bands(&short, border_light, light_card(), 1, "SHORT");
 
     assert_logs_long_fills_its_rows();
 }
@@ -831,7 +837,7 @@ fn assert_logs_long_fills_its_rows() {
     let border_light = wash_over(false, "table.row.border", "group_box.background");
     let long = render(false, "logs-long-light.png", Workspace::preview_logs_long);
     let body = log_viewer_body(&long, border_light);
-    let bands = text_bands(&long, body, light_bg(), 14);
+    let bands = text_bands(&long, body, light_card(), 14);
     let (_x0, y0, _x1, y1) = body;
     // `log_viewer_body` already returns logical coordinates; band positions from
     // `text_bands` are device pixels, so scale only when mixing the two.
