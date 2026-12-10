@@ -28,6 +28,9 @@ pub struct AppRuntime {
     /// The single-instance guard, held for the process lifetime so the data
     /// home stays owned. `None` for an unguarded (demo/preview) launch.
     guard: Option<Arc<crate::guard::AppGuardHandle>>,
+    /// Optional one-time startup notice (e.g. migration outcome) shown in the
+    /// status bar toast when the main window first opens.
+    startup_notice: Option<String>,
 }
 
 impl Global for AppRuntime {}
@@ -91,6 +94,7 @@ impl AppRuntime {
             workspace: None,
             window_closed_sub: None,
             guard,
+            startup_notice: None,
         }
     }
 
@@ -119,6 +123,7 @@ impl AppRuntime {
             workspace: None,
             window_closed_sub: None,
             guard: None,
+            startup_notice: None,
         }
     }
 
@@ -145,7 +150,7 @@ pub(crate) fn run_with_mock() -> localith_core::Result<()> {
 
 /// Opens the GUI against any [`DblService`] implementation.
 pub fn run_with_service(service: Arc<dyn DblService>) -> localith_core::Result<()> {
-    run_with_service_mode(service, LaunchMode::Normal, None)
+    run_with_service_mode(service, LaunchMode::Normal, None, None)
 }
 
 /// Opens the GUI already holding the single-instance guard for this data home.
@@ -153,7 +158,16 @@ pub fn run_with_service_guarded(
     service: Arc<dyn DblService>,
     guard: Arc<crate::guard::AppGuardHandle>,
 ) -> localith_core::Result<()> {
-    run_with_service_mode(service, LaunchMode::Normal, Some(guard))
+    run_with_service_mode(service, LaunchMode::Normal, Some(guard), None)
+}
+
+/// Opens the GUI with an optional one-time startup notice (e.g. migration summary).
+pub fn run_with_service_and_notice(
+    service: Arc<dyn DblService>,
+    guard: Option<Arc<crate::guard::AppGuardHandle>>,
+    startup_notice: Option<String>,
+) -> localith_core::Result<()> {
+    run_with_service_mode(service, LaunchMode::Normal, guard, startup_notice)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,7 +182,7 @@ enum LaunchMode {
 /// least one flagged instance was started; otherwise it exits with a clear
 /// message instead of surprising the user with a window.
 pub fn run_autostart_with_service(service: Arc<dyn DblService>) -> localith_core::Result<()> {
-    run_with_service_mode(service, LaunchMode::LoginAutostart, None)
+    run_with_service_mode(service, LaunchMode::LoginAutostart, None, None)
 }
 
 /// Opens the GUI as a login item already holding the single-instance guard.
@@ -176,7 +190,16 @@ pub fn run_autostart_with_service_guarded(
     service: Arc<dyn DblService>,
     guard: Arc<crate::guard::AppGuardHandle>,
 ) -> localith_core::Result<()> {
-    run_with_service_mode(service, LaunchMode::LoginAutostart, Some(guard))
+    run_with_service_mode(service, LaunchMode::LoginAutostart, Some(guard), None)
+}
+
+/// Opens the GUI as a login item with an optional startup notice.
+pub fn run_autostart_with_service_and_notice(
+    service: Arc<dyn DblService>,
+    guard: Option<Arc<crate::guard::AppGuardHandle>>,
+    startup_notice: Option<String>,
+) -> localith_core::Result<()> {
+    run_with_service_mode(service, LaunchMode::LoginAutostart, guard, startup_notice)
 }
 
 /// Rewrites this user's existing login item with the current body, if it is one
@@ -220,6 +243,7 @@ fn run_with_service_mode(
     service: Arc<dyn DblService>,
     mode: LaunchMode,
     guard: Option<Arc<crate::guard::AppGuardHandle>>,
+    startup_notice: Option<String>,
 ) -> localith_core::Result<()> {
     gpui_kit::platform::application()
         .with_assets(crate::assets::LocalithAssets)
@@ -228,7 +252,8 @@ fn run_with_service_mode(
             crate::theme::init(cx);
             super::actions::bind_keys(cx);
 
-            let runtime = AppRuntime::with_guard(service.clone(), guard);
+            let mut runtime = AppRuntime::with_guard(service.clone(), guard);
+            runtime.startup_notice = startup_notice;
             let tray_available = runtime.tray_available();
             cx.set_global(runtime);
             cx.set_global(QuitLedger::default());
@@ -499,9 +524,13 @@ pub(crate) fn open_main_window(cx: &mut App) -> anyhow::Result<WindowHandle<Root
 
     let handle = cx.open_window(options, move |window, cx| {
         let workspace = cx.new(|cx| Workspace::new(window, cx));
-        cx.update_global::<AppRuntime, _>(|runtime, _| {
+        let startup_notice = cx.update_global::<AppRuntime, _>(|runtime, _| {
             runtime.workspace = Some(workspace.clone());
+            runtime.startup_notice.take()
         });
+        if let Some(notice) = startup_notice {
+            workspace.update(cx, |this, cx| this.set_startup_notice(&notice, cx));
+        }
         let weak = workspace.downgrade();
         window.on_window_should_close(cx, move |_window, cx| {
             handle_window_should_close(weak.clone(), cx)

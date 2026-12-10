@@ -4,7 +4,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
+
+use rusqlite::Connection;
 
 use crate::autostart::{CommandRunner, LoginItem, platform_backend};
 use crate::consts;
@@ -13,19 +15,20 @@ use crate::instance::{LocalService, ServiceOptions};
 use crate::model::{EngineKey, InstanceId, InstanceStatus};
 use crate::paths::DblPaths;
 use crate::platform::Os;
+use crate::process::ProcessIdentity;
 use crate::secrets::{KeyringBackend, SecretBackend};
-use crate::service::DblService;
+use crate::service::{DblService, OperationId, ServiceEvent};
 use crate::single_instance::IPC_DIR;
 
 use super::stage::{MigratedKeychainEntry, ensure_private_dir};
 use super::{
     IN_PROGRESS_MARKER, OLD_HOME_DIR_NAME, OLD_KEYRING_SERVICE, PathNotice, STAGING_DIR_NAME,
-    migration_error,
+    UnverifiedInstance, migration_error,
 };
 
 /// Removes partial migration state left inside `new_root` by an interrupted or
-/// failed prior run, while preserving `ipc/` (which may hold our active app
-/// lock).
+/// failed prior run, first stopping any running servers that belong to the
+/// incomplete `new_root` while preserving `ipc/`.
 pub(crate) fn cleanup_incomplete_new_root(new_root: &Path) -> Result<()> {
     let staging = new_root.join(STAGING_DIR_NAME);
     if staging.exists() {
@@ -33,10 +36,75 @@ pub(crate) fn cleanup_incomplete_new_root(new_root: &Path) -> Result<()> {
     }
     let marker = new_root.join(IN_PROGRESS_MARKER);
     if marker.exists() {
+        stop_incomplete_new_root_servers(new_root);
         remove_migrated_entries(new_root)?;
         let _ = fs::remove_file(&marker);
     }
     Ok(())
+}
+
+/// Best-effort clean shutdown of any database servers left running under an
+/// interrupted `<new_root>` before its directories are deleted.
+fn stop_incomplete_new_root_servers(new_root: &Path) {
+    let db_path = new_root.join(consts::STATE_DB_FILE);
+    if !db_path.is_file() {
+        return;
+    }
+    // 1. Try normal LocalService stop for any Running instance.
+    let new_paths = DblPaths::with_root(new_root);
+    if let Ok(service) = LocalService::new(new_paths, ServiceOptions::one_shot())
+        && let Ok(views) = service.list_instances()
+    {
+        for view in views {
+            if view.status == InstanceStatus::Running {
+                tracing::info!(
+                    instance = %view.name,
+                    "stopping stale server from interrupted migration before cleanup"
+                );
+                let _ = service.stop_instance(&view.id);
+                let _ = wait_for_stopped(&service, &view.id);
+            }
+        }
+    }
+    // 2. If any recorded PID in state.db is still alive and positively matches
+    //    its stored exe + start time, terminate it safely before deleting files.
+    terminate_remaining_recorded_pids(&db_path);
+}
+
+fn terminate_remaining_recorded_pids(db_path: &Path) {
+    let Ok(conn) = Connection::open_with_flags(
+        db_path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    ) else {
+        return;
+    };
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT pid, process_started_at_secs, process_started_at_nanos, process_exe \
+         FROM instances WHERE pid IS NOT NULL",
+    ) else {
+        return;
+    };
+    let rows: Vec<(i64, i64, i64, String)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .ok()
+        .map(|iter| iter.filter_map(std::result::Result::ok).collect())
+        .unwrap_or_default();
+    let grace = Duration::from_secs(5);
+    for (pid_raw, secs, nanos, exe) in rows {
+        let Ok(pid) = u32::try_from(pid_raw) else {
+            continue;
+        };
+        let Ok(secs_u64) = u64::try_from(secs) else {
+            continue;
+        };
+        let Ok(nanos_u32) = u32::try_from(nanos) else {
+            continue;
+        };
+        let started = UNIX_EPOCH + Duration::new(secs_u64, nanos_u32);
+        if let Ok(ident) = ProcessIdentity::new(pid, PathBuf::from(exe), started) {
+            let _ = crate::process::terminate(&ident, grace);
+        }
+    }
 }
 
 /// Promotes staged entries into `new_root` under `.migration-in-progress`.
@@ -60,54 +128,96 @@ pub(crate) fn promote_staging(staging: &Path, new_root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Verifies that every migrated instance whose runtime is installed can start
-/// cleanly under Localith.
+/// Attempts to start-verify every migrated instance under Localith.
 ///
-/// Instances that were NOT running before migration are stopped cleanly again
-/// after verification. If any instance fails to start, every instance started
-/// during verification is stopped cleanly and an error is returned.
+/// Failures for individual instances (e.g. port busy, missing runtime, or
+/// broken config) are recorded in the returned [`UnverifiedInstance`] list
+/// rather than aborting migration. Instances that were NOT running before
+/// migration are stopped cleanly again after verification.
 pub(crate) fn verify_migrated_instances(
     new_root: &Path,
     previously_running: &[InstanceId],
-) -> Result<usize> {
+) -> (usize, Vec<UnverifiedInstance>) {
     if !new_root.join(consts::STATE_DB_FILE).is_file() {
-        return Ok(0);
+        return (0, Vec::new());
     }
     let new_paths = DblPaths::with_root(new_root);
-    let service = LocalService::new(new_paths, ServiceOptions::one_shot())?;
-    let views = service.list_instances()?;
-    let mut started_now: Vec<InstanceId> = Vec::new();
+    let service = match LocalService::new(new_paths, ServiceOptions::one_shot()) {
+        Ok(s) => s,
+        Err(err) => {
+            return (
+                0,
+                vec![UnverifiedInstance::new(
+                    "<service>",
+                    format!("could not open Localith service: {}", err.user_message()),
+                )],
+            );
+        }
+    };
+    let views = match service.list_instances() {
+        Ok(v) => v,
+        Err(err) => {
+            return (
+                0,
+                vec![UnverifiedInstance::new(
+                    "<service>",
+                    format!("could not list migrated instances: {}", err.user_message()),
+                )],
+            );
+        }
+    };
+
     let mut verified = 0usize;
+    let mut unverified = Vec::new();
 
     for view in &views {
         tracing::info!(
             instance = %view.name,
             "verifying migrated instance starts under Localith"
         );
-        if let Err(err) = service
+        let mut events = service.subscribe();
+        match service
             .start_instance(&view.id)
-            .and_then(|_| wait_for_running(&service, &view.id, view.engine))
+            .and_then(|op_id| wait_for_running(&service, &view.id, view.engine, op_id, &mut events))
         {
-            stop_all_best_effort(&service, &started_now);
-            return Err(migration_error(format!(
-                "migrated instance '{}' failed to start under Localith: {}",
-                view.name,
-                err.user_message()
-            )));
-        }
-        verified += 1;
-        let keep_running = previously_running.contains(&view.id);
-        if keep_running {
-            started_now.push(view.id.clone());
-        } else {
-            let _ = service.stop_instance(&view.id);
-            let _ = wait_for_stopped(&service, &view.id);
+            Ok(()) => {
+                verified += 1;
+                if !previously_running.contains(&view.id) {
+                    let _ = service.stop_instance(&view.id);
+                    let _ = wait_for_stopped(&service, &view.id);
+                }
+            }
+            Err(err) => {
+                let reason = unverified_reason(&err);
+                tracing::warn!(
+                    instance = %view.name,
+                    reason = %reason,
+                    "migrated instance could not be verified; keeping ~/.dblocal intact"
+                );
+                let _ = service.stop_instance(&view.id);
+                let _ = wait_for_stopped(&service, &view.id);
+                unverified.push(UnverifiedInstance::new(view.name.to_string(), reason));
+            }
         }
     }
-    Ok(verified)
+    (verified, unverified)
 }
 
-fn wait_for_running(service: &LocalService, id: &InstanceId, engine: EngineKey) -> Result<()> {
+fn unverified_reason(err: &crate::DblError) -> String {
+    match err {
+        crate::DblError::MigrationFailed { reason } => reason.clone(),
+        crate::DblError::PortInUse { port } => format!("port {port} is already in use"),
+        other => other.user_message(),
+    }
+}
+
+fn wait_for_running(
+    service: &LocalService,
+    id: &InstanceId,
+    engine: EngineKey,
+    op_id: OperationId,
+    events: &mut tokio::sync::broadcast::Receiver<ServiceEvent>,
+) -> Result<()> {
     let timeout_secs = match engine {
         EngineKey::Valkey | EngineKey::Redis => consts::START_TIMEOUT_VALKEY_SECS,
         EngineKey::Rustfs => consts::START_TIMEOUT_RUSTFS_SECS,
@@ -115,6 +225,16 @@ fn wait_for_running(service: &LocalService, id: &InstanceId, engine: EngineKey) 
     };
     let deadline = Instant::now() + Duration::from_secs(timeout_secs + 10);
     loop {
+        while let Ok(ev) = events.try_recv() {
+            if let ServiceEvent::OperationFinished {
+                id: finished_id,
+                result: Err(err),
+            } = ev
+                && finished_id == op_id
+            {
+                return Err(migration_error(format!("[{}] {}", err.code, err.message)));
+            }
+        }
         let view = service
             .list_instances()?
             .into_iter()
@@ -126,7 +246,7 @@ fn wait_for_running(service: &LocalService, id: &InstanceId, engine: EngineKey) 
             InstanceStatus::Running => return Ok(()),
             InstanceStatus::Failed => {
                 return Err(migration_error(format!(
-                    "instance '{}' entered failed state during migration verification",
+                    "instance '{}' failed to start under Localith",
                     view.name
                 )));
             }
@@ -134,7 +254,7 @@ fn wait_for_running(service: &LocalService, id: &InstanceId, engine: EngineKey) 
         }
         if Instant::now() >= deadline {
             return Err(migration_error(format!(
-                "timed out waiting for migrated instance '{}' to start",
+                "timed out waiting for '{}' to start",
                 view.name
             )));
         }
@@ -162,15 +282,9 @@ fn wait_for_stopped(service: &LocalService, id: &InstanceId) -> Result<()> {
     }
 }
 
-fn stop_all_best_effort(service: &LocalService, ids: &[InstanceId]) {
-    for id in ids {
-        let _ = service.stop_instance(id);
-        let _ = wait_for_stopped(service, id);
-    }
-}
-
 /// Rolls back `new_root` and any newly written `.localith` keychain entries
-/// after a failed verification, leaving `old_root` and `.dblocal` secrets intact.
+/// after a fatal staging/promotion error, leaving `old_root` and `.dblocal`
+/// secrets intact.
 pub(crate) fn rollback_failed_migration(
     new_root: &Path,
     keychain_entries: &[MigratedKeychainEntry],
@@ -184,17 +298,22 @@ pub(crate) fn rollback_failed_migration(
     Ok(())
 }
 
-/// Commits the migration after verification succeeded: removes the in-progress
-/// marker, deletes migrated legacy `.dblocal` keychain entries, and removes
-/// `old_root`.
+/// Commits the migration: removes the in-progress marker. Only deletes migrated
+/// legacy `.dblocal` keychain entries and `old_root` when `keep_old_data` is
+/// `false` (i.e. every migrated instance was verified).
 pub(crate) fn finalize_migration(
     old_root: &Path,
     new_root: &Path,
     keychain_entries: &[MigratedKeychainEntry],
+    keep_old_data: bool,
 ) -> Result<()> {
     let marker = new_root.join(IN_PROGRESS_MARKER);
     if marker.exists() {
         fs::remove_file(&marker)?;
+    }
+
+    if keep_old_data {
+        return Ok(());
     }
 
     let old_keyring = KeyringBackend::for_service(OLD_KEYRING_SERVICE);

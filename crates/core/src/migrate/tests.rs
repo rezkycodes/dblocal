@@ -329,24 +329,44 @@ fn recovers_cleanly_after_interrupted_migration_marker() {
 }
 
 #[test]
-fn rolls_back_and_preserves_old_home_when_verification_fails() {
+fn commits_migration_and_keeps_old_home_when_instance_fails_verification() {
     let dir = tempdir().expect("tmp");
     let old_root = dir.path().join(".dblocal");
     let new_root = dir.path().join(".localith");
     seed_legacy_home(&old_root);
 
     // Verification is enabled, but our fake runtime has no real postgres binary ->
-    // start_instance will fail, triggering rollback!
+    // verification fails for pg-app, yet migration MUST commit, keep ~/.dblocal,
+    // report pg-app + reason, and not re-run on the next launch.
     let opts = MigrateOptions::default()
         .with_verify_instances(true)
         .with_migrate_login_item(false)
         .with_home_dir(Some(dir.path().to_path_buf()));
-    let err = migrate_home(&old_root, &new_root, &opts).expect_err("verification must fail");
-    assert_eq!(err.code(), crate::error::CODE_MIGRATION_FAILED);
+    let outcome =
+        migrate_home(&old_root, &new_root, &opts).expect("must commit despite unverified");
+    let MigrationOutcome::Migrated(report) = outcome else {
+        panic!("expected Migrated");
+    };
+
+    assert_eq!(report.instances_migrated(), 1);
+    assert_eq!(report.instances_verified(), 0);
+    assert_eq!(report.unverified_instances().len(), 1);
+    assert_eq!(report.unverified_instances()[0].name(), "pg-app");
+    assert!(!report.unverified_instances()[0].reason().is_empty());
+    assert!(report.old_data_kept());
+    let summary = report.format_summary();
     assert!(
-        err.to_string().contains("failed to start under Localith"),
-        "unexpected error: {err}"
+        summary.contains("pg-app"),
+        "summary missing instance name: {summary}"
     );
+    assert!(
+        summary.to_ascii_lowercase().contains("kept"),
+        "summary must say old folder was kept: {summary}"
+    );
+
+    // New home is committed (no in-progress marker).
+    assert!(new_root.join(consts::STATE_DB_FILE).is_file());
+    assert!(!new_root.join(IN_PROGRESS_MARKER).exists());
 
     // Old home MUST still be 100% intact!
     assert!(old_root.join(consts::STATE_DB_FILE).is_file());
@@ -355,15 +375,157 @@ fn rolls_back_and_preserves_old_home_when_verification_fails() {
             .join("instances/pg-app/data/postgresql.conf")
             .is_file()
     );
-    assert!(
-        old_root
-            .join("dblocal-backups/pg-app/postgresql.conf.bak")
-            .is_file()
-    );
 
-    // New home must have been rolled back cleanly.
+    // Next launch MUST NOT re-run migration even though ~/.dblocal still exists.
+    assert!(!should_migrate(&old_root, &new_root));
+    assert_eq!(
+        migrate_home(&old_root, &new_root, &opts).expect("rerun"),
+        MigrationOutcome::NotNeeded
+    );
+}
+
+#[test]
+fn fatal_secret_failure_rolls_back_and_reports_reason_in_user_message() {
+    let dir = tempdir().expect("tmp");
+    let old_root = dir.path().join(".dblocal");
+    let new_root = dir.path().join(".localith");
+    seed_legacy_home(&old_root);
+
+    // Delete the secret file so staging fails on secret copy (fatal!).
+    fs::remove_dir_all(old_root.join(consts::DIR_SECRETS)).expect("rm secrets");
+
+    let opts = MigrateOptions::default()
+        .with_verify_instances(false)
+        .with_migrate_login_item(false)
+        .with_home_dir(Some(dir.path().to_path_buf()));
+    let err = migrate_home(&old_root, &new_root, &opts).expect_err("missing secret must be fatal");
+    assert_eq!(err.code(), crate::error::CODE_MIGRATION_FAILED);
+    assert!(
+        err.user_message().contains("secret") || err.user_message().contains("credential"),
+        "LTH-3006 user_message must include the reason, got: {}",
+        err.user_message()
+    );
+    // Old home intact, new home rolled back.
+    assert!(old_root.join(consts::STATE_DB_FILE).is_file());
     assert!(!new_root.join(consts::STATE_DB_FILE).exists());
-    assert!(!new_root.join(IN_PROGRESS_MARKER).exists());
+}
+
+#[test]
+fn concurrent_migration_is_blocked_by_new_home_migrate_lock() {
+    let dir = tempdir().expect("tmp");
+    let old_root = dir.path().join(".dblocal");
+    let new_root = dir.path().join(".localith");
+    seed_legacy_home(&old_root);
+    // Deliberately NO old_root/ipc/app.lock!
+
+    // Simulate process 1 holding <new_root>/ipc/migrate.lock mid-promotion.
+    let ipc = new_root.join(IPC_DIR);
+    fs::create_dir_all(&ipc).expect("ipc");
+    let lock_file = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(ipc.join(MIGRATE_LOCK_FILE))
+        .expect("migrate lock");
+    lock_file.try_lock().expect("hold migrate lock");
+
+    let sentinel = new_root.join("promoted-by-process-1");
+    fs::write(&sentinel, b"keep-me").expect("sentinel");
+    fs::write(new_root.join(IN_PROGRESS_MARKER), b"migrating\n").expect("marker");
+
+    let opts = MigrateOptions::default()
+        .with_verify_instances(false)
+        .with_migrate_login_item(false)
+        .with_home_dir(Some(dir.path().to_path_buf()));
+    let err = migrate_home(&old_root, &new_root, &opts).expect_err("second migrator must block");
+    assert_eq!(err.code(), crate::error::CODE_MIGRATION_BLOCKED);
+    // Second process MUST NOT have touched process 1's files or old_root!
+    assert!(
+        sentinel.is_file(),
+        "concurrent migrator deleted promoted data!"
+    );
+    assert!(new_root.join(IN_PROGRESS_MARKER).is_file());
+    assert!(old_root.join(consts::STATE_DB_FILE).is_file());
+}
+
+#[test]
+fn stop_old_instances_uses_legacy_dblocal_keychain_service() {
+    let dir = tempdir().expect("tmp");
+    let old_paths = crate::paths::DblPaths::with_root(dir.path().join(".dblocal"));
+    let store = stage::old_secret_store(&old_paths);
+    assert_eq!(store.keyring_backend().service_name(), OLD_KEYRING_SERVICE);
+}
+
+#[cfg(unix)]
+#[test]
+fn interrupted_verification_stops_running_server_in_new_home_before_cleanup() {
+    use crate::process::{ProcessObservation, ProcessProbe, SysinfoProbe};
+    use std::process::Command;
+    use std::time::UNIX_EPOCH;
+
+    let dir = tempdir().expect("tmp");
+    let old_root = dir.path().join(".dblocal");
+    let new_root = dir.path().join(".localith");
+    let id = seed_legacy_home(&old_root);
+
+    // Spawn a harmless sleep child and record it as a Running instance inside
+    // an incomplete new_root with IN_PROGRESS_MARKER.
+    let mut child = Command::new("/bin/sleep")
+        .arg("30")
+        .spawn()
+        .expect("spawn sleep");
+    let pid = child.id();
+    let probe = SysinfoProbe::new();
+    let ProcessObservation::Found {
+        exe: Some(exe),
+        started_at: Some(started_at),
+    } = probe.observe(pid)
+    else {
+        panic!("expected to observe spawned sleep pid");
+    };
+    let exe_str = exe.to_string_lossy().into_owned();
+    let started = started_at
+        .duration_since(UNIX_EPOCH)
+        .expect("duration since epoch");
+
+    fs::create_dir_all(&new_root).expect("new_root");
+    fs::write(new_root.join(IN_PROGRESS_MARKER), b"migrating\n").expect("marker");
+    fs::copy(
+        old_root.join(consts::STATE_DB_FILE),
+        new_root.join(consts::STATE_DB_FILE),
+    )
+    .expect("copy db");
+    let conn = Connection::open(new_root.join(consts::STATE_DB_FILE)).expect("open");
+    conn.execute(
+        "UPDATE instances SET status = 'running', pid = ?1, \
+         process_started_at_secs = ?2, process_started_at_nanos = ?3, process_exe = ?4 \
+         WHERE id = ?5",
+        rusqlite::params![
+            i64::from(pid),
+            started.as_secs() as i64,
+            i64::from(started.subsec_nanos()),
+            exe_str,
+            id.to_string(),
+        ],
+    )
+    .expect("mark running");
+    drop(conn);
+
+    // Run migration (no real engine verify needed after cleanup).
+    let opts = MigrateOptions::default()
+        .with_verify_instances(false)
+        .with_migrate_login_item(false)
+        .with_home_dir(Some(dir.path().to_path_buf()));
+    let outcome = migrate_home(&old_root, &new_root, &opts).expect("recover");
+    assert!(matches!(outcome, MigrationOutcome::Migrated(_)));
+
+    // Reap child and assert it was terminated before cleanup!
+    let _ = child.wait();
+    assert!(
+        matches!(probe.observe(pid), ProcessObservation::Missing),
+        "stale server from interrupted verification must be stopped before cleanup"
+    );
 }
 
 #[cfg(target_os = "linux")]

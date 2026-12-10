@@ -139,8 +139,9 @@ use crate::quit::QuitMachine;
 
 pub use actions::{ROOT_CONTEXT, modifier_label, palette_hint};
 pub use bootstrap::{
-    appearance_is_dark, run_autostart_with_service, run_autostart_with_service_guarded,
-    run_with_service, run_with_service_guarded,
+    appearance_is_dark, run_autostart_with_service, run_autostart_with_service_and_notice,
+    run_autostart_with_service_guarded, run_with_service, run_with_service_and_notice,
+    run_with_service_guarded,
 };
 pub use state::{ActiveDownload, InnerTab, OpenTab, ShellState, Tabs, UriView};
 

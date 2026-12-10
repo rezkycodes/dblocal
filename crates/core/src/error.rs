@@ -279,6 +279,9 @@ impl DblError {
                 missing.doc,
             );
         }
+        if let Self::MigrationFailed { reason } = self {
+            return format!("{} ({reason})", crate::strings::ERR_MIGRATION_FAILED);
+        }
         let text = match self {
             Self::InvalidInput { .. } => crate::strings::ERR_INVALID_INPUT,
             Self::NotFound { .. } => crate::strings::ERR_NOT_FOUND,
