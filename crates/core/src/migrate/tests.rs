@@ -1,10 +1,12 @@
 use std::fs::{self, OpenOptions};
 use std::path::Path;
+#[cfg(target_os = "linux")]
 use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 use tempfile::tempdir;
 
+#[cfg(target_os = "linux")]
 use crate::autostart::{CommandOutput, CommandRunner};
 use crate::consts;
 use crate::model::{CredentialBackend, CredentialRef, InstanceId};
@@ -15,12 +17,14 @@ use crate::store::Store;
 
 use super::*;
 
+#[cfg(target_os = "linux")]
 #[derive(Default)]
 struct RecordingRunner {
     calls: Mutex<Vec<(String, Vec<String>)>>,
     fail_systemctl: bool,
 }
 
+#[cfg(target_os = "linux")]
 impl CommandRunner for RecordingRunner {
     fn run(
         &self,
