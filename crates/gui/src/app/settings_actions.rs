@@ -11,8 +11,8 @@
 
 use std::sync::Arc;
 
-use dblocal_core::service::UserFacingError;
-use dblocal_core::strings;
+use localith_core::service::UserFacingError;
+use localith_core::strings;
 use gpui_kit::{Context, Window};
 
 use super::Workspace;

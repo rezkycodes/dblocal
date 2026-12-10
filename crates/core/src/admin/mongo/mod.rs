@@ -1,6 +1,6 @@
 //! MongoDB client: OP_MSG over loopback `TcpStream` plus SCRAM-SHA-256.
 //!
-//! Phase A (see `~/.cache/dblocal-v040/phase-a.md`) chose a hand-rolled client
+//! Phase A (see `~/.cache/localith-v040/phase-a.md`) chose a hand-rolled client
 //! over the official driver: the driver's mandatory `rustls-tls` feature pulls
 //! `webpki-roots` (CDLA-Permissive-2.0), which the licence gate rejects, and it
 //! would add a second idle tokio runtime to the GUI process. This module speaks

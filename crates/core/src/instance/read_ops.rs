@@ -59,7 +59,7 @@ pub(crate) fn validate_spec(inner: &Inner, spec: &InstanceSpec) -> Result<()> {
     validate_spec_boundary(spec)?;
     // The dialog and the CLI both pre-flight through `validate_spec`, so the
     // platform gate belongs here: an engine with no artifact for this OS is
-    // rejected with `DBL-6001` before the form even offers to submit (D-26).
+    // rejected with `LTH-6001` before the form even offers to submit (D-26).
     super::catalog_ops::ensure_engine_supported(inner, spec.engine())?;
     let existing = inner.db(|store| store.get_instance_by_name(spec.name().as_str()))?;
     if existing.is_some() {
@@ -151,7 +151,7 @@ pub(crate) fn connection_uri(
     // No-password instances have no credential row by design (`F-CRD-03`). The
     // URI must still exist, so render it through the adapter's no-password path
     // instead of failing with a `NotFound` that the real binary surfaced as
-    // `DBL-1002`.
+    // `LTH-1002`.
     if instance.auth() == AuthMode::None {
         let ctx = run_context(&inner.paths, &instance, None);
         return Ok(adapter.connection_uri_no_password(&ctx, format));

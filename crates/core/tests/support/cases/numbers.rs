@@ -15,7 +15,7 @@
 
 use std::time::Instant;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
 
 use crate::support::cache;
 use crate::support::clients::wait_tcp;
@@ -23,12 +23,12 @@ use crate::support::harness::{Harness, Timings, dir_size, newest_spec, newest_ve
 use crate::support::{ports, proc};
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn timings_and_sizes_are_reported() {
     super::require_e2e();
 
     for engine in [EngineKey::Postgresql, EngineKey::Valkey] {
-        let harness = Harness::new(&format!("dblocal-e2e-numbers-{}-", engine.as_str()));
+        let harness = Harness::new(&format!("localith-e2e-numbers-{}-", engine.as_str()));
         let version = newest_version(&harness.service, engine);
         // PostgreSQL: the runtime is materialised from the cached archive because
         // the production extractor rejects its hard links (`repro_hardlink`).
@@ -50,9 +50,9 @@ fn timings_and_sizes_are_reported() {
         super::expect_ok(&run, "create");
         timings.create_total = Some(created_at.elapsed());
 
-        let downloading = run.at_stage(dblocal_core::service::OperationStage::Downloading);
-        let initializing = run.at_stage(dblocal_core::service::OperationStage::Initializing);
-        let done = run.at_stage(dblocal_core::service::OperationStage::Done);
+        let downloading = run.at_stage(localith_core::service::OperationStage::Downloading);
+        let initializing = run.at_stage(localith_core::service::OperationStage::Initializing);
+        let done = run.at_stage(localith_core::service::OperationStage::Done);
         timings.download = match (downloading, initializing) {
             (Some(start), Some(end)) => Some(end.duration_since(start)),
             _ => None,
@@ -68,12 +68,12 @@ fn timings_and_sizes_are_reported() {
         );
 
         let id = harness.list_id(&name).expect("the created instance");
-        let instance_name = dblocal_core::model::InstanceName::new(&name).expect("name");
+        let instance_name = localith_core::model::InstanceName::new(&name).expect("name");
         let data_dir = harness.paths.data_dir(&instance_name);
         timings.empty_data_bytes = dir_size(&data_dir);
         timings.runtime_bytes = harness
             .paths
-            .runtime_dir(engine, &version, dblocal_core::platform::Arch::current())
+            .runtime_dir(engine, &version, localith_core::platform::Arch::current())
             .map(|path| dir_size(&path))
             .unwrap_or(0);
 

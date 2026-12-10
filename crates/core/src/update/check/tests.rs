@@ -35,19 +35,19 @@ fn asset(name: &str, url: &str) -> GhAsset {
 }
 
 fn linux_options() -> UpdateCheckOptions {
-    UpdateCheckOptions::for_repo("rezkycodes/dblocal").with_platform(Os::Linux, Arch::X86_64)
+    UpdateCheckOptions::for_repo("rezkycodes/localith").with_platform(Os::Linux, Arch::X86_64)
 }
 
 fn sample_release_json(tag: &str) -> String {
     let ver = tag.strip_prefix('v').unwrap_or(tag);
-    let asset_name = format!("dblocal-{ver}-linux-x86_64.tar.gz");
+    let asset_name = format!("localith-{ver}-linux-x86_64.tar.gz");
     serde_json::json!([{
         "tag_name": tag,
         "draft": false,
         "prerelease": false,
         "body": "Hello",
         "assets": [
-            {"name": asset_name, "browser_download_url": format!("https://github.com/a/b/releases/download/{tag}/dblocal-{ver}-linux-x86_64.tar.gz"), "size": 100},
+            {"name": asset_name, "browser_download_url": format!("https://github.com/a/b/releases/download/{tag}/localith-{ver}-linux-x86_64.tar.gz"), "size": 100},
             {"name":"checksums.txt","browser_download_url": format!("https://github.com/a/b/releases/download/{tag}/checksums.txt"), "size": 10}
         ]
     }]).to_string()
@@ -81,7 +81,7 @@ async fn check_returns_available_for_newer_release() {
     match result {
         UpdateCheck::Available(u) => {
             assert_eq!(u.version(), &Version::parse("1.1.0").unwrap());
-            assert_eq!(u.asset().name(), "dblocal-1.1.0-linux-x86_64.tar.gz");
+            assert_eq!(u.asset().name(), "localith-1.1.0-linux-x86_64.tar.gz");
             assert_eq!(u.checksums_asset().name(), "checksums.txt");
         }
         _ => panic!("expected available"),
@@ -97,7 +97,7 @@ async fn check_ignores_draft_and_prerelease_by_default() {
             "prerelease": false,
             "body":"draft",
             "assets":[
-                {"name":"dblocal-2.0.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v2/dblocal-2.0.0-linux-x86_64.tar.gz","size":1},
+                {"name":"localith-2.0.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v2/localith-2.0.0-linux-x86_64.tar.gz","size":1},
                 {"name":"checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/v2/checksums.txt","size":1}
             ]
         },
@@ -107,7 +107,7 @@ async fn check_ignores_draft_and_prerelease_by_default() {
             "prerelease": true,
             "body":"rc",
             "assets":[
-                {"name":"dblocal-1.5.0-rc.1-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.5/dblocal-1.5.0-rc.1-linux-x86_64.tar.gz","size":1},
+                {"name":"localith-1.5.0-rc.1-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.5/localith-1.5.0-rc.1-linux-x86_64.tar.gz","size":1},
                 {"name":"checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/v1.5/checksums.txt","size":1}
             ]
         },
@@ -117,7 +117,7 @@ async fn check_ignores_draft_and_prerelease_by_default() {
             "prerelease": false,
             "body":"rc-marked-stable",
             "assets":[
-                {"name":"dblocal-1.4.0-rc.1-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.4/dblocal-1.4.0-rc.1-linux-x86_64.tar.gz","size":1},
+                {"name":"localith-1.4.0-rc.1-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.4/localith-1.4.0-rc.1-linux-x86_64.tar.gz","size":1},
                 {"name":"checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/v1.4/checksums.txt","size":1}
             ]
         },
@@ -127,7 +127,7 @@ async fn check_ignores_draft_and_prerelease_by_default() {
             "prerelease": false,
             "body":"stable",
             "assets":[
-                {"name":"dblocal-1.1.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/dblocal-1.1.0-linux-x86_64.tar.gz","size":1},
+                {"name":"localith-1.1.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/localith-1.1.0-linux-x86_64.tar.gz","size":1},
                 {"name":"checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/v1.1/checksums.txt","size":1}
             ]
         }
@@ -154,7 +154,7 @@ async fn check_includes_prerelease_when_preview_channel() {
         "prerelease": true,
         "body":"rc",
         "assets":[
-            {"name":"dblocal-1.5.0-rc.1-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.5/dblocal-1.5.0-rc.1-linux-x86_64.tar.gz","size":1},
+            {"name":"localith-1.5.0-rc.1-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.5/localith-1.5.0-rc.1-linux-x86_64.tar.gz","size":1},
             {"name":"checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/v1.5/checksums.txt","size":1}
         ]
     }]).to_string();
@@ -269,11 +269,11 @@ fn releases_url_rejects_bad_repo() {
 fn select_platform_asset_picks_appimage_over_tarball() {
     let assets = vec![
         asset(
-            "dblocal-1.1.0-linux-x86_64.tar.gz",
+            "localith-1.1.0-linux-x86_64.tar.gz",
             "https://example.com/a.tar.gz",
         ),
         asset(
-            "dblocal-1.1.0-linux-x86_64.AppImage",
+            "localith-1.1.0-linux-x86_64.AppImage",
             "https://example.com/a.AppImage",
         ),
         asset("checksums.txt", "https://example.com/checksums.txt"),
@@ -367,7 +367,7 @@ async fn check_returns_up_to_date_when_no_matching_platform_asset() {
         "prerelease": false,
         "body": "notes",
         "assets": [
-            {"name":"dblocal-windows-x86_64.zip","browser_download_url":"https://github.com/a/b/releases/download/v1.1/dblocal-windows-x86_64.zip","size":1},
+            {"name":"localith-windows-x86_64.zip","browser_download_url":"https://github.com/a/b/releases/download/v1.1/localith-windows-x86_64.zip","size":1},
             {"name":"checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/v1.1/checksums.txt","size":1}
         ]
     }]).to_string();
@@ -390,7 +390,7 @@ async fn check_skips_release_when_no_checksums() {
         "prerelease": false,
         "body": "notes",
         "assets": [
-            {"name":"dblocal-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/dblocal-linux-x86_64.tar.gz","size":1}
+            {"name":"localith-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/localith-linux-x86_64.tar.gz","size":1}
         ]
     }]).to_string();
     let fetcher = MockFetcher::new(vec![Ok(FetchResponse::new(200, json.into_bytes()))]);
@@ -425,36 +425,36 @@ fn validate_asset_name_rejects_control_and_slashes() {
 #[test]
 fn classify_install_asset_covers_all_platforms() {
     assert_eq!(
-        classify_install_asset("dblocal-linux-x86_64.AppImage", Os::Linux),
+        classify_install_asset("localith-linux-x86_64.AppImage", Os::Linux),
         Some(UpdateAssetKind::AppImage)
     );
     assert_eq!(
-        classify_install_asset("dblocal-linux-x86_64.tgz", Os::Linux),
+        classify_install_asset("localith-linux-x86_64.tgz", Os::Linux),
         Some(UpdateAssetKind::TarGz)
     );
-    assert_eq!(classify_install_asset("dblocal.exe", Os::Linux), None);
+    assert_eq!(classify_install_asset("localith.exe", Os::Linux), None);
     assert_eq!(
-        classify_install_asset("dblocal-windows-x86_64.zip", Os::Windows),
+        classify_install_asset("localith-windows-x86_64.zip", Os::Windows),
         Some(UpdateAssetKind::Zip)
     );
     assert_eq!(
-        classify_install_asset("dblocal-windows-x86_64.msi", Os::Windows),
+        classify_install_asset("localith-windows-x86_64.msi", Os::Windows),
         Some(UpdateAssetKind::Msi)
     );
     assert_eq!(
-        classify_install_asset("dblocal-windows-x86_64.tar.gz", Os::Windows),
+        classify_install_asset("localith-windows-x86_64.tar.gz", Os::Windows),
         None
     );
     assert_eq!(
-        classify_install_asset("dblocal-macos-universal.dmg", Os::Macos),
+        classify_install_asset("localith-macos-universal.dmg", Os::Macos),
         Some(UpdateAssetKind::Dmg)
     );
     assert_eq!(
-        classify_install_asset("dblocal-macos-universal.tar.gz", Os::Macos),
+        classify_install_asset("localith-macos-universal.tar.gz", Os::Macos),
         Some(UpdateAssetKind::TarGz)
     );
     assert_eq!(
-        classify_install_asset("dblocal-macos-universal.zip", Os::Macos),
+        classify_install_asset("localith-macos-universal.zip", Os::Macos),
         None
     );
 }
@@ -506,7 +506,7 @@ async fn check_skips_release_with_unsafe_checksums_name() {
         "prerelease": false,
         "body": "notes",
         "assets": [
-            {"name":"dblocal-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/a.tar.gz","size":1},
+            {"name":"localith-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/a.tar.gz","size":1},
             {"name":"../checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/v1.1/checksums.txt","size":1}
         ]
     }]).to_string();

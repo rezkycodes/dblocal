@@ -1,6 +1,6 @@
 //! Post-crash reconciliation, as pure logic over a process table.
 //!
-//! `F-INS-04`: engines outlive DBLocal and the operating system may recycle a
+//! `F-INS-04`: engines outlive Localith and the operating system may recycle a
 //! PID between launches. Reconciliation therefore never trusts a stored PID on
 //! its own; it asks the [`ProcessProbe`] to re-validate every identity and maps
 //! the answer onto the state machine (`InstanceEvent::ReconciledAbsent` or
@@ -38,7 +38,7 @@ impl ReconcileRecord {
         &self.id
     }
 
-    /// The identity DBLocal recorded when the process was spawned.
+    /// The identity Localith recorded when the process was spawned.
     pub const fn identity(&self) -> Option<&ProcessIdentity> {
         match &self.identity {
             Some(identity) => Some(identity),

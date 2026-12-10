@@ -5,8 +5,8 @@
 //! two buttons run or cancel it. It follows the delete-dialog shape and uses the
 //! same overlay, focus-trap, theme tokens and button styles.
 
-use dblocal_core::model::Runtime;
-use dblocal_core::strings;
+use localith_core::model::Runtime;
+use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::label::Label;
@@ -116,7 +116,7 @@ pub(super) fn target_runtime(workspace: &Workspace) -> Option<Runtime> {
 
 #[cfg(test)]
 mod tests {
-    use dblocal_core::strings;
+    use localith_core::strings;
 
     /// The dialog has one title, naming the runtime, and the explanatory line
     /// says something else: what goes, what blocks it, that it comes back.

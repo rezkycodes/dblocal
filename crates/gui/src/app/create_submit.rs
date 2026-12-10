@@ -6,10 +6,10 @@
 //! the strings here, which is what makes the whole path testable without a
 //! window.
 
-use dblocal_core::catalog::VersionFilter;
-use dblocal_core::model::{AuthMode, EngineKey, InstanceSpec, Port};
-use dblocal_core::service::DblService;
-use dblocal_core::strings;
+use localith_core::catalog::VersionFilter;
+use localith_core::model::{AuthMode, EngineKey, InstanceSpec, Port};
+use localith_core::service::DblService;
+use localith_core::strings;
 
 use super::state::ActiveDownload;
 use crate::format;
@@ -88,7 +88,7 @@ pub enum SubmitError {
     /// A field-level validation failure with its user message.
     Invalid(String),
     /// The service rejected the spec or the operation.
-    Service(dblocal_core::DblError),
+    Service(localith_core::DblError),
 }
 
 impl SubmitError {
@@ -105,7 +105,7 @@ impl SubmitError {
 #[derive(Debug, Clone)]
 pub struct Submitted {
     /// The operation the service started.
-    pub operation: dblocal_core::service::OperationId,
+    pub operation: localith_core::service::OperationId,
     /// The download row the status bar should track.
     pub download: ActiveDownload,
 }
@@ -118,7 +118,7 @@ pub struct Submitted {
 pub fn submit(
     service: &dyn DblService,
     draft: &CreateDraft,
-    instances: &[dblocal_core::service::InstanceView],
+    instances: &[localith_core::service::InstanceView],
 ) -> Result<Submitted, SubmitError> {
     let validation = format::validate_form(&draft.name, &draft.port_text, instances);
     if !validation.is_valid() {
@@ -140,7 +140,7 @@ pub fn submit(
     let download = ActiveDownload {
         operation: operation.clone(),
         title: format!("{} {}", draft.engine.display_name(), draft.version),
-        progress: dblocal_core::model::DownloadProgress::new(0, 1, 0, None),
+        progress: localith_core::model::DownloadProgress::new(0, 1, 0, None),
     };
     Ok(Submitted {
         operation,
@@ -168,7 +168,7 @@ fn parse_port(text: &str) -> Result<Option<Port>, SubmitError> {
 
 fn build_spec(draft: &CreateDraft, port: Option<Port>) -> Result<InstanceSpec, SubmitError> {
     let name =
-        dblocal_core::model::InstanceName::new(draft.name.clone()).map_err(SubmitError::Service)?;
+        localith_core::model::InstanceName::new(draft.name.clone()).map_err(SubmitError::Service)?;
     let spec = InstanceSpec::new(name, draft.engine, draft.version.clone(), port, draft.auth)
         .map_err(SubmitError::Service)?;
     Ok(spec.with_console_enabled(draft.console_enabled))
@@ -178,7 +178,7 @@ fn build_spec(draft: &CreateDraft, port: Option<Port>) -> Result<InstanceSpec, S
 mod tests {
     use std::sync::Arc;
 
-    use dblocal_core::service::{DblService, mock::MockService};
+    use localith_core::service::{DblService, mock::MockService};
 
     use super::*;
 
@@ -219,14 +219,14 @@ mod tests {
         let service = service();
         service.seed_instance(
             InstanceSpec::new(
-                dblocal_core::model::InstanceName::new("taken").expect("name"),
+                localith_core::model::InstanceName::new("taken").expect("name"),
                 EngineKey::Postgresql,
                 "17.4",
                 Some(Port::new(5432).expect("port")),
                 AuthMode::Password,
             )
             .expect("spec"),
-            dblocal_core::model::InstanceStatus::Stopped,
+            localith_core::model::InstanceStatus::Stopped,
         );
         let instances = service.list_instances().expect("list");
         let mut draft = draft("fresh-name");
@@ -256,14 +256,14 @@ mod tests {
         let service = service();
         let _id = service.seed_instance(
             InstanceSpec::new(
-                dblocal_core::model::InstanceName::new("dup-name").expect("name"),
+                localith_core::model::InstanceName::new("dup-name").expect("name"),
                 EngineKey::Valkey,
                 "8.1.0",
                 Some(Port::new(6379).expect("port")),
                 AuthMode::None,
             )
             .expect("spec"),
-            dblocal_core::model::InstanceStatus::Stopped,
+            localith_core::model::InstanceStatus::Stopped,
         );
         // A stale instance list omits the duplicate, so the pre-check passes and
         // `validate_spec` is the one that rejects it.

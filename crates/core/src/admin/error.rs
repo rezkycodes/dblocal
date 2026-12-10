@@ -1,4 +1,4 @@
-//! Typed admin failures with stable `DBL-81xx` codes.
+//! Typed admin failures with stable `LTH-81xx` codes.
 //!
 //! Every [`AdminError`] is convertible to the public
 //! [`crate::service::UserFacingError`]. No variant carries a free-form string,
@@ -16,52 +16,52 @@ use super::messages;
 pub const CODE_RANGE: std::ops::RangeInclusive<u16> = 8100..=8199;
 
 /// Code for [`AdminError::Connect`].
-pub const CODE_CONNECT: &str = "DBL-8100";
+pub const CODE_CONNECT: &str = "LTH-8100";
 /// Code for [`AdminError::InvalidIdentifier`].
-pub const CODE_INVALID_IDENTIFIER: &str = "DBL-8101";
+pub const CODE_INVALID_IDENTIFIER: &str = "LTH-8101";
 /// Code for [`AdminError::NonLoopbackHost`].
-pub const CODE_NON_LOOPBACK: &str = "DBL-8102";
+pub const CODE_NON_LOOPBACK: &str = "LTH-8102";
 /// Code for [`AdminError::InvalidTarget`].
-pub const CODE_INVALID_TARGET: &str = "DBL-8103";
+pub const CODE_INVALID_TARGET: &str = "LTH-8103";
 /// Code for [`AdminError::DatabaseExists`] and
 /// [`AdminError::DatabaseExistsOtherCase`].
-pub const CODE_DATABASE_EXISTS: &str = "DBL-8104";
+pub const CODE_DATABASE_EXISTS: &str = "LTH-8104";
 /// Code for [`AdminError::DatabaseNotFound`].
-pub const CODE_DATABASE_NOT_FOUND: &str = "DBL-8105";
+pub const CODE_DATABASE_NOT_FOUND: &str = "LTH-8105";
 /// Code for [`AdminError::DatabaseInUse`].
-pub const CODE_DATABASE_IN_USE: &str = "DBL-8106";
+pub const CODE_DATABASE_IN_USE: &str = "LTH-8106";
 /// Code for [`AdminError::UserExists`].
-pub const CODE_USER_EXISTS: &str = "DBL-8107";
+pub const CODE_USER_EXISTS: &str = "LTH-8107";
 /// Code for [`AdminError::UserNotFound`].
-pub const CODE_USER_NOT_FOUND: &str = "DBL-8108";
+pub const CODE_USER_NOT_FOUND: &str = "LTH-8108";
 /// Code for [`AdminError::InsufficientPrivilege`].
-pub const CODE_INSUFFICIENT_PRIVILEGE: &str = "DBL-8109";
+pub const CODE_INSUFFICIENT_PRIVILEGE: &str = "LTH-8109";
 /// Code for [`AdminError::QueryFailed`].
-pub const CODE_QUERY_FAILED: &str = "DBL-8110";
+pub const CODE_QUERY_FAILED: &str = "LTH-8110";
 /// Code for [`AdminError::Unsupported`].
-pub const CODE_UNSUPPORTED: &str = "DBL-8111";
+pub const CODE_UNSUPPORTED: &str = "LTH-8111";
 /// Code for [`AdminError::PasswordVerify`].
-pub const CODE_PASSWORD_VERIFY: &str = "DBL-8112";
+pub const CODE_PASSWORD_VERIFY: &str = "LTH-8112";
 /// Code for [`AdminError::CredentialStore`].
-pub const CODE_CREDENTIAL_STORE: &str = "DBL-8113";
+pub const CODE_CREDENTIAL_STORE: &str = "LTH-8113";
 /// Code for [`AdminError::RollbackFailed`].
-pub const CODE_ROLLBACK: &str = "DBL-8114";
+pub const CODE_ROLLBACK: &str = "LTH-8114";
 /// Code for [`AdminError::PasswordGenerate`].
-pub const CODE_PASSWORD_GENERATE: &str = "DBL-8115";
+pub const CODE_PASSWORD_GENERATE: &str = "LTH-8115";
 /// Code for [`AdminError::AuthFailed`].
-pub const CODE_AUTH_FAILED: &str = "DBL-8116";
+pub const CODE_AUTH_FAILED: &str = "LTH-8116";
 /// Code for [`AdminError::NoPassword`].
 ///
 /// Distinct from [`CODE_UNSUPPORTED`]: the engine is PostgreSQL (supported), but
 /// this instance was created without a password, so there is no credential to
 /// authenticate an admin session with. The fix is a different instance, not a
 /// later engine adapter.
-pub const CODE_NO_PASSWORD: &str = "DBL-8117";
+pub const CODE_NO_PASSWORD: &str = "LTH-8117";
 /// Code for [`AdminError::SystemSchema`].
 ///
 /// Each engine owns some databases ([`SchemaOwner`]); admin must never drop or
 /// manage them.
-pub const CODE_SYSTEM_SCHEMA: &str = "DBL-8118";
+pub const CODE_SYSTEM_SCHEMA: &str = "LTH-8118";
 
 /// Why an identifier was rejected. Static: it never echoes the rejected value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,7 +204,7 @@ pub enum AdminError {
 }
 
 impl AdminError {
-    /// Stable, searchable code inside `DBL-8100..=8199`.
+    /// Stable, searchable code inside `LTH-8100..=8199`.
     pub fn code(&self) -> &'static str {
         match self {
             Self::Connect => CODE_CONNECT,
@@ -352,7 +352,7 @@ mod tests {
     }
 
     fn code_number(code: &str) -> Option<u16> {
-        let digits = code.strip_prefix("DBL-")?;
+        let digits = code.strip_prefix("LTH-")?;
         if digits.len() != 4 {
             return None;
         }
@@ -368,7 +368,7 @@ mod tests {
             let number = code_number(code).unwrap_or_else(|| panic!("malformed code {code}"));
             assert!(
                 CODE_RANGE.contains(&number),
-                "{code} is outside DBL-8100..=8199"
+                "{code} is outside LTH-8100..=8199"
             );
             let label = err.label();
             if let Some(previous) = per_variant.insert(label, code) {
@@ -448,7 +448,7 @@ mod tests {
             let message = err.user_message();
             assert!(!message.is_empty(), "{} has an empty message", err.code());
             assert!(
-                !message.contains("DBL-"),
+                !message.contains("LTH-"),
                 "the message must not repeat the code"
             );
         }
@@ -457,7 +457,7 @@ mod tests {
     #[test]
     fn display_and_debug_are_stable() {
         let err = AdminError::DatabaseInUse;
-        assert_eq!(err.to_string(), "DBL-8106 (database in use)");
+        assert_eq!(err.to_string(), "LTH-8106 (database in use)");
         assert!(format!("{err:?}").contains("DatabaseInUse"));
     }
 

@@ -106,7 +106,7 @@ impl NewInstanceForm {
         let port: u16 = match self.port.read(cx).value().trim().parse() {
             Ok(p) if p >= 1024 => p,
             Ok(_) => {
-                self.error = Some("Ports below 1024 need privileges; DBLocal never asks for sudo.".into());
+                self.error = Some("Ports below 1024 need privileges; Localith never asks for sudo.".into());
                 cx.notify();
                 return;
             }
@@ -117,7 +117,7 @@ impl NewInstanceForm {
             }
         };
         if self.taken_ports.iter().any(|(_, p)| *p == port) {
-            self.error = Some(format!("Port {port} is already allocated to another DBLocal instance.").into());
+            self.error = Some(format!("Port {port} is already allocated to another Localith instance.").into());
             cx.notify();
             return;
         }

@@ -11,8 +11,8 @@
 use std::io::Write;
 use std::sync::Arc;
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::DblService;
+use localith_core::model::InstanceStatus;
+use localith_core::service::DblService;
 use gpui_kit::{BorrowAppContext as _, TestAppContext};
 use tracing_subscriber::fmt::MakeWriter;
 
@@ -30,7 +30,7 @@ impl TrayBackend for AvailableTray {
     fn refresh(
         &mut self,
         _model: &TrayMenuModel,
-        _views: &[dblocal_core::service::InstanceView],
+        _views: &[localith_core::service::InstanceView],
     ) -> bool {
         true
     }
@@ -61,7 +61,7 @@ impl<'a> MakeWriter<'a> for LogBuf {
 
 fn setup_tray_app(
     cx: &mut TestAppContext,
-    views: Vec<dblocal_core::service::InstanceView>,
+    views: Vec<localith_core::service::InstanceView>,
 ) -> Arc<CountingService> {
     cx.update(gpui_kit::init);
     cx.update(crate::theme::init);
@@ -196,7 +196,7 @@ fn tray_quit_after_window_remove_with_running_instance_opens_confirming_window(
     );
 }
 
-/// Window open -> close to tray (`window.remove_window`) -> tray "Open DBLocal"
+/// Window open -> close to tray (`window.remove_window`) -> tray "Open Localith"
 /// must open a new window instead of silently ignoring a stale WindowHandle.
 #[gpui_kit::test]
 fn tray_open_after_window_remove_opens_a_fresh_window(cx: &mut TestAppContext) {

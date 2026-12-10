@@ -3,8 +3,8 @@
 //! showed — active downloads with their popover, the offline/stale banner and
 //! the tray-unavailable note (D-25 prototype).
 
-use dblocal_core::model::CatalogStatus;
-use dblocal_core::strings;
+use localith_core::model::CatalogStatus;
+use localith_core::strings;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
@@ -133,11 +133,11 @@ fn count_pill(count: usize, label: &str, theme: &Theme, danger: bool) -> impl In
         theme.muted_foreground
     };
     let status = if danger {
-        dblocal_core::model::InstanceStatus::Failed
+        localith_core::model::InstanceStatus::Failed
     } else if label == strings::UI_RUNNING {
-        dblocal_core::model::InstanceStatus::Running
+        localith_core::model::InstanceStatus::Running
     } else {
-        dblocal_core::model::InstanceStatus::Stopped
+        localith_core::model::InstanceStatus::Stopped
     };
     h_flex()
         .gap_1p5()
@@ -177,7 +177,7 @@ fn downloads_popover(
             .iter()
             .map(|download| {
                 format::download_row(
-                    dblocal_core::model::EngineKey::Postgresql,
+                    localith_core::model::EngineKey::Postgresql,
                     "",
                     download.progress.bytes_done,
                     download.progress.bytes_total,
@@ -194,7 +194,7 @@ fn downloads_popover(
         .iter()
         .map(|download| {
             let row = format::download_row(
-                dblocal_core::model::EngineKey::Postgresql,
+                localith_core::model::EngineKey::Postgresql,
                 "",
                 download.progress.bytes_done,
                 download.progress.bytes_total,

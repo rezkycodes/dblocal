@@ -11,7 +11,7 @@ use std::time::Duration;
 use sha2::{Digest, Sha256};
 
 /// Polite User-Agent with no personal or machine details.
-pub const USER_AGENT: &str = "dblocal-catalog-generator";
+pub const USER_AGENT: &str = "localith-catalog-generator";
 /// Maximum HTTPS redirect hops.
 pub const MAX_REDIRECTS: usize = 5;
 /// Maximum retry attempts for transient HTTP errors.

@@ -7,7 +7,7 @@
 //! Run:
 //!
 //! ```sh
-//! DBLOCAL_E2E=1 cargo test -p dblocal-core --test service_e2e -- --ignored \
+//! LOCALITH_E2E=1 cargo test -p localith-core --test service_e2e -- --ignored \
 //!   --nocapture repro::change_port
 //! ```
 
@@ -15,19 +15,19 @@
 
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceName, InstanceStatus, Port};
-use dblocal_core::service::DblService;
+use localith_core::model::{DeleteMode, EngineKey, InstanceName, InstanceStatus, Port};
+use localith_core::service::DblService;
 
 use crate::support::cache;
 use crate::support::harness::{self, newest_spec, newest_version};
 use crate::support::{ports, proc};
 
 #[test]
-#[ignore = "e2e: run with DBLOCAL_E2E=1 cargo test --test service_e2e -- --ignored repro::change_port"]
+#[ignore = "e2e: run with LOCALITH_E2E=1 cargo test --test service_e2e -- --ignored repro::change_port"]
 fn repro_change_port_reconfigures_the_engine() {
     super::require_e2e();
 
-    let harness = harness::Harness::new("dblocal-e2e-changeport-");
+    let harness = harness::Harness::new("localith-e2e-changeport-");
     let version = newest_version(&harness.service, EngineKey::Postgresql);
     assert!(
         cache::extract_archive_to_runtime(
@@ -36,7 +36,7 @@ fn repro_change_port_reconfigures_the_engine() {
             &version,
             "postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz",
         ),
-        "this reproduction needs the PostgreSQL archive cached in ~/.cache/dblocal-dev"
+        "this reproduction needs the PostgreSQL archive cached in ~/.cache/localith-dev"
     );
 
     let original = ports::reserve();

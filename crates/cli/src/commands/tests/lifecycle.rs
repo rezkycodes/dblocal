@@ -118,7 +118,7 @@ fn create_unknown_engine_is_bad_arguments() {
         false,
     );
     assert_eq!(code, EXIT_BAD_ARGS);
-    assert!(err.contains("DBL-1001"));
+    assert!(err.contains("LTH-1001"));
     assert!(svc.list_instances().unwrap().is_empty());
 }
 
@@ -156,14 +156,14 @@ fn create_bad_name_and_port_are_bad_arguments() {
 #[test]
 fn create_valkey_on_windows_is_unsupported_and_creates_nothing() {
     // D-26: no Valkey build for Windows, so `create valkey` must report
-    // `DBL-6001` on the platform it is refused on, not fail with a network or
+    // `LTH-6001` on the platform it is refused on, not fail with a network or
     // download error and not leave a row. Simulated on Linux via the mock's
     // platform seam so this runs here too.
     let svc = MockService::with_config(
-        dblocal_core::service::mock::MockConfig::deterministic().with_platform(
-            dblocal_core::platform::Platform::new(
-                dblocal_core::platform::Os::Windows,
-                dblocal_core::platform::Arch::X86_64,
+        localith_core::service::mock::MockConfig::deterministic().with_platform(
+            localith_core::platform::Platform::new(
+                localith_core::platform::Os::Windows,
+                localith_core::platform::Arch::X86_64,
             ),
         ),
     );
@@ -180,7 +180,7 @@ fn create_valkey_on_windows_is_unsupported_and_creates_nothing() {
         false,
     );
     assert_eq!(code, EXIT_BAD_ARGS, "stderr: {err}");
-    assert!(err.contains("DBL-6001"), "stderr: {err}");
+    assert!(err.contains("LTH-6001"), "stderr: {err}");
     assert!(out.is_empty(), "no URI on stdout: {out}");
     assert!(svc.list_instances().unwrap().is_empty(), "no row left");
 }
@@ -188,10 +188,10 @@ fn create_valkey_on_windows_is_unsupported_and_creates_nothing() {
 #[test]
 fn create_redis_on_windows_is_unsupported_and_creates_nothing() {
     let svc = MockService::with_config(
-        dblocal_core::service::mock::MockConfig::deterministic().with_platform(
-            dblocal_core::platform::Platform::new(
-                dblocal_core::platform::Os::Windows,
-                dblocal_core::platform::Arch::X86_64,
+        localith_core::service::mock::MockConfig::deterministic().with_platform(
+            localith_core::platform::Platform::new(
+                localith_core::platform::Os::Windows,
+                localith_core::platform::Arch::X86_64,
             ),
         ),
     );
@@ -208,7 +208,7 @@ fn create_redis_on_windows_is_unsupported_and_creates_nothing() {
         false,
     );
     assert_eq!(code, EXIT_BAD_ARGS, "stderr: {err}");
-    assert!(err.contains("DBL-6001"), "stderr: {err}");
+    assert!(err.contains("LTH-6001"), "stderr: {err}");
     assert!(out.is_empty(), "no URI on stdout: {out}");
     assert!(svc.list_instances().unwrap().is_empty(), "no row left");
 }
@@ -297,7 +297,7 @@ fn create_duplicate_name_is_bad_arguments() {
         false,
     );
     assert_eq!(code, EXIT_BAD_ARGS);
-    assert!(err.contains("DBL-1003"));
+    assert!(err.contains("LTH-1003"));
 }
 
 #[test]
@@ -355,7 +355,7 @@ fn start_failure_with_an_unknown_diagnosis_prints_no_diagnosis_line() {
         spec("broken", EngineKey::Valkey, "8.1.0", 6379),
         InstanceStatus::Stopped,
     );
-    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::StartTimeout);
+    svc.push_failure(localith_core::service::mock::ScriptedFailure::StartTimeout);
     let (code, _o, err) = run_cmd(
         &svc,
         &Command::Start {
@@ -365,7 +365,7 @@ fn start_failure_with_an_unknown_diagnosis_prints_no_diagnosis_line() {
         false,
     );
     assert_eq!(code, 4, "stderr: {err}");
-    assert!(err.contains("DBL-4001"), "stderr: {err}");
+    assert!(err.contains("LTH-4001"), "stderr: {err}");
     assert!(
         !err.contains("diagnosis:"),
         "an unknown diagnosis must not print a line: {err}"
@@ -380,7 +380,7 @@ fn start_failure_reports_a_known_diagnosis_and_exits_4() {
         spec("conflict", EngineKey::Valkey, "8.1.0", 6379),
         InstanceStatus::Stopped,
     );
-    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::PortInUse { port: 6379 });
+    svc.push_failure(localith_core::service::mock::ScriptedFailure::PortInUse { port: 6379 });
     let (code, _o, err) = run_cmd(
         &svc,
         &Command::Start {
@@ -452,7 +452,7 @@ fn uri_missing_instance_is_exit_3() {
     );
     assert_eq!(code, EXIT_NOT_FOUND);
     assert!(out.is_empty(), "a missing instance prints no URI: {out}");
-    assert!(err.contains("DBL-1002"), "err: {err}");
+    assert!(err.contains("LTH-1002"), "err: {err}");
 }
 
 #[test]
@@ -499,7 +499,7 @@ fn interactive_delete_requires_the_exact_name() {
         wrong,
     );
     assert_eq!(code, EXIT_BAD_ARGS);
-    assert!(err.contains("DBL-1001"));
+    assert!(err.contains("LTH-1001"));
     assert_eq!(
         svc.list_instances().unwrap().len(),
         1,
@@ -551,7 +551,7 @@ fn start_failure_without_diagnosis_reports_the_code() {
         spec("portless", EngineKey::Postgresql, "17.4", 5432),
         InstanceStatus::Stopped,
     );
-    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::PortInUse { port: 5432 });
+    svc.push_failure(localith_core::service::mock::ScriptedFailure::PortInUse { port: 5432 });
     let (code, _o, err) = run_cmd(
         &svc,
         &Command::Start {
@@ -561,7 +561,7 @@ fn start_failure_without_diagnosis_reports_the_code() {
         false,
     );
     assert_ne!(code, EXIT_OK);
-    assert!(err.contains("DBL-1005"), "stderr: {err}");
+    assert!(err.contains("LTH-1005"), "stderr: {err}");
 }
 
 #[test]
@@ -590,7 +590,7 @@ fn logs_follow_returns_when_the_instance_disappears() {
         crate::commands::logs::run(&mut ctx, "gone", true, 10)
     });
     std::thread::sleep(std::time::Duration::from_millis(200));
-    svc.delete_instance(&id, dblocal_core::model::DeleteMode::PurgeData)
+    svc.delete_instance(&id, localith_core::model::DeleteMode::PurgeData)
         .expect("delete accepted");
     let code = follower.join().expect("follower thread");
     assert_eq!(code, EXIT_OK);
@@ -599,7 +599,7 @@ fn logs_follow_returns_when_the_instance_disappears() {
 #[test]
 fn create_port_in_use_exits_bad_arguments() {
     let svc = MockService::deterministic();
-    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::PortInUse { port: 5432 });
+    svc.push_failure(localith_core::service::mock::ScriptedFailure::PortInUse { port: 5432 });
     let (code, _o, err) = run_cmd(
         &svc,
         &Command::Create {
@@ -613,13 +613,13 @@ fn create_port_in_use_exits_bad_arguments() {
         false,
     );
     assert_eq!(code, EXIT_BAD_ARGS, "stderr: {err}");
-    assert!(err.contains("DBL-1005"));
+    assert!(err.contains("LTH-1005"));
 }
 
 #[test]
 fn create_download_failure_is_general_and_rolls_back() {
     let svc = MockService::deterministic();
-    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::DownloadFailed);
+    svc.push_failure(localith_core::service::mock::ScriptedFailure::DownloadFailed);
     let (code, _o, err) = run_cmd(
         &svc,
         &Command::Create {
@@ -633,13 +633,13 @@ fn create_download_failure_is_general_and_rolls_back() {
         false,
     );
     assert_eq!(code, EXIT_GENERAL, "stderr: {err}");
-    assert!(err.contains("DBL-3002"), "stderr: {err}");
+    assert!(err.contains("LTH-3002"), "stderr: {err}");
 }
 
 #[test]
 fn create_rolled_back_exits_engine_failed() {
     let svc = MockService::deterministic();
-    svc.push_failure(dblocal_core::service::mock::ScriptedFailure::CreateRolledBack);
+    svc.push_failure(localith_core::service::mock::ScriptedFailure::CreateRolledBack);
     let (code, _o, err) = run_cmd(
         &svc,
         &Command::Create {
@@ -653,7 +653,7 @@ fn create_rolled_back_exits_engine_failed() {
         false,
     );
     assert_eq!(code, 4, "stderr: {err}");
-    assert!(err.contains("DBL-4001"), "stderr: {err}");
+    assert!(err.contains("LTH-4001"), "stderr: {err}");
     assert!(svc.list_instances().unwrap().is_empty());
 }
 
@@ -747,7 +747,7 @@ fn rustfs_create_start_stop_status_and_uri_with_and_without_console() {
         .find(|v| v.name == "s3-ui")
         .expect("s3-ui");
     assert_eq!(
-        with_ui.extra_port.map(dblocal_core::model::Port::get),
+        with_ui.extra_port.map(localith_core::model::Port::get),
         Some(9001)
     );
 

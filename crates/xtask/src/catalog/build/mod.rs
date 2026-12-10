@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::SystemTime;
 
-use dblocal_core::catalog::{CatalogArtifact, CatalogDocument, CatalogVersion, validate_document};
+use localith_core::catalog::{CatalogArtifact, CatalogDocument, CatalogVersion, validate_document};
 
 #[cfg(test)]
 use super::sources::find_tracked;
@@ -10,7 +10,7 @@ use super::sources::{
     TrackedVersion, WAVE_ONE_VARIANTS, assemble, mariadb_api_url, mysql_builds_for,
 };
 use super::validate::{COMPAT_V2_SCHEMA_VERSION, validate_any_schema};
-use dblocal_core::model::EngineKey;
+use localith_core::model::EngineKey;
 
 /// Which engines to fetch from upstream.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -421,7 +421,7 @@ fn write_atomic(path: &Path, document: &CatalogDocument) -> Result<(), std::io::
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dblocal_core::model::VersionStatus;
+    use localith_core::model::VersionStatus;
     use serde_json::Value;
     use std::collections::BTreeMap;
     use std::time::Duration;
@@ -668,7 +668,7 @@ mod tests {
         let text = std::fs::read_to_string(&output).expect("read back");
         assert!(text.ends_with('\n'), "missing trailing newline");
         let document: CatalogDocument = serde_json::from_str(&text).expect("parse");
-        dblocal_core::catalog::validate_document(&document).expect("valid");
+        localith_core::catalog::validate_document(&document).expect("valid");
 
         // No temporary sibling is left behind.
         let siblings: Vec<String> = std::fs::read_dir(output.parent().expect("parent"))
@@ -757,7 +757,7 @@ mod tests {
             Some("2026-11-20T00:00:00Z".to_owned()),
         )
         .expect("build wave one");
-        dblocal_core::catalog::validate_document(&document).expect("valid");
+        localith_core::catalog::validate_document(&document).expect("valid");
         // 3 PostgreSQL lines + Valkey + 2 MariaDB + MySQL (one version, four
         // builds across OS/arch).
         assert_eq!(document.versions.len(), 7);
@@ -837,7 +837,7 @@ mod tests {
                 .collect(),
         };
         let document = build(&source, &selection, None).expect("build");
-        dblocal_core::catalog::validate_document(&document).expect("valid");
+        localith_core::catalog::validate_document(&document).expect("valid");
         assert!(document.versions.iter().any(|v| v.engine == "mariadb"));
         assert!(document.versions.iter().any(|v| v.engine == "mysql"));
 

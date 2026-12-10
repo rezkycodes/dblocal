@@ -1,10 +1,10 @@
 {
-  "name": "DBLocal",
-  "author": "DBLocal - GPL-3.0-only",
+  "name": "Localith",
+  "author": "Localith - GPL-3.0-only",
   "themes": [
     {
       "is_default": true,
-      "name": "DBLocal Dark",
+      "name": "Localith Dark",
       "mode": "dark",
       "font.size": 14,
       "radius": 5,

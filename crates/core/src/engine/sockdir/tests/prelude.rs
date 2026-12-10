@@ -69,6 +69,6 @@ pub(super) fn bind_socket(path: &Path) {
 pub(super) fn xdg_candidate(dir: &Path) -> (OsString, PathBuf) {
     let xdg = dir.join("xdg");
     fs::create_dir_all(&xdg).expect("xdg");
-    let fb = private(&xdg.join("dblocal"));
+    let fb = private(&xdg.join("localith"));
     (xdg.as_os_str().to_os_string(), fb)
 }

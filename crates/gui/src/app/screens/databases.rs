@@ -22,9 +22,9 @@
 //! connection error. An engine without a database/user model (Valkey) shows the
 //! typed message the service returns; the view never invents text.
 
-use dblocal_core::admin::PrivilegeLevel;
-use dblocal_core::service::InstanceView;
-use dblocal_core::strings;
+use localith_core::admin::PrivilegeLevel;
+use localith_core::service::InstanceView;
+use localith_core::strings;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
@@ -134,7 +134,7 @@ impl Workspace {
         let id_create = view.id.clone();
         // MongoDB creates a database by writing its first collection, so its
         // create row also offers a collection field (default `main`).
-        let is_mongodb = view.engine == dblocal_core::model::EngineKey::Mongodb;
+        let is_mongodb = view.engine == localith_core::model::EngineKey::Mongodb;
 
         let mut table = v_flex()
             .rounded(px(8.))
@@ -562,7 +562,7 @@ impl Workspace {
 
     /// The last card-level error, rendered under the tables when one is set.
     ///
-    /// The typed message is exactly what the service returned (`DBL-xxxx` plus
+    /// The typed message is exactly what the service returned (`LTH-xxxx` plus
     /// its sentence). "Reload" re-reads, so a transient failure
     /// (a server that stopped, a no-password instance) is recoverable without a
     /// restart, and a no-password or Valkey instance shows the service's own

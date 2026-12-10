@@ -47,7 +47,7 @@ pub fn config_file_name(engine: crate::model::EngineKey) -> &'static str {
     }
 }
 
-/// Whether DBLocal configures `engine` through a file.
+/// Whether Localith configures `engine` through a file.
 ///
 /// `mongod` is given command-line flags, and RustFS flags and environment
 /// variables, so MongoDB and RustFS have no file to show, open, edit or restore.

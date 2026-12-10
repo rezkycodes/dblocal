@@ -3,7 +3,7 @@
 //! Every step runs inside its own `BEGIN IMMEDIATE` transaction together with
 //! its `user_version` bump, and the version is re-read *inside* that
 //! transaction. Two processes opening the same fresh database at once (the GUI
-//! and the `dblocal` CLI, or two CLI calls from an install script) therefore
+//! and the `localith` CLI, or two CLI calls from an install script) therefore
 //! serialize on the write lock instead of both replaying `CREATE TABLE`: the
 //! loser sees the winner's committed version and skips the step.
 

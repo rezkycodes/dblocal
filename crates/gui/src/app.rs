@@ -123,11 +123,11 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
-use dblocal_core::admin::PrivilegeLevel;
-use dblocal_core::clients::DetectedClient;
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceId, Runtime};
-use dblocal_core::service::{CatalogView, DblService, InstanceView, UriFormat, UserFacingError};
-use dblocal_core::strings;
+use localith_core::admin::PrivilegeLevel;
+use localith_core::clients::DetectedClient;
+use localith_core::model::{DeleteMode, EngineKey, InstanceId, Runtime};
+use localith_core::service::{CatalogView, DblService, InstanceView, UriFormat, UserFacingError};
+use localith_core::strings;
 use gpui_kit::component::{ActiveTheme, command::CommandState, h_flex, input::InputState};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement,
@@ -149,7 +149,7 @@ pub use state::{ActiveDownload, InnerTab, OpenTab, ShellState, Tabs, UriView};
 /// This is the demo/headless entry point the render tests use; it seeds the
 /// prototype scenario so every screen can be produced without a live session.
 #[cfg(feature = "demo")]
-pub fn run_with_mock() -> dblocal_core::Result<()> {
+pub fn run_with_mock() -> localith_core::Result<()> {
     bootstrap::run_with_mock()
 }
 
@@ -168,7 +168,7 @@ fn databases_tab_inputs(
         // A MongoDB database is created by writing its first collection; `main`
         // is the default the CLI and service share.
         state.set_value(
-            dblocal_core::admin::mongo::ops::DEFAULT_COLLECTION.to_owned(),
+            localith_core::admin::mongo::ops::DEFAULT_COLLECTION.to_owned(),
             window,
             cx,
         );
@@ -217,12 +217,12 @@ pub struct Workspace {
     /// Data size per instance, read on demand for the Overview card.
     data_sizes: HashMap<InstanceId, u64>,
     /// Cached dotenv blocks fetched in background (never on render path).
-    dotenv_cache: HashMap<InstanceId, dblocal_core::secret::SecretString>,
+    dotenv_cache: HashMap<InstanceId, localith_core::secret::SecretString>,
     /// Cached port suggestions for fix banners.
     port_suggestions: HashMap<InstanceId, u16>,
-    /// Total DBLocal home size in bytes, computed in background.
+    /// Total Localith home size in bytes, computed in background.
     home_size_bytes: Option<u64>,
-    /// DBLocal home root for status bar display.
+    /// Localith home root for status bar display.
     home_root: std::path::PathBuf,
     /// The user's home directory, computed once for path abbreviation.
     home_dir: Option<std::path::PathBuf>,
@@ -245,9 +245,9 @@ pub struct Workspace {
     toolchain_backend: toolchain_actions::ToolchainBackend,
     /// Cooperative cancellation tokens for in-flight toolchain installs.
     toolchain_cancels:
-        HashMap<toolchain_state::VersionKey, dblocal_core::download::CancellationToken>,
+        HashMap<toolchain_state::VersionKey, localith_core::download::CancellationToken>,
     /// Text fields for the PHP settings card, built lazily on render.
-    php_setting_fields: HashMap<dblocal_core::toolchain::php_ini::SettingKey, Entity<InputState>>,
+    php_setting_fields: HashMap<localith_core::toolchain::php_ini::SettingKey, Entity<InputState>>,
     /// Per-instance Databases tab state (`F-DBU-01..03`).
     admin: admin_state::AdminState,
     /// Per-instance Config tab state (`F-CFG-01`, `F-CFG-02`).
@@ -262,7 +262,7 @@ pub struct Workspace {
     config_restart_after_stop: Option<InstanceId>,
     /// The operation id of the stop that pending restart queued, so only that
     /// stop can consume it and a failed stop drops it (`F2`).
-    config_restart_stop_op: Option<dblocal_core::service::OperationId>,
+    config_restart_stop_op: Option<localith_core::service::OperationId>,
     /// The database-create field of the Databases tab.
     ///
     /// Created once with the workspace, not on first tab click: the tab can be
@@ -326,7 +326,7 @@ pub struct Workspace {
     failure_notice: Option<failure_notice::FailureNotice>,
     /// Operation ids the create dialog started, so a failure's heading can say
     /// "could not be created" (there is no instance) versus "could not start".
-    create_ops: HashSet<dblocal_core::service::OperationId>,
+    create_ops: HashSet<localith_core::service::OperationId>,
     toast: Option<SharedString>,
     tray_available: bool,
     tray_note_shown: bool,
@@ -431,7 +431,7 @@ impl Workspace {
         // `F-PKG-05`: a previous attempt can have failed after the app closed
         // (the detached Windows helper persists it), so read that note once.
         workspace.read_pending_update_failure(cx);
-        // `F7a`: the external editor DBLocal launches, the CLI and a second
+        // `F7a`: the external editor Localith launches, the CLI and a second
         // window all write the file without an in-process `ConfigChanged`. On
         // the way back to this window the visible Config tab re-reads, so the
         // form is never stale.
@@ -443,7 +443,7 @@ impl Workspace {
         }));
         // `F-PLH-02` AC1: follow the system appearance while running. A change
         // to the OS light/dark setting re-applies the matching theme, unless an
-        // explicit `DBLOCAL_THEME` override is set (then the override wins).
+        // explicit `LOCALITH_THEME` override is set (then the override wins).
         workspace._appearance = Some(window.observe_window_appearance(|window, cx| {
             if crate::theme::theme_override().is_none() {
                 let wanted = if crate::app::appearance_is_dark(window.appearance()) {
@@ -532,9 +532,9 @@ impl Workspace {
             home_size_bytes: None,
             // Documented fallback only: `from_env` resolves the real root, so the
             // literal never reaches a user-facing path.
-            home_root: dblocal_core::paths::DblPaths::from_env()
+            home_root: localith_core::paths::DblPaths::from_env()
                 .map(|p| p.root().to_path_buf())
-                .unwrap_or_else(|_| std::path::PathBuf::from("~/.dblocal")),
+                .unwrap_or_else(|_| std::path::PathBuf::from("~/.localith")),
             home_dir: workspace_api::home_dir_from_env(),
             home_size_in_flight: false,
             home_size_dirty: false,
@@ -757,7 +757,7 @@ impl Render for Workspace {
             let id = tab.instance.clone();
             self.ensure_config_fields(&id, window, cx);
         }
-        if self.toolchain.selected_tool == Some(dblocal_core::toolchain::ToolId::Php) {
+        if self.toolchain.selected_tool == Some(localith_core::toolchain::ToolId::Php) {
             self.ensure_php_setting_fields(window, cx);
         }
         let colours = cx.theme().clone();
@@ -879,7 +879,7 @@ impl Workspace {
 pub(crate) fn masked_env_rows(
     block: &str,
     revealed: bool,
-    uri: Option<&dblocal_core::secret::SecretString>,
+    uri: Option<&localith_core::secret::SecretString>,
 ) -> Vec<crate::format::EnvLine> {
     let text = if revealed {
         block.to_owned()

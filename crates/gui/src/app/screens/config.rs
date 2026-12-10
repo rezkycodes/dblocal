@@ -15,10 +15,10 @@
 //! Identifiers are derived from the instance id and the key, so two instances
 //! with the same keys cannot collide in the a11y tree (the W2-B2 trap).
 
-use dblocal_core::config::ConfigSetting;
-use dblocal_core::model::EngineKey;
-use dblocal_core::service::InstanceView;
-use dblocal_core::strings;
+use localith_core::config::ConfigSetting;
+use localith_core::model::EngineKey;
+use localith_core::service::InstanceView;
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
@@ -106,8 +106,8 @@ impl Workspace {
                     .text_color(theme.danger),
             );
         // A launcher failure still shows the path so the user can open it by hand
-        // (`DBL-8608`); it is never a panic.
-        if !path.is_empty() && err.code == dblocal_core::config::error::CODE_LAUNCHER {
+        // (`LTH-8608`); it is never a panic.
+        if !path.is_empty() && err.code == localith_core::config::error::CODE_LAUNCHER {
             row = row.child(
                 Label::new(path)
                     .id(SharedString::from(config_action_id(
@@ -174,7 +174,7 @@ impl Workspace {
                     .child(
                         Label::new(format!(
                             "{} {backup_time}",
-                            dblocal_core::config::messages::MSG_BACKUP_AT
+                            localith_core::config::messages::MSG_BACKUP_AT
                         ))
                         .id(SharedString::from(config_action_id(
                             "config-applied-backup",
@@ -487,7 +487,7 @@ impl Workspace {
                 .child(left)
                 .child(right),
         );
-        // The service's own validation sentence, under the field (`DBL-8601`).
+        // The service's own validation sentence, under the field (`LTH-8601`).
         if let Some(err) = config.errors.get(&setting.key) {
             content = content.child(
                 Label::new(format!("{} — {}", err.code, err.message))
@@ -707,7 +707,7 @@ fn side_selector(view: &InstanceView, key: &str) -> String {
     config_row_id("config-side-cell", &view.id, key)
 }
 
-/// The note for an engine DBLocal does not configure through a file.
+/// The note for an engine Localith does not configure through a file.
 fn no_file_note(engine: EngineKey) -> Option<&'static str> {
     match engine {
         EngineKey::Mongodb => Some(strings::UI_CONFIG_MONGODB_UNSUPPORTED),

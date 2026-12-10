@@ -1,4 +1,4 @@
-use dblocal_core::model::DeleteMode;
+use localith_core::model::DeleteMode;
 
 use crate::cli::{EXIT_BAD_ARGS, EXIT_GENERAL, EXIT_OK};
 use crate::commands::{Ctx, find_instance};
@@ -72,7 +72,7 @@ fn confirm(ctx: &mut Ctx<'_>, name: &str) -> Result<(), u8> {
     let refuse = |ctx: &mut Ctx<'_>, message: &str| {
         output::stderr_line(
             ctx.err,
-            &messages::code_line(dblocal_core::error::CODE_INVALID_INPUT, message),
+            &messages::code_line(localith_core::error::CODE_INVALID_INPUT, message),
         );
         Err(EXIT_BAD_ARGS)
     };

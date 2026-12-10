@@ -220,7 +220,7 @@ jobs:
 
       - name: cargo deny
         # -A license-not-encountered: the allowlist is a policy set for the full
-        # DBLocal dependency graph; not every licence appears in every resolved
+        # Localith dependency graph; not every licence appears in every resolved
         # graph (and no workspace/Cargo.lock exists yet in Wave 0).
         run: cargo deny check -A license-not-encountered licenses bans sources advisories
 

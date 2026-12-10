@@ -6,7 +6,7 @@
 //! present) and write named PNGs; the owner inspects the images themselves.
 
 use super::{DOCK, LOGICAL_H, dark_bg, dark_primary, light_bg, light_primary, render_sized};
-use dblocal_gui::app::Workspace;
+use localith_gui::app::Workspace;
 
 const WIDE: u32 = 1280;
 const NARROW: u32 = 900;

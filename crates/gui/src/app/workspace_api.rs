@@ -4,9 +4,9 @@
 //! of construction and event handling; these are one-liners the element tree
 //! needs and nothing more.
 
-use dblocal_core::model::{AuthMode, DeleteMode, EngineKey, InstanceId, Port, Runtime};
-use dblocal_core::service::{CatalogView, InstanceView, UriFormat};
-use dblocal_core::strings;
+use localith_core::model::{AuthMode, DeleteMode, EngineKey, InstanceId, Port, Runtime};
+use localith_core::service::{CatalogView, InstanceView, UriFormat};
+use localith_core::strings;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{command::CommandState, input::InputState};
 use gpui_kit::{App, Context, Entity, SharedString, Window};
@@ -291,7 +291,7 @@ impl Workspace {
     }
 
     /// The runtime the open remove-dialog targets, for rendering and assertions.
-    pub(crate) fn runtime_remove_runtime(&self) -> Option<dblocal_core::model::Runtime> {
+    pub(crate) fn runtime_remove_runtime(&self) -> Option<localith_core::model::Runtime> {
         super::runtime_dialog::target_runtime(self)
     }
 
@@ -391,13 +391,13 @@ impl Workspace {
 
     pub(crate) fn open_console_url_action(&mut self, port: u16, cx: &mut Context<Self>) {
         let url = format!("http://127.0.0.1:{port}");
-        let program = match dblocal_core::platform::Os::current() {
-            dblocal_core::platform::Os::Macos => "open",
-            dblocal_core::platform::Os::Windows => "rundll32.exe",
+        let program = match localith_core::platform::Os::current() {
+            localith_core::platform::Os::Macos => "open",
+            localith_core::platform::Os::Windows => "rundll32.exe",
             _ => "xdg-open",
         };
         let mut cmd = std::process::Command::new(program);
-        if dblocal_core::platform::Os::current() == dblocal_core::platform::Os::Windows {
+        if localith_core::platform::Os::current() == localith_core::platform::Os::Windows {
             cmd.arg("url.dll,FileProtocolHandler");
         }
         cmd.arg(&url);
@@ -550,7 +550,7 @@ impl Workspace {
         super::status_bar::stale_banner(self, cx.theme())
     }
 
-    /// The latest toast line (copy confirmations, DBL-coded failures).
+    /// The latest toast line (copy confirmations, LTH-coded failures).
     pub(crate) fn toast_text(&self) -> Option<SharedString> {
         self.toast.clone()
     }

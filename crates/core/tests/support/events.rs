@@ -10,8 +10,8 @@
 
 use std::time::{Duration, Instant};
 
-use dblocal_core::model::InstanceId;
-use dblocal_core::service::{OperationId, OperationStage, ServiceEvent, UserFacingError};
+use localith_core::model::InstanceId;
+use localith_core::service::{OperationId, OperationStage, ServiceEvent, UserFacingError};
 use tokio::sync::broadcast;
 
 /// One operation's observed events plus its outcome.
@@ -56,7 +56,7 @@ impl OpRun {
     }
 
     /// Download progress samples observed for this operation.
-    pub fn downloads(&self) -> Vec<dblocal_core::model::DownloadProgress> {
+    pub fn downloads(&self) -> Vec<localith_core::model::DownloadProgress> {
         self.events
             .iter()
             .filter_map(|event| match event {
@@ -79,7 +79,7 @@ impl OpRun {
     }
 
     /// Whether `InstanceChanged` for `id` carried `status`.
-    pub fn saw_status(&self, id: &InstanceId, status: dblocal_core::model::InstanceStatus) -> bool {
+    pub fn saw_status(&self, id: &InstanceId, status: localith_core::model::InstanceStatus) -> bool {
         self.events.iter().any(|event| {
             matches!(event, ServiceEvent::InstanceChanged { view } if view.id == *id && view.status == status)
         })

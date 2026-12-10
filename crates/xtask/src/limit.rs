@@ -145,7 +145,7 @@ mod tests {
     #[test]
     fn a_command_that_cannot_start_is_a_failure() {
         let outcome = run_with_limit(
-            Command::new("/nonexistent/dblocal-xtask-test"),
+            Command::new("/nonexistent/localith-xtask-test"),
             Duration::from_secs(1),
         );
         assert!(matches!(outcome, Outcome::Failed(_)), "{outcome:?}");

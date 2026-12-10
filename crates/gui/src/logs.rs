@@ -15,12 +15,12 @@
 
 use std::collections::HashMap;
 
-use dblocal_core::model::InstanceId;
+use localith_core::model::InstanceId;
 use gpui_kit::SharedString;
 
 /// How many lines the GUI keeps in memory (domain value, one source of truth).
 pub fn capacity() -> usize {
-    dblocal_core::consts::LOG_TAIL_LINES
+    localith_core::consts::LOG_TAIL_LINES
 }
 
 /// How many lines "Copy logs" puts on the clipboard (`F-LOG-01` AC3).

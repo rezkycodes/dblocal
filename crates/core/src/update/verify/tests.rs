@@ -7,11 +7,11 @@ use super::*;
 #[test]
 fn parse_checksums_basic() {
     let hash = "a".repeat(64);
-    let body = format!("{hash}  dblocal-linux-x86_64.tar.gz\n");
+    let body = format!("{hash}  localith-linux-x86_64.tar.gz\n");
     let c = Checksums::parse(&body).expect("parse");
     assert_eq!(c.len(), 1);
     assert_eq!(
-        c.digest_for("dblocal-linux-x86_64.tar.gz"),
+        c.digest_for("localith-linux-x86_64.tar.gz"),
         Some(hash.as_str())
     );
 }
@@ -19,9 +19,9 @@ fn parse_checksums_basic() {
 #[test]
 fn parse_checksums_ignores_comments_and_blank_lines() {
     let hash = "b".repeat(64);
-    let body = format!("# comment\n\n{hash} *dblocal.zip\n");
+    let body = format!("# comment\n\n{hash} *localith.zip\n");
     let c = Checksums::parse(&body).expect("parse");
-    assert_eq!(c.digest_for("dblocal.zip"), Some(hash.as_str()));
+    assert_eq!(c.digest_for("localith.zip"), Some(hash.as_str()));
 }
 
 #[test]

@@ -18,7 +18,7 @@ fn init_ctx(auth: AuthMode, password: Option<&str>) -> InitContext {
     InitContext {
         instance_name: "mdb-test".into(),
         runtime_dir: PathBuf::from("/opt/mariadb"),
-        data_dir: PathBuf::from("/tmp/dblocal/instances/mdb/data"),
+        data_dir: PathBuf::from("/tmp/localith/instances/mdb/data"),
         port: Port::new(3307).expect("port"),
         superuser: "root".into(),
         auth,
@@ -57,9 +57,9 @@ fn spawn_command_sets_tmpdir_env() {
     let ctx = RunContext {
         instance_name: "mdb-test".into(),
         runtime_dir: PathBuf::from("/opt/mariadb"),
-        data_dir: PathBuf::from("/tmp/dblocal/instances/mdb/data"),
-        logs_dir: PathBuf::from("/tmp/dblocal/instances/mdb/logs"),
-        run_dir: PathBuf::from("/tmp/dblocal/instances/mdb/run"),
+        data_dir: PathBuf::from("/tmp/localith/instances/mdb/data"),
+        logs_dir: PathBuf::from("/tmp/localith/instances/mdb/logs"),
+        run_dir: PathBuf::from("/tmp/localith/instances/mdb/run"),
         port: Port::new(3307).expect("port"),
         extra_port: None,
         superuser: "root".into(),
@@ -82,7 +82,7 @@ fn spawn_command_sets_tmpdir_env() {
 #[test]
 fn bootstrap_command_sets_tmpdir_env() {
     let ctx = init_ctx(AuthMode::Password, Some("pw"));
-    let init_file = PathBuf::from("/tmp/dblocal/instances/mdb/run/.mariadb-init.sql");
+    let init_file = PathBuf::from("/tmp/localith/instances/mdb/run/.mariadb-init.sql");
     let expected = tmpdir_path(&ctx.data_dir);
     let cmd = build_bootstrap_command(&ctx, &init_file);
     let mut saw = false;
@@ -147,14 +147,14 @@ fn prepare_dirs_rejects_symlink_tmpdir() {
 fn ps_command_output_matches_exe_path_with_spaces() {
     let expected = ExpectedIdentity {
         exe: PathBuf::from(
-            "/Users/x/Library/Application Support/DBLocal/runtimes/mariadb/11.8/bin/mariadbd",
+            "/Users/x/Library/Application Support/Localith/runtimes/mariadb/11.8/bin/mariadbd",
         ),
-        data_dir: PathBuf::from("/Users/x/Library/Application Support/DBLocal/instances/a/data"),
+        data_dir: PathBuf::from("/Users/x/Library/Application Support/Localith/instances/a/data"),
         config_path: PathBuf::from(
-            "/Users/x/Library/Application Support/DBLocal/instances/a/data/my.cnf",
+            "/Users/x/Library/Application Support/Localith/instances/a/data/my.cnf",
         ),
     };
-    let cmd = "/Users/x/Library/Application Support/DBLocal/runtimes/mariadb/11.8/bin/mariadbd --defaults-file=/Users/x/Library/Application Support/DBLocal/instances/a/data/my.cnf --datadir=/Users/x/Library/Application Support/DBLocal/instances/a/data";
+    let cmd = "/Users/x/Library/Application Support/Localith/runtimes/mariadb/11.8/bin/mariadbd --defaults-file=/Users/x/Library/Application Support/Localith/instances/a/data/my.cnf --datadir=/Users/x/Library/Application Support/Localith/instances/a/data";
     let id = verify_ps_command_output(cmd, &expected);
     assert_eq!(id, PidIdentity::Match);
 }
@@ -163,14 +163,14 @@ fn ps_command_output_matches_exe_path_with_spaces() {
 fn ps_command_output_rejects_other_instance_with_spaces() {
     let expected = ExpectedIdentity {
         exe: PathBuf::from(
-            "/Users/x/Library/Application Support/DBLocal/runtimes/mariadb/11.8/bin/mariadbd",
+            "/Users/x/Library/Application Support/Localith/runtimes/mariadb/11.8/bin/mariadbd",
         ),
-        data_dir: PathBuf::from("/Users/x/Library/Application Support/DBLocal/instances/a/data"),
+        data_dir: PathBuf::from("/Users/x/Library/Application Support/Localith/instances/a/data"),
         config_path: PathBuf::from(
-            "/Users/x/Library/Application Support/DBLocal/instances/a/data/my.cnf",
+            "/Users/x/Library/Application Support/Localith/instances/a/data/my.cnf",
         ),
     };
-    let cmd = "/Users/x/Library/Application Support/DBLocal/runtimes/mariadb/11.8/bin/mariadbd --defaults-file=/Users/x/Library/Application Support/DBLocal/instances/b/data/my.cnf --datadir=/Users/x/Library/Application Support/DBLocal/instances/b/data";
+    let cmd = "/Users/x/Library/Application Support/Localith/runtimes/mariadb/11.8/bin/mariadbd --defaults-file=/Users/x/Library/Application Support/Localith/instances/b/data/my.cnf --datadir=/Users/x/Library/Application Support/Localith/instances/b/data";
     let id = verify_ps_command_output(cmd, &expected);
     assert!(matches!(id, PidIdentity::NotOurs(_)), "{id:?}");
 }
@@ -179,12 +179,12 @@ fn ps_command_output_rejects_other_instance_with_spaces() {
 fn ps_command_output_rejects_data_dir_prefix_collision() {
     let expected = ExpectedIdentity {
         exe: PathBuf::from("/opt/mariadb/bin/mariadbd"),
-        data_dir: PathBuf::from("/Users/x/Library/Application Support/DBLocal/instances/a/data"),
+        data_dir: PathBuf::from("/Users/x/Library/Application Support/Localith/instances/a/data"),
         config_path: PathBuf::from(
-            "/Users/x/Library/Application Support/DBLocal/instances/a/data/my.cnf",
+            "/Users/x/Library/Application Support/Localith/instances/a/data/my.cnf",
         ),
     };
-    let cmd = "/opt/mariadb/bin/mariadbd --defaults-file=/Users/x/Library/Application Support/DBLocal/instances/a/data2/my.cnf --datadir=/Users/x/Library/Application Support/DBLocal/instances/a/data2";
+    let cmd = "/opt/mariadb/bin/mariadbd --defaults-file=/Users/x/Library/Application Support/Localith/instances/a/data2/my.cnf --datadir=/Users/x/Library/Application Support/Localith/instances/a/data2";
     let id = verify_ps_command_output(cmd, &expected);
     assert!(matches!(id, PidIdentity::NotOurs(_)), "{id:?}");
 }

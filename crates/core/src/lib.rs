@@ -1,4 +1,4 @@
-//! Core domain, engine contracts, and service API for DBLocal.
+//! Core domain, engine contracts, and service API for Localith.
 
 pub mod admin;
 pub mod autostart;

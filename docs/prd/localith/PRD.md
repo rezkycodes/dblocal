@@ -1,4 +1,4 @@
-# PRD — DBLocal
+# PRD — Localith
 
 Version: 0.1 · Status: Draft · Date: 2026-11-20 · Owner: rezkycodes
 
@@ -6,15 +6,15 @@ Version: 0.1 · Status: Draft · Date: 2026-11-20 · Owner: rezkycodes
 
 ## 1. Summary
 
-**DBLocal** is a Rust desktop app that installs and manages database servers **on the developer's local machine**: PostgreSQL, MySQL, MariaDB and Valkey (Redis-compatible). The target is a web developer juggling many projects at once, stuck today between two bad options — installing a database through the OS package manager (one version per machine, sudo required, port conflicts) or running `docker compose` per project (heavy on RAM and battery, a YAML file to maintain, a terminal to keep open).
+**Localith** is a Rust desktop app that installs and manages database servers **on the developer's local machine**: PostgreSQL, MySQL, MariaDB and Valkey (Redis-compatible). The target is a web developer juggling many projects at once, stuck today between two bad options — installing a database through the OS package manager (one version per machine, sudo required, port conflicts) or running `docker compose` per project (heavy on RAM and battery, a YAML file to maintain, a terminal to keep open).
 
 The core value is one thing: **several engine versions running side by side as native processes, started and stopped with one click, with no containers and no terminal.**
 
-The app is free and open source under **GPL-3.0-only**, with no telemetry, no accounts, and it never asks for sudo at runtime. It **does not distribute engine binaries**; it downloads them from upstream sources, verifies their SHA-256, and runs them as user-owned processes under `~/.dblocal/`.
+The app is free and open source under **GPL-3.0-only**, with no telemetry, no accounts, and it never asks for sudo at runtime. It **does not distribute engine binaries**; it downloads them from upstream sources, verifies their SHA-256, and runs them as user-owned processes under `~/.localith/`.
 
 Phase 1 ships an end-to-end vertical slice that really works: catalog of versions → download and verify → create a PostgreSQL or Valkey instance → run it on a port that is guaranteed free → copy the connection URI → manage it from the tray, complete with a log viewer for failure paths and install artifacts (AppImage, .tar.gz, notarized .dmg, .zip, plus `install.sh` for `curl`).
 
-DBLocal manages **servers**, not **data**. Browsing tables and running queries are permanent non-goals — that is the job of DBDelve, TablePlus or DBeaver, and DBLocal provides a button to open them there.
+Localith manages **servers**, not **data**. Browsing tables and running queries are permanent non-goals — that is the job of DBDelve, TablePlus or DBeaver, and Localith provides a button to open them there.
 
 ---
 
@@ -44,13 +44,13 @@ Supporting attributes (not the main promise): cross-OS, lightweight, one panel f
 
 ### Retention trigger
 
-A **permanent tray/menubar icon** with start/stop per instance without opening a window, plus **autostart at login**. Retention comes from daily utility: DBLocal becomes part of the "start work" ritual, not from new content.
+A **permanent tray/menubar icon** with start/stop per instance without opening a window, plus **autostart at login**. Retention comes from daily utility: Localith becomes part of the "start work" ritual, not from new content.
 
 ---
 
 ## 3. Goals, Metrics & Non-goals
 
-Because DBLocal **has no telemetry** (D-05), no metric relies on reporting from the user's machine. Product metrics are measured as **automated tests in CI** on a runner per OS; adoption metrics use **public proxies**.
+Because Localith **has no telemetry** (D-05), no metric relies on reporting from the user's machine. Product metrics are measured as **automated tests in CI** on a runner per OS; adoption metrics use **public proxies**.
 
 | Goal | Metric | Target | How it is verified |
 |---|---|---|---|
@@ -67,8 +67,8 @@ Because DBLocal **has no telemetry** (D-05), no metric relies on reporting from 
 
 ### Non-goals
 
-- **In-app data browsing/query** (table grid, SQL editor, CSV export). Permanently out of scope — DBLocal provides an "Open in…" button to DBDelve/TablePlus/DBeaver/psql.
-- **Server/headless mode.** DBLocal is a developer-machine tool, not a production service manager. No systemd system unit, no Windows Service, never asks for sudo at runtime.
+- **In-app data browsing/query** (table grid, SQL editor, CSV export). Permanently out of scope — Localith provides an "Open in…" button to DBDelve/TablePlus/DBeaver/psql.
+- **Server/headless mode.** Localith is a developer-machine tool, not a production service manager. No systemd system unit, no Windows Service, never asks for sudo at runtime.
 - **Auto-restart on engine crash** (v1). A direct consequence of the daemon-free architecture (D-10). A crash shows as `failed` plus a log, not a silent restart.
 - **Major-version upgrade with data migration** (`pg_upgrade`, `mysql_upgrade`). Moving from PG 17 to 18 means creating a new instance and moving the data yourself (manual dump/restore outside the app).
 - **Scheduled backup/restore** and **project profiles / instance groups** — Backlog, evaluated from real user issues.
@@ -80,13 +80,13 @@ Because DBLocal **has no telemetry** (D-05), no metric relies on reporting from 
 
 ## 4. Actors & Role Matrix
 
-There is no authentication system: DBLocal runs as a process owned by the logged-in OS user, and its authority is that user's filesystem permissions.
+There is no authentication system: Localith runs as a process owned by the logged-in OS user, and its authority is that user's filesystem permissions.
 
 | Actor | Who | Enters at |
 |---|---|---|
-| **User-GUI** | A person using the DBLocal window / tray menu | Phase 1 |
-| **User-CLI** | A person or script (npm script, Makefile, local CI) using the `dblocal` binary | Phase 2 |
-| **OS-Autostart** | The OS login item (systemd --user, LaunchAgent, Registry Run) that starts DBLocal in tray mode | Phase 3 |
+| **User-GUI** | A person using the Localith window / tray menu | Phase 1 |
+| **User-CLI** | A person or script (npm script, Makefile, local CI) using the `localith` binary | Phase 2 |
+| **OS-Autostart** | The OS login item (systemd --user, LaunchAgent, Registry Run) that starts Localith in tray mode | Phase 3 |
 | **Engine process** | A detached database process that the app controls, not owns | Phase 1 |
 
 | Capability | User-GUI | User-CLI | OS-Autostart | Engine process |
@@ -99,7 +99,7 @@ There is no authentication system: DBLocal runs as a process owned by the logged
 | Read instance logs | ✅ | ✅ (P2) | — | writes |
 | Create databases and users inside an instance | ✅ (P2) | ❌ | — | — |
 | Change the engine configuration | ✅ (P3) | ❌ | — | reads |
-| Modify state outside `~/.dblocal` | ❌ | ❌ | ❌ | ❌ |
+| Modify state outside `~/.localith` | ❌ | ❌ | ❌ | ❌ |
 | Request sudo / elevation | ❌ (never, by design) | ❌ | ❌ | ❌ |
 
 ---
@@ -108,7 +108,7 @@ There is no authentication system: DBLocal runs as a process owned by the logged
 
 ```mermaid
 graph TD
-  ROOT[DBLocal]
+  ROOT[Localith]
 
   ROOT --> P0[Phase 0 · Spikes]
   P0 --> SPK[F-SPK Spikes &amp; Foundation]
@@ -232,7 +232,7 @@ graph TD
 
 ### F-RTM — Runtime Installer (Phase 1)
 
-- **Goal:** turn a catalog entry into a ready-to-use binary directory under `~/.dblocal/runtimes/<engine>/<version>/`, with proven integrity.
+- **Goal:** turn a catalog entry into a ready-to-use binary directory under `~/.localith/runtimes/<engine>/<version>/`, with proven integrity.
 - **Roles:** User-GUI
 - **Business rules:**
   - SHA-256 verification is **mandatory** and happens before extraction. There is no "skip verification" option.
@@ -254,7 +254,7 @@ graph TD
   - Entities: Runtime, DownloadJob
 
   **F-RTM-03 — Extraction & runtime layout**
-  - AC1: Given a `.tar.gz`, `.tar.xz` or `.zip` archive, When it is extracted, Then its contents land in `~/.dblocal/runtimes/<engine>/<version>-<arch>/` with the catalog's `strip_prefix` applied so `bin/` sits exactly one level inside.
+  - AC1: Given a `.tar.gz`, `.tar.xz` or `.zip` archive, When it is extracted, Then its contents land in `~/.localith/runtimes/<engine>/<version>-<arch>/` with the catalog's `strip_prefix` applied so `bin/` sits exactly one level inside.
   - AC2: Given a Unix platform, When extraction finishes, Then the executable bit on each file in `bin/` is set.
   - AC3: Given a runtime already exists for the same version+arch, Then the download is skipped and the status is immediately `installed`.
   - Entities: Runtime
@@ -262,7 +262,7 @@ graph TD
   **F-RTM-04 — Reclaim disk**
   - AC1: Given a runtime is no longer referenced by any instance, When the user opens Settings → Storage, Then that runtime is listed as "Unused" with its size and can be deleted.
   - AC2: Given a runtime is still referenced by at least one instance, Then its delete button is disabled with the list of instances using it.
-  - *Status (v0.3): implemented in the dock's RUNTIMES section (not Settings → Storage) and as `dblocal runtime list|remove`; unused runtimes show their size and a remove control, used ones a disabled control. Removal is refused while an instance uses the runtime, is mutually exclusive with a concurrent create/install across processes, re-validates the path, and is retryable after a partial failure.*
+  - *Status (v0.3): implemented in the dock's RUNTIMES section (not Settings → Storage) and as `localith runtime list|remove`; unused runtimes show their size and a remove control, used ones a disabled control. Removal is refused while an instance uses the runtime, is mutually exclusive with a concurrent create/install across processes, re-validates the path, and is retryable after a partial failure.*
   - Entities: Runtime, Instance
 
 - **Edge cases:** not enough disk (check free space ≥ `size_bytes × 3` before starting, not after failing) · Windows antivirus locks a file during extraction (retry with backoff, then a message naming antivirus) · paths longer than 260 characters on Windows (use `\\?\` verbatim paths).
@@ -282,16 +282,16 @@ graph TD
   **F-PRT-01 — Automatic allocation**
   - AC1: Given there is no PostgreSQL instance yet, When the user creates a PostgreSQL instance, Then the proposed port is 5432.
   - AC2: Given an instance already uses 5432, When the user creates a second PostgreSQL instance, Then the proposed port is 5433 (the next free port, skipping those already allocated inside the app).
-  - AC3: Given the user types a port already allocated to another DBLocal instance, Then the form refuses to submit and names the owning instance.
+  - AC3: Given the user types a port already allocated to another Localith instance, Then the form refuses to submit and names the owning instance.
   - Entities: PortAllocation, Instance
 
   **F-PRT-02 — Bind test before start**
-  - AC1: Given the instance's port is taken by a process outside DBLocal (e.g. a system PostgreSQL or a container), When the user presses Start, Then the app detects it through a real bind attempt to `127.0.0.1:<port>` **before** running the engine, and shows a "Port 5432 is already in use" dialog with a one-click "Move to 5433" action.
+  - AC1: Given the instance's port is taken by a process outside Localith (e.g. a system PostgreSQL or a container), When the user presses Start, Then the app detects it through a real bind attempt to `127.0.0.1:<port>` **before** running the engine, and shows a "Port 5432 is already in use" dialog with a one-click "Move to 5433" action.
   - AC2: Given the user chooses to move the port, Then the instance configuration is updated, the old port allocation is released, and the start continues with no extra steps.
   - AC3: Given the bind test succeeds, Then the test socket is closed before the engine runs, so there is no race with the engine process itself.
   - Entities: PortAllocation, Instance
 
-- **Edge cases:** a manually typed port below 1024 (rejected with the explanation "needs privileges; DBLocal never asks for sudo") · `SO_REUSEADDR` makes a bind look successful even when another listener exists (the bind test uses default options without reuse, and on Windows uses `SO_EXCLUSIVEADDRUSE`) · IPv6 `::1` is taken while `127.0.0.1` is free (test both stacks, report if either fails).
+- **Edge cases:** a manually typed port below 1024 (rejected with the explanation "needs privileges; Localith never asks for sudo") · `SO_REUSEADDR` makes a bind look successful even when another listener exists (the bind test uses default options without reuse, and on Windows uses `SO_EXCLUSIVEADDRUSE`) · IPv6 `::1` is taken while `127.0.0.1` is free (test both stacks, report if either fails).
 
 ---
 
@@ -327,7 +327,7 @@ stateDiagram-v2
 
 - **Business rules:**
   - Instance names are unique, `^[a-z0-9][a-z0-9-]{1,30}$`, and used as the data directory name.
-  - Data dir: `~/.dblocal/instances/<name>/data`, logs: `~/.dblocal/instances/<name>/logs/`, pidfile: `~/.dblocal/instances/<name>/run/`.
+  - Data dir: `~/.localith/instances/<name>/data`, logs: `~/.localith/instances/<name>/logs/`, pidfile: `~/.localith/instances/<name>/run/`.
   - The engine is spawned **detached** (`setsid` on Unix, `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP` on Windows) so it does not die when the app quits.
   - The health check is a **real protocol connection** (PostgreSQL: `pg_isready`/handshake; Valkey: `PING`; MySQL/MariaDB: handshake), not just "the process is alive".
   - Start timeout: 30 seconds (PostgreSQL/MySQL/MariaDB), 10 seconds (Valkey). Past that → `failed` plus the log shown automatically.
@@ -363,7 +363,7 @@ stateDiagram-v2
   **F-INS-05 — Delete an instance**
   - AC1: Given the user presses Delete, Then the dialog shows the current data dir size and two actions: "Delete instance and data" and "Delete instance, keep data".
   - AC2: Given the user chooses "Delete instance and data", Then the confirm button becomes enabled only after the user types the instance name exactly.
-  - AC3: Given the user chooses "Delete instance, keep data", Then the data directory is moved to `~/.dblocal/archive/<name>-<YYYYMMDD-HHMM>/`, the instance entry is deleted, the port allocation is released, and the keychain credential is deleted.
+  - AC3: Given the user chooses "Delete instance, keep data", Then the data directory is moved to `~/.localith/archive/<name>-<YYYYMMDD-HHMM>/`, the instance entry is deleted, the port allocation is released, and the keychain credential is deleted.
   - AC4: Given the instance is `running`, Then Delete stops it first and fails cleanly if the stop fails.
   - Entities: Instance, ArchivedData, PortAllocation, CredentialRef
 
@@ -377,13 +377,13 @@ stateDiagram-v2
 - **Roles:** User-GUI
 - **Business rules:**
   - Default: a canonical superuser (`postgres`, `root`, `default` for Valkey) with a random **24-character** password from a CSPRNG.
-  - The password is stored in the OS keychain (Secret Service/libsecret on Linux, Keychain on macOS, Credential Manager on Windows). Fallback when the keychain is unavailable: `~/.dblocal/secrets/<instance>.key` with mode `0600` — and the fact that the fallback is in use is shown in the UI.
+  - The password is stored in the OS keychain (Secret Service/libsecret on Linux, Keychain on macOS, Credential Manager on Windows). Fallback when the keychain is unavailable: `~/.localith/secrets/<instance>.key` with mode `0600` — and the fact that the fallback is in use is shown in the UI.
   - **A password is never written to `state.db`, to logs, or to error messages.**
   - The "no password" mode can only be chosen at create time, is permanently marked in the instance UI, and carries a warning that names the risk.
 - **Sub-features:**
 
   **F-CRD-01 — Generate & store credentials**
-  - AC1: Given a new instance with the password auth mode, When it is created, Then a 24-character password is generated from the OS CSPRNG and stored in the keychain under the key `dblocal:<instance-id>`.
+  - AC1: Given a new instance with the password auth mode, When it is created, Then a 24-character password is generated from the OS CSPRNG and stored in the keychain under the key `localith:<instance-id>`.
   - AC2: Given the keychain is unavailable (e.g. headless Linux without Secret Service), Then the `0600` file fallback is used and the UI shows the note "Stored in a file, not the keychain" with its path.
   - AC3: Given an instance is deleted, Then its keychain/file entry is deleted too.
   - Entities: CredentialRef, Instance
@@ -464,14 +464,14 @@ stateDiagram-v2
   - AC3: Given the `.dmg` is downloaded through a browser on macOS, Then the app opens without any terminal command (proof that notarization succeeded).
 
   **F-PKG-03 — install.sh for curl (P1)**
-  - AC1: Given `curl -fsSL https://dblocal.dev/install.sh | sh` (or the GitHub raw URL) runs on Linux or macOS, Then the script detects OS+arch, downloads the right artifact, verifies the checksum, installs to `~/.local/bin` (or `/usr/local/bin` when writable), and prints the next step.
+  - AC1: Given `curl -fsSL https://localith.dev/install.sh | sh` (or the GitHub raw URL) runs on Linux or macOS, Then the script detects OS+arch, downloads the right artifact, verifies the checksum, installs to `~/.local/bin` (or `/usr/local/bin` when writable), and prints the next step.
   - AC2: Given an unsupported architecture, Then the script stops with a clear message and installs **nothing**.
   - AC3: Given the script is run again, Then it performs an idempotent in-place upgrade.
   - AC4: The script passes `shellcheck` in CI and never calls `sudo` unless explicitly requested through a flag.
 
   **F-PKG-04 — Native packages (P2)**
   - AC1: Given a Phase 2 release, Then `.deb` (Debian/Ubuntu), `.rpm` (Fedora/RHEL), and `.msi` (Windows) are available.
-  - AC2: Given `.deb`/`.rpm` is installed and then removed, Then no files are left behind outside `~/.dblocal` (user data is intentionally kept, and this fact is stated at uninstall time).
+  - AC2: Given `.deb`/`.rpm` is installed and then removed, Then no files are left behind outside `~/.localith` (user data is intentionally kept, and this fact is stated at uninstall time).
 
   **F-PKG-05 — Self-update (P2)**
   - AC1: Given a newer version is available on GitHub Releases, When the user opens Settings → Updates (or a periodic check runs), Then the new version plus release notes are shown with an install button.
@@ -524,7 +524,7 @@ stateDiagram-v2
   - AC2: Given the reset fails midway, Then the old password stays in effect and the keychain is unchanged.
   - Entities: Instance, CredentialRef
 
-- **Note:** this tab never shows table contents. That boundary is what separates DBLocal from a DB client.
+- **Note:** this tab never shows table contents. That boundary is what separates Localith from a DB client.
 
 ---
 
@@ -548,24 +548,24 @@ stateDiagram-v2
 
 ### F-CLI — Command Line Interface (Phase 2)
 
-- **Goal:** make DBLocal usable from `package.json`, `Makefile`, and team onboarding scripts.
+- **Goal:** make Localith usable from `package.json`, `Makefile`, and team onboarding scripts.
 - **Roles:** User-CLI
 - **Business rules:** the same binary as the GUI; with no arguments → opens the GUI, with a subcommand → CLI mode. Every command has a meaningful exit code (0 success, 1 general error, 2 bad arguments, 3 instance not found, 4 engine failed to start).
 - **Sub-features:**
 
   **F-CLI-01 — Inspection**
-  - AC1: Given several instances exist, When `dblocal list` runs, Then a name/engine/version/port/status table is printed; `--json` produces pipeable JSON.
-  - AC2: Given `dblocal status <name>`, Then the instance status is printed with exit code 0 when `running`, and non-zero otherwise.
+  - AC1: Given several instances exist, When `localith list` runs, Then a name/engine/version/port/status table is printed; `--json` produces pipeable JSON.
+  - AC2: Given `localith status <name>`, Then the instance status is printed with exit code 0 when `running`, and non-zero otherwise.
 
   **F-CLI-02 — Control**
-  - AC1: Given `dblocal start <name>`, Then the command blocks until the health check passes or times out, then exits with the matching code.
+  - AC1: Given `localith start <name>`, Then the command blocks until the health check passes or times out, then exits with the matching code.
   - AC2: Given the GUI is open while the CLI changes state, Then the GUI reflects the change within ≤ 2 seconds (SQLite state polling).
   - AC3: Given two processes try to start the same instance at once, Then one wins and the other exits with the message "already running" — guaranteed by the SQLite transaction, not by timing.
 
   **F-CLI-03 — Lifecycle & URI**
-  - AC1: Given `dblocal uri <name>`, Then the connection URI is printed to stdout with no decoration, so it can be piped straight into `.env`.
-  - AC2: Given `dblocal create --engine postgresql --version 18.7 --name app-dev`, Then the instance is created non-interactively, downloading the runtime when needed, and the URI is printed when done.
-  - AC3: Given `dblocal delete <name>`, Then the delete refuses to run without `--yes` in a non-interactive session, and by default **archives** the data rather than deleting it.
+  - AC1: Given `localith uri <name>`, Then the connection URI is printed to stdout with no decoration, so it can be piped straight into `.env`.
+  - AC2: Given `localith create --engine postgresql --version 18.7 --name app-dev`, Then the instance is created non-interactively, downloading the runtime when needed, and the URI is printed when done.
+  - AC3: Given `localith delete <name>`, Then the delete refuses to run without `--yes` in a non-interactive session, and by default **archives** the data rather than deleting it.
 
 ---
 
@@ -621,7 +621,7 @@ stateDiagram-v2
 
 ## 7. Data Model
 
-All app state lives in one SQLite file `~/.dblocal/state.db` (WAL mode). The catalog is cached derived data, not a source of truth.
+All app state lives in one SQLite file `~/.localith/state.db` (WAL mode). The catalog is cached derived data, not a source of truth.
 
 ```mermaid
 erDiagram
@@ -743,15 +743,15 @@ erDiagram
 
 ### Personal data & retention
 
-DBLocal **collects no personal data** and sends nothing to any server except: (a) HTTP requests to the engine download sources and the catalog, (b) version checks against the GitHub Releases API. No identifiers, no usage data. All state stays on the user's machine. Passwords live in the OS keychain, not in `state.db`. Therefore no personal-data-processing obligation under GDPR or Indonesia's PDP Law arises from this app — and this fact is stated in the README and on the Settings → Privacy page.
+Localith **collects no personal data** and sends nothing to any server except: (a) HTTP requests to the engine download sources and the catalog, (b) version checks against the GitHub Releases API. No identifiers, no usage data. All state stays on the user's machine. Passwords live in the OS keychain, not in `state.db`. Therefore no personal-data-processing obligation under GDPR or Indonesia's PDP Law arises from this app — and this fact is stated in the README and on the Settings → Privacy page.
 
 ---
 
 ## 8. Command Surface
 
-There is no network API — DBLocal has no server. Its public surface is the **core API** (used by the GUI and the CLI) and the **CLI**.
+There is no network API — Localith has no server. Its public surface is the **core API** (used by the GUI and the CLI) and the **CLI**.
 
-### Core API (crate `dblocal-core`)
+### Core API (crate `localith-core`)
 
 | Operation | Lands in | Sub-feature |
 |---|---|---|
@@ -776,14 +776,14 @@ There is no network API — DBLocal has no server. Its public surface is the **c
 
 | Command | Role | Sub-feature |
 |---|---|---|
-| `dblocal list [--json]` | User-CLI | F-CLI-01 |
-| `dblocal status <name>` | User-CLI | F-CLI-01 |
-| `dblocal start <name>` | User-CLI | F-CLI-02 |
-| `dblocal stop <name>` | User-CLI | F-CLI-02 |
-| `dblocal uri <name> [--env]` | User-CLI | F-CLI-03 |
-| `dblocal create --engine --version --name [--port] [--no-password]` | User-CLI | F-CLI-03 |
-| `dblocal delete <name> [--yes] [--purge]` | User-CLI | F-CLI-03 |
-| `dblocal logs <name> [-f]` | User-CLI | F-LOG-01 |
+| `localith list [--json]` | User-CLI | F-CLI-01 |
+| `localith status <name>` | User-CLI | F-CLI-01 |
+| `localith start <name>` | User-CLI | F-CLI-02 |
+| `localith stop <name>` | User-CLI | F-CLI-02 |
+| `localith uri <name> [--env]` | User-CLI | F-CLI-03 |
+| `localith create --engine --version --name [--port] [--no-password]` | User-CLI | F-CLI-03 |
+| `localith delete <name> [--yes] [--purge]` | User-CLI | F-CLI-03 |
+| `localith logs <name> [-f]` | User-CLI | F-LOG-01 |
 
 ---
 
@@ -813,7 +813,7 @@ Tech preference mode: **user** (Rust + GPUI chosen by the user; the rest by AI w
 2. **Tokio never runs on the GPUI executor.** The tokio runtime lives on a separate thread owned by `core`; results are sent to the UI through a channel and applied in `cx.spawn`/GPUI updates. (A direct lesson from the DBDelve codebase.)
 3. **Engine processes belong to the OS, not to the GUI as children.** Spawn detached, pidfile with PID + exe name + start time, verify all three before sending any signal.
 4. **Every byte that is executed is verified.** There is no code path that runs a binary whose checksum has not been matched.
-5. **No writes outside `~/.dblocal`**, except: the login item when the user enables F-AUT, and the clipboard.
+5. **No writes outside `~/.localith`**, except: the login item when the user enables F-AUT, and the clipboard.
 6. **Engines are added only through the `EngineAdapter` trait** — no `match engine_key` scattered outside the `engine/` module.
 
 ```rust
@@ -835,12 +835,12 @@ pub trait EngineAdapter: Send + Sync {
 ```mermaid
 graph TB
   subgraph UI["User-facing surface"]
-    GUI["dblocal-gui<br/>GPUI + gpui-component"]
-    CLI["dblocal-cli<br/>clap"]
+    GUI["localith-gui<br/>GPUI + gpui-component"]
+    CLI["localith-cli<br/>clap"]
     TRAY["Tray / menubar"]
   end
 
-  subgraph CORE["dblocal-core (UI-agnostic)"]
+  subgraph CORE["localith-core (UI-agnostic)"]
     CATM["catalog<br/>snapshot + TTL refresh"]
     DL["download<br/>Range + SHA-256"]
     ENGM["engine<br/>EngineAdapter trait"]
@@ -850,7 +850,7 @@ graph TB
     STORE["store<br/>rusqlite WAL + migrations"]
   end
 
-  subgraph FS["~/.dblocal"]
+  subgraph FS["~/.localith"]
     RUNT["runtimes/&lt;engine&gt;/&lt;version&gt;/"]
     INST["instances/&lt;name&gt;/{data,logs,run}"]
     ARCH["archive/"]
@@ -881,7 +881,7 @@ graph TB
 ### Folder structure
 
 ```
-dblocal/
+localith/
 ├─ Cargo.toml                  # workspace
 ├─ crates/
 │  ├─ core/
@@ -894,7 +894,7 @@ dblocal/
 │  │     ├─ ports/             # allocation + bind test
 │  │     ├─ secrets/           # keyring + file fallback
 │  │     ├─ store/             # rusqlite, schema migrations
-│  │     └─ paths.rs           # the single source of ~/.dblocal paths
+│  │     └─ paths.rs           # the single source of ~/.localith paths
 │  ├─ gui/
 │  │  └─ src/
 │  │     ├─ app.rs             # GPUI root
@@ -908,7 +908,7 @@ dblocal/
 │  ├─ appimage/ · deb/ · rpm/ · msi/ · dmg/
 │  └─ install.sh
 ├─ docs/
-│  ├─ prd/dblocal/             # this document
+│  ├─ prd/localith/             # this document
 │  └─ spikes/                  # Phase 0 output
 └─ .github/workflows/          # ci.yml, release.yml, catalog.yml
 ```
@@ -941,8 +941,8 @@ dblocal/
 | Privacy | Zero network requests other than engine downloads, catalog refresh, and version checks — all documented in Settings → Privacy | Test with a recording proxy in CI; the host list is verified |
 | Reliability | A failure midway through an install never leaves a half-built runtime or instance | Fault-injection test (connection drop, disk full, process killed) |
 | Reliability | `state.db` survives an app killed forcibly (WAL + transactions) | `kill -9` test, then reopen |
-| Observability | The app log rotates at `~/.dblocal/logs/app.log` (max 3 × 10 MB), level set by `DBLOCAL_LOG` | Manual test + rotation test |
-| Observability | Every displayed error has a stable code (`DBL-xxxx`) to search in the docs | Review + message snapshot tests |
+| Observability | The app log rotates at `~/.localith/logs/app.log` (max 3 × 10 MB), level set by `LOCALITH_LOG` | Manual test + rotation test |
+| Observability | Every displayed error has a stable code (`LTH-xxxx`) to search in the docs | Review + message snapshot tests |
 | Accessibility | The whole first-session flow can be completed with a keyboard; contrast ≥ 4.5:1; status not conveyed by colour alone | Manual checklist per release (F-PLH) |
 | License | Every dependency (including transitive) is GPL-compatible; the allowlist is enforced by `cargo deny` and fails the build | CI gate |
 | License | Every binary release ships with the matching source tag and a `COPYING` file (GPLv3 §6); the About page shows the license + third-party license list | CI gate + release review |
@@ -959,9 +959,9 @@ dblocal/
 | Phase | Goal | Features | Definition of done |
 |---|---|---|---|
 | **0 — Spikes & foundation** | Prove the three riskiest assumptions before writing product code | F-SPK-01..05 | Five spikes documented with YES/NO answers. **Decision gate:** if F-SPK-02 (Valkey Windows) fails → the D-13 fallback runs and the PRD is updated before Phase 1. If F-SPK-04 (tray) fails → D-04 is replaced and the retention impact is recorded. Workspace + CI matrix green. |
-| **1 — MVP vertical slice** | A developer can install DBLocal, run PostgreSQL or Valkey, and use it for a real project | F-CAT, F-RTM, F-PRT, F-INS, F-CRD, F-LOG, F-TRY, F-PKG-01..03 | On the first release targets — **Linux x86_64/aarch64 and Windows x86_64** (macOS deferred, D-26): download → create → start → copy URI → connect succeeds, with engines available per OS as the catalog says (no Valkey on Windows, D-26). TTFRI PostgreSQL p50 < 120 s measured in CI. An instance survives an app quit and reconnects when the app is opened. AppImage/.tar.gz (Linux) and .zip (Windows) + `install.sh` ship on GitHub Releases with checksums; the macOS `.dmg` follows when macOS is turned back on (D-26). |
-| **2 — MySQL family, CLI & native packages** | The four-engine promise is met, and DBLocal works without a terminal **and** from inside one | F-ENG, F-DBU, F-OPN, F-CLI, F-PKG-04..05 | MySQL & MariaDB pass the same E2E as Phase 1. Creating a database for a new project can be done entirely from the GUI. `dblocal` subcommands complete with `--json` and exit codes. `.deb`/`.rpm`/`.msi` ship; self-update works on macOS & Windows and is disabled for package-manager installs. |
-| **3 — Configuration, autostart & polish** | DBLocal becomes part of the daily routine and can be tuned without opening a file | F-CFG, F-AUT, F-PLH | A configuration form for all four engines with automatic recovery from a bad configuration. Autostart is installed through user-level mechanisms on three OSes and can be cleanly revoked. The accessibility checklist passes. |
+| **1 — MVP vertical slice** | A developer can install Localith, run PostgreSQL or Valkey, and use it for a real project | F-CAT, F-RTM, F-PRT, F-INS, F-CRD, F-LOG, F-TRY, F-PKG-01..03 | On the first release targets — **Linux x86_64/aarch64 and Windows x86_64** (macOS deferred, D-26): download → create → start → copy URI → connect succeeds, with engines available per OS as the catalog says (no Valkey on Windows, D-26). TTFRI PostgreSQL p50 < 120 s measured in CI. An instance survives an app quit and reconnects when the app is opened. AppImage/.tar.gz (Linux) and .zip (Windows) + `install.sh` ship on GitHub Releases with checksums; the macOS `.dmg` follows when macOS is turned back on (D-26). |
+| **2 — MySQL family, CLI & native packages** | The four-engine promise is met, and Localith works without a terminal **and** from inside one | F-ENG, F-DBU, F-OPN, F-CLI, F-PKG-04..05 | MySQL & MariaDB pass the same E2E as Phase 1. Creating a database for a new project can be done entirely from the GUI. `localith` subcommands complete with `--json` and exit codes. `.deb`/`.rpm`/`.msi` ship; self-update works on macOS & Windows and is disabled for package-manager installs. |
+| **3 — Configuration, autostart & polish** | Localith becomes part of the daily routine and can be tuned without opening a file | F-CFG, F-AUT, F-PLH | A configuration form for all four engines with automatic recovery from a bad configuration. Autostart is installed through user-level mechanisms on three OSes and can be cleanly revoked. The accessibility checklist passes. |
 
 ### Phase Dependency Check ✅
 
@@ -1010,7 +1010,7 @@ Context: a cross-OS elevation flow is expensive and risky. Decision: all binarie
 Context: users expect the database to stay up even when the app is closed, but a supervising daemon doubles the architecture surface. Decision: detached spawn + pidfile + reconciliation when the app starts. Consequence: no auto-restart on crash (v1 non-goal); PID validation must check the exe name and start time to avoid PID reuse. Status: Approved.
 
 **D-11 | CLI in Phase 2, with a UI-agnostic core crate from Phase 1**
-Context: a CLI is high value for the target user but widens Phase 1. Decision: logic lives in `dblocal-core`; GUI in Phase 1, CLI subcommands in Phase 2 on the same binary. Consequence: correct module boundaries are forced from the start; the GUI must detect state changes from other processes from Phase 2 onward. Status: Approved.
+Context: a CLI is high value for the target user but widens Phase 1. Decision: logic lives in `localith-core`; GUI in Phase 1, CLI subcommands in Phase 2 on the same binary. Consequence: correct module boundaries are forced from the start; the GUI must detect state changes from other processes from Phase 2 onward. Status: Approved.
 
 **D-12 | Engine binaries are downloaded from upstream, guided by our own JSON catalog**
 Context: none of the three engines ships a uniform official binary across five OS targets. Decision: the app does not distribute binaries; a JSON catalog produced by a CI job points at upstream artifacts with checksums. Consequence: no redistribution/licensing burden and the installer stays small; but it depends on third parties, and checksum verification becomes absolutely mandatory. Status: Approved.
@@ -1031,7 +1031,7 @@ Context: existing project `.env` files expect 5432/3306, but a port can be taken
 Context: a local service without authentication is a DNS-rebinding target and can be reached by other users on the same machine; yet many old `.env` files expect root without a password. Decision: default a random 24-character password in the keychain, bind only to `127.0.0.1`, with an explicit "no password" option that carries a warning. Consequence: needs keychain integration on three OSes + a `0600` file fallback; a password must never appear in `state.db`, logs, or process arguments. Status: Approved.
 
 **D-18 | Deleting an instance offers delete-data or archive**
-Context: dev data is often disposable, but accidental loss cannot be undone. Decision: a dialog with two actions; deleting the data requires typing the instance name; archive moves it to `~/.dblocal/archive/`. Consequence: needs a Storage page to clean up archives so the disk does not quietly bloat. Status: Approved.
+Context: dev data is often disposable, but accidental loss cannot be undone. Decision: a dialog with two actions; deleting the data requires typing the instance name; archive moves it to `~/.localith/archive/`. Consequence: needs a Storage page to clean up archives so the disk does not quietly bloat. Status: Approved.
 
 **D-19 | Bundled catalog + 24-hour TTL refresh; resumable downloads**
 Context: engine downloads can reach hundreds of MB (MySQL 80 MB to 832 MB, see D-24) and networks are unreliable. Decision: the catalog snapshot is bundled, refreshed in the background with a 24-hour TTL; a failed refresh does not surface an error; downloads use HTTP Range and must pass SHA-256. Consequence: the app stays useful offline; new engine security releases can reach users without an app update. Status: Approved.
@@ -1042,8 +1042,8 @@ Context: macOS blocks non-notarized apps hard, requiring a terminal command — 
 **D-21 | Phase order: P0 spikes → P1 PostgreSQL + Valkey → P2 MySQL/MariaDB + CLI + packages → P3 configuration + autostart**
 Context: an `EngineAdapter` designed from one engine risks the wrong abstraction. Decision: Phase 1 takes the two most different engines (complex PostgreSQL, simple Valkey). Consequence: Phase 1 stays a complete vertical slice; MySQL and MariaDB become cheap once the trait is proven; the biggest risk is paid down in Phase 0. Status: Approved.
 
-**D-22 | Product name: DBLocal, binary `dblocal`, data in `~/.dblocal/`**
-Context: the name determines the binary, paths and documentation slug. Decision: DBLocal. Consequence: paths and naming are locked across the PRD; name availability on crates.io, Homebrew, and a domain must be checked before the public release. Status: Approved.
+**D-22 | Product name: Localith, binary `localith`, data in `~/.localith/`**
+Context: the name determines the binary, paths and documentation slug. Decision: Localith. Consequence: paths and naming are locked across the PRD; name availability on crates.io, Homebrew, and a domain must be checked before the public release. Status: Approved.
 
 **D-23 | Zed IDE-style UI**
 Context: the user asked for a Zed IDE-like look, referencing GPUI examples in the Zed repository (`crates/gpui/examples`). Zed is a workspace with a dock and tabbed panes, not a page-window app. Decision: an Instances panel (tree per engine) in the left dock, a centre pane tabbed per instance (Overview, Logs, Databases, Config), a status bar at the bottom, a `Ctrl/Cmd+K` command palette, toasts and modals; dark and light themes based on the Atom One Dark/Light palette (MIT), without copying any Zed theme or code. Consequence: (a) the `gpui` crate and its examples are Apache-2.0 so they may be referenced and small pieces adapted with attribution, but Zed IDE's own `ui` and `theme` crates are GPL-3.0-or-later, live inside the Zed workspace, and are not available on crates.io, so they cannot be a dependency; (b) One Dark's signature muted greys fail the 4.5:1 contrast required by F-PLH-02 (e.g. `#5c6370` is only 2.32:1), so colour tokens must pass an automated contrast test and failing colours must be lightened; (c) `gpui-component` provides a JSON theme system and dock/tab/sidebar components, but does not ship an One Dark theme, so the theme is written ourselves; (d) the font choice (IBM Plex Sans, SIL OFL 1.1) depends on the binary size cost measured in Phase 0. Details: `docs/design/UI-DIRECTION.md`. Status: Approved.
@@ -1054,11 +1054,11 @@ Decision: the catalog only contains combinations whose artifacts really exist; o
 Status: Approved (Rezky's decision 2026-11-25).
 
 **D-25 | UI follows the user's prototype (GPUI Kit), not the W1-G shell**
-Context: after D-23, the user asked the UI to use GPUI Kit (https://gpui-kit.com/docs/) and handed over a complete prototype `dblocal-gpui` (copied into `docs/design/prototype/dblocal-gpui/`, including three screenshots): a title bar with a breadcrumb and catalog status, an Instances dock as a tree per engine with a filter and a Runtimes section, a tab per instance with a status glyph, an instance header (Start/Stop, Restart, Open in…), Overview/Logs/Databases/Config sub-tabs, a New instance dialog with engine cards, a version list badged "Installed"/"Download", name and port validation, a no-password option, and a status bar. Its base palette is `#15161d`, derived from One Dark, so it is consistent with D-23. The prototype uses in-memory sample data and the umbrella crate `gpui-kit = "=0.10.0"`, the same stack as the already-used `gpui-pre =0.3.12` + `gpui-component =0.10.0`. Decision: the prototype's layout, dark theme, components and visual behavior are the UI reference; the data layer, event bridge, state, `strings.rs` and W1-G tests are kept and the views are replaced. Prototype content without a backend (Databases tab = Phase 2, Config tab = Phase 3, Open in… = Phase 2) shows as an honest "not available yet" state in production mode and never shows fabricated data; the prototype's sample data lives only in mock/demo builds. W1-G features not in the prototype (command palette, delete instance, toasts, offline banner, download progress) stay, in the prototype's style. The light theme is written in the same visual language. All text colours must pass 4.5:1 contrast (F-PLH-02). Consequence: the umbrella crate `gpui-kit` pulls in `x11rb` and `xkbcommon`, so building it on Linux needs `libxkbcommon-x11-devel` (absent on this development machine); whether to use the umbrella crate or direct dependencies is decided by the W2-D result. Status: Approved (direct user request).
+Context: after D-23, the user asked the UI to use GPUI Kit (https://gpui-kit.com/docs/) and handed over a complete prototype `localith-gpui` (copied into `docs/design/prototype/localith-gpui/`, including three screenshots): a title bar with a breadcrumb and catalog status, an Instances dock as a tree per engine with a filter and a Runtimes section, a tab per instance with a status glyph, an instance header (Start/Stop, Restart, Open in…), Overview/Logs/Databases/Config sub-tabs, a New instance dialog with engine cards, a version list badged "Installed"/"Download", name and port validation, a no-password option, and a status bar. Its base palette is `#15161d`, derived from One Dark, so it is consistent with D-23. The prototype uses in-memory sample data and the umbrella crate `gpui-kit = "=0.10.0"`, the same stack as the already-used `gpui-pre =0.3.12` + `gpui-component =0.10.0`. Decision: the prototype's layout, dark theme, components and visual behavior are the UI reference; the data layer, event bridge, state, `strings.rs` and W1-G tests are kept and the views are replaced. Prototype content without a backend (Databases tab = Phase 2, Config tab = Phase 3, Open in… = Phase 2) shows as an honest "not available yet" state in production mode and never shows fabricated data; the prototype's sample data lives only in mock/demo builds. W1-G features not in the prototype (command palette, delete instance, toasts, offline banner, download progress) stay, in the prototype's style. The light theme is written in the same visual language. All text colours must pass 4.5:1 contrast (F-PLH-02). Consequence: the umbrella crate `gpui-kit` pulls in `x11rb` and `xkbcommon`, so building it on Linux needs `libxkbcommon-x11-devel` (absent on this development machine); whether to use the umbrella crate or direct dependencies is decided by the W2-D result. Status: Approved (direct user request).
 
 **D-26 | First release = Linux + Windows; macOS deferred; Valkey on Windows deferred**
 Context: Rezky's decision 2026-11-24. The first release targets only Linux and Windows; macOS is deferred (not cancelled), and Windows ships **without Valkey**. The `catalog/engines.json` catalog has no Valkey artifact for Windows, `valkey-build.yml` has never run and is not run now, so there is no Windows Valkey binary to install. The claim "four engines on every OS target" (D-14, D-21, Phase 1 Definition of Done) is therefore no longer true for Windows and macOS.
-Decision: (a) first-release scope = Linux (x86_64, aarch64 best-effort) + Windows x86_64. (b) Valkey on Windows is treated as "not available on this platform" (D-13 fallback / F-SPK-02 AC3, extended to D-24): the catalog omits it, and the engine card in the New instance dialog and `dblocal create valkey` show a textual reason with code `DBL-6001`, with no download and no panic. This gate is data-driven from the catalog (`ensure_engine_supported` in `crates/core/src/instance/`, called from `validate_spec` and `create_instance`), not `cfg!(windows)`, so PostgreSQL/MySQL/MariaDB on Windows are unaffected and Windows behavior can be tested on Linux through the platform seam in the mock. (c) macOS is deferred for the first release; the macOS CI/release job is disabled through `ENABLE_MACOS` and the technical reason (E0658 `map_or_default`, Rust 1.95 vs 1.98) is recorded in `docs/dev/macos-deferred.md`.
+Decision: (a) first-release scope = Linux (x86_64, aarch64 best-effort) + Windows x86_64. (b) Valkey on Windows is treated as "not available on this platform" (D-13 fallback / F-SPK-02 AC3, extended to D-24): the catalog omits it, and the engine card in the New instance dialog and `localith create valkey` show a textual reason with code `LTH-6001`, with no download and no panic. This gate is data-driven from the catalog (`ensure_engine_supported` in `crates/core/src/instance/`, called from `validate_spec` and `create_instance`), not `cfg!(windows)`, so PostgreSQL/MySQL/MariaDB on Windows are unaffected and Windows behavior can be tested on Linux through the platform seam in the mock. (c) macOS is deferred for the first release; the macOS CI/release job is disabled through `ENABLE_MACOS` and the technical reason (E0658 `map_or_default`, Rust 1.95 vs 1.98) is recorded in `docs/dev/macos-deferred.md`.
 Consequence: the Phase 1 Definition of Done (§11) no longer demands five OS targets or Valkey on every OS; engine parity follows the real upstream artifacts (D-24) and the engine × OS matrix in the README is derived from the catalog. F-SPK-02 (Valkey Windows/macOS) stays open as post-first-release work, not a blocker for this release. macOS can be turned back on by enabling `ENABLE_MACOS` and following "Reviving macOS" in `docs/dev/macos-deferred.md`. Status: Approved (Rezky's decision 2026-11-24).
 
 ---
@@ -1072,7 +1072,7 @@ Consequence: the Phase 1 Definition of Done (§11) no longer demands five OS tar
 - **[OPEN-03]** How mature is GPUI on Windows for non-Zed apps, and how often does `gpui-pre` introduce breaking changes? → F-SPK-01 + the version pinning policy. **Spike W0-C result:** Conditional GO. The Zed-style shell renders on Wayland (GNOME 50.6, AMD RADV) with cold start p50 361 ms and p95 425 ms; the release binary is 34.2 MiB. A Vulkan pre-flight is mandatory (without Vulkan or GL, GPUI panics when creating a window; the pre-flight exits with code 78 and install hints). X11 only passed `cargo check` because `libxkbcommon-x11-devel` is not installed on the test host. Windows and macOS were not run.
 - **[OPEN-04]** Who owns the Apple Developer account and who pays the annual fee, and how is the signing secret stored in GitHub Actions?
 - **[OPEN-05]** Is the `linux-aarch64` runner available and stable for this repo, or does the arm64 build need cross-compilation/QEMU?
-- **[OPEN-06]** Is the name "DBLocal" free of conflicts on crates.io, the Homebrew cask, winget, and as a domain? (D-22.)
+- **[OPEN-06]** Is the name "Localith" free of conflicts on crates.io, the Homebrew cask, winget, and as a domain? (D-22.)
 - **[OPEN-07]** Which MySQL download endpoint is stable for automation, and do its terms allow programmatic downloading by a client app? If problematic, MariaDB becomes the main path for the MySQL family. Partly answered by spike W0-B: `dev.mysql.com/get/...` and `cdn.mysql.com` can be downloaded without accepting terms in a browser, but MySQL does not publish SHA-256 (D-24). Oracle's terms of use for programmatic downloads by client apps have not been legally reviewed and remain open.
 - **[OPEN-08]** The idle RSS < 150 MB and CPU < 1% targets were not met by the GPUI shell: spike W0-C measured 176 MB RSS and about 3.2% CPU with a 50 ms event pump. The cause is thought to be the wgpu/Vulkan baseline plus timer polling. → W1-G replaces polling with event-based wake and measures the floor of an empty GPUI window. **Resolved (Rezky's decision 2026-11-25):** the first-release limits are set to **RSS < 220 MB** and **idle CPU <= 1.5%** (measured around 194 MB and 1% on Linux).
 

@@ -10,9 +10,9 @@
 //! engine spawns, fails to bind, and the failure view must still explain it.
 //!
 //! ```sh
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   env DBLOCAL_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/dblocal-target" \
-//!   cargo test -p dblocal-core --test service_e2e -- --ignored --nocapture \
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   env LOCALITH_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/localith-target" \
+//!   cargo test -p localith-core --test service_e2e -- --ignored --nocapture \
 //!   start_failure
 //! ```
 
@@ -21,9 +21,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::paths::DblPaths;
-use dblocal_core::service::{DblService, LocalService, ServiceOptions};
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::paths::DblPaths;
+use localith_core::service::{DblService, LocalService, ServiceOptions};
 
 use crate::support::cache;
 use crate::support::clients::wait_tcp_gone;
@@ -49,14 +49,14 @@ fn cached_archive(engine: EngineKey) -> &'static str {
 }
 
 #[test]
-#[ignore = "e2e: needs the cached MySQL archive; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached MySQL archive; run with LOCALITH_E2E=1 under flock"]
 fn mysql_start_failure_reports_port_in_use_with_a_log_tail() {
     super::require_e2e();
     run_start_failure_case(EngineKey::Mysql);
 }
 
 #[test]
-#[ignore = "e2e: needs the cached MariaDB archive and libcrypt.so.1; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached MariaDB archive and libcrypt.so.1; run with LOCALITH_E2E=1 under flock"]
 fn mariadb_start_failure_reports_port_in_use_with_a_log_tail() {
     super::require_e2e();
     if !crate::support::mariadb_shim::ensure_shim_for_runtime() {
@@ -68,11 +68,11 @@ fn mariadb_start_failure_reports_port_in_use_with_a_log_tail() {
 
 fn run_start_failure_case(engine: EngineKey) {
     let version = engine_version(engine);
-    let home = TempHome::new("dblocal-e2e-startfail-");
+    let home = TempHome::new("localith-e2e-startfail-");
     let paths = home.paths();
     assert!(
         cache::extract_archive_to_runtime(&paths, engine, version, cached_archive(engine)),
-        "this case needs {} cached in ~/.cache/dblocal-dev",
+        "this case needs {} cached in ~/.cache/localith-dev",
         cached_archive(engine)
     );
 
@@ -120,7 +120,7 @@ fn run_start_failure_case(engine: EngineKey) {
     let failure = view.failure.expect("a Failed view must explain itself");
     assert_eq!(
         failure.diagnosis,
-        dblocal_core::model::StartFailure::PortInUse,
+        localith_core::model::StartFailure::PortInUse,
         "the diagnosis must come from the real {} log, not be Unknown: {}",
         engine.as_str(),
         failure.message
@@ -150,10 +150,10 @@ fn run_start_failure_case(engine: EngineKey) {
     );
 }
 
-fn wait_for_row(paths: &DblPaths, name: &str) -> dblocal_core::model::InstanceId {
+fn wait_for_row(paths: &DblPaths, name: &str) -> localith_core::model::InstanceId {
     let deadline = std::time::Instant::now() + Duration::from_secs(120);
     loop {
-        let rows = dblocal_core::store::Store::open(paths)
+        let rows = localith_core::store::Store::open(paths)
             .expect("store")
             .list_instances()
             .expect("list");
@@ -170,7 +170,7 @@ fn wait_for_row(paths: &DblPaths, name: &str) -> dblocal_core::model::InstanceId
 
 fn wait_status(
     service: &LocalService,
-    id: &dblocal_core::model::InstanceId,
+    id: &localith_core::model::InstanceId,
     status: InstanceStatus,
 ) {
     let deadline = std::time::Instant::now() + Duration::from_secs(120);

@@ -357,12 +357,12 @@ mod tests {
     #[test]
     fn windows_reg_quotes_a_quoted_path_with_spaces() {
         let quoted = quote_windows_reg_command(
-            std::path::Path::new("C:\\Program Files\\DBLocal\\dblocal.exe"),
+            std::path::Path::new("C:\\Program Files\\Localith\\localith.exe"),
             &["--autostart".to_owned()],
         )
         .expect("quote");
         assert_eq!(
-            quoted, "\"C:\\Program Files\\DBLocal\\dblocal.exe\" --autostart",
+            quoted, "\"C:\\Program Files\\Localith\\localith.exe\" --autostart",
             "the path with spaces stays one quoted token, flag appended"
         );
     }

@@ -10,7 +10,7 @@ const TEST_PORT: u16 = 65_000;
 fn target() -> MysqlTarget {
     // A non-existent socket: calls fail at connect, never at a live server.
     MysqlTarget::new(
-        "/nonexistent/dblocal-test.sock",
+        "/nonexistent/localith-test.sock",
         TEST_PORT,
         "root",
         SecretString::from("secret-canary-pw"),
@@ -25,7 +25,7 @@ fn loopback_target() -> MysqlTarget {
 
 fn socket_target() -> MysqlTarget {
     target().with_transport(Transport::Socket(PathBuf::from(
-        "/nonexistent/dblocal-test.sock",
+        "/nonexistent/localith-test.sock",
     )))
 }
 
@@ -49,7 +49,7 @@ fn debug_and_display_never_leak_the_password() {
     assert_eq!(target.statement_timeout(), Duration::from_secs(2));
     assert_eq!(
         target.socket(),
-        std::path::Path::new("/nonexistent/dblocal-test.sock")
+        std::path::Path::new("/nonexistent/localith-test.sock")
     );
     assert_eq!(target.port(), TEST_PORT);
 }
@@ -58,7 +58,7 @@ fn debug_and_display_never_leak_the_password() {
 
 #[test]
 fn transport_on_unix_is_the_socket_and_never_loopback_even_with_a_port() {
-    let socket = Path::new("/run/dblocal/mysqld-40001.sock");
+    let socket = Path::new("/run/localith/mysqld-40001.sock");
     let chosen = Transport::for_platform(true, socket, 40001);
     assert_eq!(chosen, Transport::Socket(socket.to_path_buf()));
     // The old guarantee, restated: a port being available must not move a unix
@@ -76,7 +76,7 @@ fn transport_on_unix_is_the_socket_and_never_loopback_even_with_a_port() {
 
 #[test]
 fn transport_off_unix_is_loopback_tcp_on_the_instance_port() {
-    let socket = Path::new("C:/Users/x/.dblocal/instances/db/run/mysqld-40001.sock");
+    let socket = Path::new("C:/Users/x/.localith/instances/db/run/mysqld-40001.sock");
     let chosen = Transport::for_platform(false, socket, 40001);
     assert_eq!(chosen, Transport::Loopback { port: 40001 });
     // The path is not carried into the loopback arm: a Windows host has no
@@ -92,7 +92,7 @@ fn the_target_built_on_this_platform_takes_the_matching_arm() {
     let target = target();
     match (cfg!(unix), target.transport()) {
         (true, Transport::Socket(path)) => {
-            assert_eq!(path, Path::new("/nonexistent/dblocal-test.sock"));
+            assert_eq!(path, Path::new("/nonexistent/localith-test.sock"));
         }
         (false, Transport::Loopback { port }) => assert_eq!(*port, TEST_PORT),
         other => panic!("unexpected transport for this platform: {other:?}"),
@@ -103,7 +103,7 @@ fn the_target_built_on_this_platform_takes_the_matching_arm() {
 fn opts_use_the_socket_and_never_tcp() {
     let target = socket_target();
     let opts = target.opts(Some("appdb"));
-    assert_eq!(opts.socket(), Some("/nonexistent/dblocal-test.sock"));
+    assert_eq!(opts.socket(), Some("/nonexistent/localith-test.sock"));
     assert!(opts.prefer_socket());
     assert_eq!(opts.db_name(), Some("appdb"));
     // A named db for the statement, none for the admin connection.
@@ -112,7 +112,7 @@ fn opts_use_the_socket_and_never_tcp() {
     // socket before it looks at any TCP address.
     assert_eq!(
         target.opts(None).socket(),
-        Some("/nonexistent/dblocal-test.sock")
+        Some("/nonexistent/localith-test.sock")
     );
 }
 
@@ -219,7 +219,7 @@ fn connection_to_a_missing_socket_is_a_typed_connect_error() {
 #[test]
 fn connection_to_a_closed_loopback_port_is_a_typed_connect_error() {
     // The non-unix arm end to end: an unreachable 127.0.0.1 port maps to
-    // `Connect` (DBL-8100) and never panics, with no socket configured.
+    // `Connect` (LTH-8100) and never panics, with no socket configured.
     let admin = MysqlAdmin::new(loopback_target());
     let db = Identifier::new("appdb").expect("valid");
     assert_eq!(

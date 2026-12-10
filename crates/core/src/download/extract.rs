@@ -300,7 +300,7 @@ async fn rename_with_antivirus_retry(staging: &Path, final_dir: &Path) -> Result
                         format!(
                             "failed to finalize runtime directory after {} attempts: {e}. \
                              This may be caused by antivirus or indexing software locking \
-                             newly extracted files; try allowing the DBLocal directory and \
+                             newly extracted files; try allowing the Localith directory and \
                              installing again.",
                             WINDOWS_RENAME_RETRIES
                         ),

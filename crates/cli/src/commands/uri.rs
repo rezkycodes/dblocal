@@ -1,4 +1,4 @@
-use dblocal_core::service::UriFormat;
+use localith_core::service::UriFormat;
 
 use crate::cli::EXIT_OK;
 use crate::commands::{Ctx, find_instance};

@@ -64,7 +64,7 @@ pub(super) fn row_exists(h: &Harness) -> bool {
         .any(|runtime| runtime.id() == RUNTIME_ID)
 }
 
-/// Opens the runtime lock file the way another DBLocal process does.
+/// Opens the runtime lock file the way another Localith process does.
 pub(super) fn other_process_lock(h: &Harness) -> File {
     let path = h.paths.root().join(LOCK_FILE);
     std::fs::create_dir_all(path.parent().expect("lock parent")).expect("locks dir");
@@ -257,7 +257,7 @@ fn removal_is_refused_while_another_process_uses_the_runtime() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("busy");
 
-    assert_eq!(err.code(), "DBL-1007", "{err}");
+    assert_eq!(err.code(), "LTH-1007", "{err}");
     assert!(runtime_is_installed(&dir, ENGINE), "nothing was removed");
     assert!(row_exists(&h), "the row stays");
 
@@ -328,7 +328,7 @@ fn removal_is_refused_while_an_instance_uses_it_and_names_the_instances() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("in use");
 
-    assert_eq!(err.code(), "DBL-1006", "{err}");
+    assert_eq!(err.code(), "LTH-1006", "{err}");
     assert!(err.to_string().contains("app-dev"), "{err}");
     assert!(row_exists(&h));
 }
@@ -343,7 +343,7 @@ fn a_row_pointing_at_instance_data_is_refused_and_nothing_is_deleted() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("refused");
 
-    assert_eq!(err.code(), "DBL-2003", "{err}");
+    assert_eq!(err.code(), "LTH-2003", "{err}");
     assert!(data.join("PG_VERSION").is_file(), "instance data survives");
     assert!(row_exists(&h));
 }
@@ -357,7 +357,7 @@ fn a_row_pointing_outside_the_home_is_refused() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("refused");
 
-    assert_eq!(err.code(), "DBL-2003", "{err}");
+    assert_eq!(err.code(), "LTH-2003", "{err}");
     assert!(outside.path().join("keep").is_file());
 }
 
@@ -374,7 +374,7 @@ fn a_symlinked_runtime_directory_is_refused_and_its_target_survives() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("refused");
 
-    assert_eq!(err.code(), "DBL-2003", "{err}");
+    assert_eq!(err.code(), "LTH-2003", "{err}");
     assert!(runtime_is_installed(&target, ENGINE));
     assert!(row_exists(&h));
 }
@@ -392,7 +392,7 @@ fn a_symlinked_engine_directory_is_refused() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("refused");
 
-    assert_eq!(err.code(), "DBL-2003", "{err}");
+    assert_eq!(err.code(), "LTH-2003", "{err}");
     assert!(target.join("18.7").is_dir());
 }
 
@@ -406,7 +406,7 @@ fn a_symlinked_locks_directory_never_writes_outside_the_home() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("refused");
 
-    assert_eq!(err.code(), "DBL-2003", "{err}");
+    assert_eq!(err.code(), "LTH-2003", "{err}");
     assert_eq!(
         std::fs::read_dir(outside.path()).expect("read").count(),
         0,
@@ -503,7 +503,7 @@ fn a_permission_failure_never_leaves_a_create_stuck() {
     );
     h.create(h.spec("after-failure", ENGINE, test_port()));
     assert!(runtime_is_installed(&dir, ENGINE));
-    assert_eq!(err.code(), "DBL-3004", "{err}");
+    assert_eq!(err.code(), "LTH-3004", "{err}");
 
     // The user fixes the permission and retries: every leftover goes.
     delete_all_instances(&h, DeleteMode::PurgeData);

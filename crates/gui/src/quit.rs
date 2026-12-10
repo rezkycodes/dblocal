@@ -6,8 +6,8 @@
 
 use std::time::Duration;
 
-use dblocal_core::model::InstanceId;
-use dblocal_core::service::{InstanceView, OperationId};
+use localith_core::model::InstanceId;
+use localith_core::service::{InstanceView, OperationId};
 
 use crate::format;
 
@@ -15,7 +15,7 @@ use crate::format;
 /// finish. Derived from the engine grace period (never a literal) with a margin
 /// for the service to report the outcome.
 pub const QUIT_STOP_TIMEOUT: Duration =
-    Duration::from_secs(dblocal_core::consts::STOP_GRACE_SECS + 10);
+    Duration::from_secs(localith_core::consts::STOP_GRACE_SECS + 10);
 
 /// Pure quit state.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -267,7 +267,7 @@ pub fn running_instance_ids(views: &[InstanceView]) -> Vec<InstanceId> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dblocal_core::model::{
+    use localith_core::model::{
         AuthMode, EngineKey, Instance, InstanceName, InstanceSpec, InstanceStatus, Port,
     };
     use std::time::SystemTime;

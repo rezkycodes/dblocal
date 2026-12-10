@@ -5,9 +5,9 @@
 //! port), the action it runs, and — when it cannot run right now — the reason
 //! shown to the user. Re-exported from `format` so call sites are unchanged.
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::InstanceView;
-use dblocal_core::strings;
+use localith_core::model::InstanceStatus;
+use localith_core::service::InstanceView;
+use localith_core::strings;
 
 use super::{can_start, can_stop, is_busy};
 

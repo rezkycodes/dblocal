@@ -254,7 +254,7 @@ mod tests {
     fn an_ampersand_in_the_path_is_xml_escaped() {
         let home = tempdir().expect("tempdir");
         let backend = MacosBackend::with_uid(home.path(), 501, Arc::new(FakeRunner::new()));
-        let exe = home.path().join("A & B").join("dblocal");
+        let exe = home.path().join("A & B").join("localith");
         backend
             .enable(&LoginItem::for_exe(exe).expect("item"))
             .expect("enable");

@@ -35,10 +35,10 @@ fn private(dir: &Path) -> PathBuf {
 
 #[test]
 fn natural_socket_path_is_mysqld_port_under_run_dir() {
-    let p = socket_path(Path::new("/home/u/.dblocal/instances/app/run"), 3307);
+    let p = socket_path(Path::new("/home/u/.localith/instances/app/run"), 3307);
     assert_eq!(
         p,
-        PathBuf::from("/home/u/.dblocal/instances/app/run/mysqld-3307.sock")
+        PathBuf::from("/home/u/.localith/instances/app/run/mysqld-3307.sock")
     );
 }
 
@@ -89,12 +89,12 @@ fn socket_path_from_my_cnf_reads_the_directive() {
     let cnf = dir.path().join("my.cnf");
     fs::write(
         &cnf,
-        "[mysqld]\n socket = /tmp/dblocal-1/m42000-abcd.sock \n",
+        "[mysqld]\n socket = /tmp/localith-1/m42000-abcd.sock \n",
     )
     .expect("write");
     assert_eq!(
         socket_path_from_my_cnf(&cnf),
-        Some(PathBuf::from("/tmp/dblocal-1/m42000-abcd.sock"))
+        Some(PathBuf::from("/tmp/localith-1/m42000-abcd.sock"))
     );
     fs::write(&cnf, "[mysqld]\nsocket=\nport=42000\n").expect("write");
     assert_eq!(socket_path_from_my_cnf(&cnf), None);
@@ -107,7 +107,7 @@ fn cleanup_from_my_cnf_skips_foreign_socket_and_removes_a_verified_one() {
     fs::create_dir_all(&run_dir).expect("run");
     let xdg = dir.path().join("xdg");
     fs::create_dir_all(&xdg).expect("xdg");
-    let fb = private(&xdg.join("dblocal"));
+    let fb = private(&xdg.join("localith"));
     let cnf = run_dir.join("my.cnf");
 
     let foreign = dir.path().join("notes.txt");
@@ -143,7 +143,7 @@ fn prepare_run_creates_the_private_tmpdir_and_recreates_a_lost_fallback_dir() {
     fs::create_dir_all(&run_dir).expect("run");
     let xdg = dir.path().join("xdg");
     fs::create_dir_all(&xdg).expect("xdg");
-    let fb = xdg.join("dblocal");
+    let fb = xdg.join("localith");
     let sock = fb.join("m42120-abc123def456.sock");
     fs::write(
         run_dir.join("my.cnf"),
@@ -176,7 +176,7 @@ fn prepare_run_removes_a_stale_socket_and_refuses_a_regular_file() {
     fs::create_dir_all(&run_dir).expect("run");
     let xdg = dir.path().join("xdg");
     fs::create_dir_all(&xdg).expect("xdg");
-    let fb = private(&xdg.join("dblocal"));
+    let fb = private(&xdg.join("localith"));
     let sock = fb.join("m42121-abc123def456.sock");
     bind_socket(&sock);
     fs::write(
@@ -214,8 +214,8 @@ fn prepare_run_refuses_a_symlinked_or_loose_fallback_dir() {
     let xdg = dir.path().join("xdg");
     fs::create_dir_all(&xdg).expect("xdg");
     let target = private(&dir.path().join("target"));
-    symlink(&target, xdg.join("dblocal")).expect("symlink");
-    let sock = xdg.join("dblocal").join("m42122-abc123def456.sock");
+    symlink(&target, xdg.join("localith")).expect("symlink");
+    let sock = xdg.join("localith").join("m42122-abc123def456.sock");
     fs::write(
         run_dir.join("my.cnf"),
         format!("[mysqld]\nsocket={}\n", sock.display()),
@@ -231,7 +231,7 @@ fn prepare_run_refuses_a_symlinked_or_loose_fallback_dir() {
     assert!(err.to_string().contains("not a real directory"), "{err}");
 
     let loose_xdg = dir.path().join("loose-xdg");
-    let loose = loose_xdg.join("dblocal");
+    let loose = loose_xdg.join("localith");
     fs::create_dir_all(&loose).expect("loose");
     fs::set_permissions(&loose, fs::Permissions::from_mode(0o755)).expect("chmod");
     let sock = loose.join("m42122-abc123def456.sock");
@@ -317,9 +317,9 @@ fn public_prepare_run_prepares_the_tmpdir_before_any_config_exists() {
 fn cleanup_entrypoint_reads_xdg_and_removes_a_verified_socket() {
     // Exercise the environment-reading wrapper so the production entry point is
     // covered too. It uses the real XDG_RUNTIME_DIR and uid of this process; the
-    // path we place is inside /tmp/dblocal-<uid>, which is always a candidate.
+    // path we place is inside /tmp/localith-<uid>, which is always a candidate.
     let uid = uid();
-    let fb = PathBuf::from(format!("/tmp/dblocal-{uid}"));
+    let fb = PathBuf::from(format!("/tmp/localith-{uid}"));
     crate::fsutil::ensure_private_dir(&fb).expect("candidate dir");
     let sock = fb.join(format!("m42600-{}.sock", "a".repeat(12)));
     bind_socket(&sock);

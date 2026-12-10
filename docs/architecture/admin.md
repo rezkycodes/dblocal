@@ -12,13 +12,13 @@ Code layout:
 |---|---|
 | `admin/sql.rs` (+ `admin/sql/tests.rs`) | Pure SQL builders, identifier validation, quoting, hostile corpus |
 | `admin/postgres.rs` (+ `admin/postgres/tests.rs`) | `tokio-postgres` execution, the F-DBU-03 AC2 reset state machine |
-| `admin/error.rs` | Module-local `AdminError` with `DBL-8100..=8199` codes |
+| `admin/error.rs` | Module-local `AdminError` with `LTH-8100..=8199` codes |
 | `admin/messages.rs` | User messages, one static string per variant |
 
 ## Invariants honoured
 
 - Loopback only: `AdminTarget::new` rejects any host that is not `127.0.0.1`,
-  `::1` or `localhost` (`AdminError::NonLoopbackHost`, `DBL-8102`). `localhost`
+  `::1` or `localhost` (`AdminError::NonLoopbackHost`, `LTH-8102`). `localhost`
   is dialled as `127.0.0.1` so no resolver can redirect the connection.
 - No raw string concatenation with unvalidated input. Identifiers are wrapped in
   `Identifier`, whose only constructors enforce `[A-Za-z][A-Za-z0-9_]*` up to 63
@@ -69,7 +69,7 @@ the requested encoding is honoured even when `template1` was customised.
 Passwords are **never** sent as cleartext in `CREATE ROLE` / `ALTER ROLE`.
 PostgreSQL logs the text of a failing statement by default
 (`log_min_error_statement = error`), and `logs/postgres.log` is the file surfaced
-by `dblocal logs` and the Logs tab. Instead the client computes a SCRAM-SHA-256
+by `localith logs` and the Logs tab. Instead the client computes a SCRAM-SHA-256
 verifier with `postgres_protocol::password::scram_sha_256` and sends
 `PASSWORD 'SCRAM-SHA-256$4096:...'` as a plain literal (not `E'...'`). The
 server stores a verifier either way, so authentication is unchanged. Every admin
@@ -124,7 +124,7 @@ ORDER BY d.datname;
 `drop_database(db, force)`:
 - `force == false` (the default): `database_connection_count`: `SELECT count(*)
   FROM pg_stat_activity WHERE datname = $1` (name **bound**). A non-zero count is
-  `AdminError::DatabaseInUse` (`DBL-8106`) and nothing is dropped. This is the
+  `AdminError::DatabaseInUse` (`LTH-8106`) and nothing is dropped. This is the
   typed error the task requires, and it means the caller never sees a raw
   `55006`.
 - `force == true`: `DROP DATABASE "<db>" WITH (FORCE)`. The switch is explicit so
@@ -157,10 +157,10 @@ generate new_password
 
 - If `apply` fails, nothing changed; the error is returned and no rollback runs.
 - If `verify` fails, the engine is rolled back to the old password and the error
-  is `PasswordVerify` (`DBL-8112`).
+  is `PasswordVerify` (`LTH-8112`).
 - If the sink fails, the engine is rolled back and the error is
-  `CredentialStore` (`DBL-8113`).
-- If the rollback itself fails, the error is `RollbackFailed` (`DBL-8114`) and
+  `CredentialStore` (`LTH-8113`).
+- If the rollback itself fails, the error is `RollbackFailed` (`LTH-8114`) and
   says the state is inconsistent. It carries only `RollbackState { engine_changed,
   sink_failed, rollback_failed }` — never a secret.
 
@@ -178,7 +178,7 @@ itself for `PasswordEngine`, the keychain for `CredentialSink`.
 
 ## Error codes
 
-`DBL-8100..=8199`, all in `admin/error.rs`. A table test asserts every code is
+`LTH-8100..=8199`, all in `admin/error.rs`. A table test asserts every code is
 inside the range, unique, and reached by a variant.
 
 | Code | Variant | Meaning |
@@ -254,7 +254,7 @@ Databases tab shows nothing for a Valkey instance. This matches the PRD's
 - **Finding.** A failing `CREATE ROLE`/`ALTER ROLE` caused PostgreSQL to log the
   statement text at `log_min_error_statement = error` (default). The reviewer
   probe saw `STATEMENT: CREATE ROLE "leaky" LOGIN PASSWORD E'<cleartext>'` in
-  `logs/postgres.log`, which is the file surfaced by `dblocal logs` and the Logs
+  `logs/postgres.log`, which is the file surfaced by `localith logs` and the Logs
   tab. This violated "passwords never appear in logs" for any failure after parse
   (duplicate role, timeout, missing role, failed reset rollback).
 - **Fix.** The client computes the SCRAM verifier with
@@ -279,8 +279,8 @@ Databases tab shows nothing for a Valkey instance. This matches the PRD's
 ### F2 (MEDIUM) — wrong password vs stopped engine
 
 Connect failures carrying SQLSTATE `28P01`/`28000` map to `AuthFailed`
-(DBL-8116) with its own message; timeouts/refused connections remain
-`Connect` (DBL-8100). Neither error's Debug/Display contains the password.
+(LTH-8116) with its own message; timeouts/refused connections remain
+`Connect` (LTH-8100). Neither error's Debug/Display contains the password.
 
 ### F3 (MEDIUM) — admin API panics inside a tokio runtime
 
@@ -291,7 +291,7 @@ and from `spawn_blocking`.
 
 ### F4 (LOW) — `UserNotFound`
 
-`42704` from role DDL/DCL call sites maps to `UserNotFound` (DBL-8108); the
+`42704` from role DDL/DCL call sites maps to `UserNotFound` (LTH-8108); the
 mapping is scoped to role statements so other `42704`s stay `QueryFailed`.
 
 ### F5 (LOW) — force pinned by pure builder
@@ -317,8 +317,8 @@ public method that takes a name.
   20000-29999, with a `/proc` guard that kills any `postgres` whose executable
   lives in that home — even on panic. Because it starts a real engine, every run
   holds the machine-wide lock (Common Rules 12):
-  `DBLOCAL_E2E=1 flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" cargo test -p
-  dblocal-core --test admin_e2e -- --ignored --test-threads=1`. Cases: create is
+  `LOCALITH_E2E=1 flock -w 3600 "$HOME/.cache/localith-e2e.lock" cargo test -p
+  localith-core --test admin_e2e -- --ignored --test-threads=1`. Cases: create is
   UTF8 with a size; read-only cannot write; read-write can; drop refuses an open
   connection and succeeds after; hostile names change nothing; reset succeeds and
   the old password stops working; a failing sink rolls back and the old password
@@ -394,7 +394,7 @@ Windows has no unix socket: `mysqld`/`mariadbd` do not create one, and
 `DriverError::NamedPipesDisabled` for any `Opts` that carries a socket path on a
 non-unix target. Before W4-A3 that made every `list_databases`, `create_database`,
 `drop_database`, `create_user` and `reset_superuser_password` fail with
-`DBL-8100` on Windows. Admin now dials `127.0.0.1:<instance port>`:
+`LTH-8100` on Windows. Admin now dials `127.0.0.1:<instance port>`:
 
 - The host is the literal `127.0.0.1` (`MANAGED_ACCOUNT_HOST`), equal to the host
   the created accounts live at (`user@'127.0.0.1'`), and never `localhost` — so no
@@ -426,19 +426,19 @@ and limits:
   the bind are not atomic.
 - **The running gate (W4-A3 fix 1).** `instance/admin_ops.rs::executor_for`
   refuses any instance whose status is not `Running` with `AdminError::Connect`
-  (`DBL-8100`, "Make sure the server is running") — the same answer a stopped
+  (`LTH-8100`, "Make sure the server is running") — the same answer a stopped
   server already produced by failing to connect. The gate runs **before** the
   credential read and **before** the factory builds an executor, so an admin call
   to a Stopped, Starting, Stopping or Failed row never reads the superuser
   password and never dials. The **engine gate runs first** (W4-A3 fix 2): a
-  Valkey instance answers `Unsupported` (`DBL-8111`) whether it is running or
+  Valkey instance answers `Unsupported` (`LTH-8111`) whether it is running or
   stopped, because starting it cannot create named databases or login roles. So
   the gate order is engine → running → password, and only the engine answer is
   state-independent. (Before the fix the docs claimed this but the code
-  never checked: `dblocal db list <stopped>` on an immediately reused port — the
+  never checked: `localith db list <stopped>` on an immediately reused port — the
   user's own MySQL on 3306 is the obvious case — would have handed the password
   to whatever now listens there. This affected PostgreSQL on every OS and MySQL
-  and MariaDB on Windows; on unix the MySQL socket is DBLocal's own path.)
+  and MariaDB on Windows; on unix the MySQL socket is Localith's own path.)
 - **The remaining window.** The gate narrows the race, it does not close it: if
   the status says `Running` and the engine dies and some other process binds the
   port before the admin dial, the password still goes to that process. Closing
@@ -451,7 +451,7 @@ and limits:
   protects — never signal an unidentified process — still holds, because admin
   never signals anything.
 - If a hostile local process can race the bind, it already shares the user's
-  session and can read the same `~/.dblocal` data; loopback TCP does not widen
+  session and can read the same `~/.localith` data; loopback TCP does not widen
   that boundary beyond the port window itself. This is recorded so a future
   hardening task can add a post-connect server identity check (e.g. a
   `SELECT @@version_comment` / handshake fingerprint) if the owner wants it.
@@ -466,7 +466,7 @@ URI uses), not `localhost`, so a client opened with the URI can log in.
 |---|---|
 | list databases | `SELECT s.SCHEMA_NAME, COALESCE(SUM(t.DATA_LENGTH + t.INDEX_LENGTH),0) FROM information_schema.SCHEMATA s LEFT JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = s.SCHEMA_NAME WHERE s.SCHEMA_NAME NOT IN ('mysql','sys','information_schema','performance_schema') GROUP BY s.SCHEMA_NAME ORDER BY s.SCHEMA_NAME` |
 | create database | ``CREATE DATABASE `name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`` |
-| drop database (`force != true`, default) | `SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB = ?`; if > 0, `DBL-8106`, else ``DROP DATABASE `name``` |
+| drop database (`force != true`, default) | `SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB = ?`; if > 0, `LTH-8106`, else ``DROP DATABASE `name``` |
 | drop database (`force`) | ``DROP DATABASE `name``` (no pre-check) |
 | create user | ``CREATE USER `u`@'127.0.0.1' IDENTIFIED BY '<escaped>'`` |
 | grant `ro` | ``GRANT SELECT ON `db`.* TO `u`@'127.0.0.1'`` |
@@ -480,7 +480,7 @@ Constraints:
   `ALL`, never `WITH GRANT OPTION`, so a managed user cannot touch another schema
   or grant rights. Pinned by an exact-SQL test.
 - System schemas (`mysql`, `sys`, `information_schema`, `performance_schema`,
-  case-insensitive) are refused by the executor with `SystemSchema` (`DBL-8118`)
+  case-insensitive) are refused by the executor with `SystemSchema` (`LTH-8118`)
   before a statement is sent.
 - Identifiers go through the existing `Identifier` allowlist and the backtick
   quoter; the password is a [`quote_mysql_literal`] single literal, so a hostile
@@ -513,7 +513,7 @@ MySQL server errors map without carrying the driver text: `1045` →
 `DatabaseExists` (8104), `1008` → `DatabaseNotFound`, `1044`/`1142` →
 `InsufficientPrivilege` (8109), `1396` → `UserExists` (8107) or `UserNotFound`
 (8108) by the "doesn't exist" text; anything else is `QueryFailed` (8110) with no
-payload. System schemas are `DBL-8118`.
+payload. System schemas are `LTH-8118`.
 
 ### Valkey and no-password
 
@@ -551,7 +551,7 @@ in code:
   gated by `admin_socket(cfg!(unix), …)`: off unix it is never called, because
   the loopback arm dials no socket and a Windows path must not be failed by the
   AF_UNIX length check the resolver performs. A unix resolution failure is still
-  `DBL-8100`. The builder is split into the pure `mysql_target(paths, instance,
+  `LTH-8100`. The builder is split into the pure `mysql_target(paths, instance,
   password) -> AdminResult<MysqlTarget>`, so the port and socket that reach the
   target are unit-tested without an engine (a `0` port mutation is red).
 
@@ -568,7 +568,7 @@ The reviewer found three things this section now records honestly:
   now red.
 - **F2 (security, fixed).** The docs claimed admin dials only a `Running`
   instance; the code never checked. `executor_for` now refuses any other status
-  with `DBL-8100` before the credential read and before the factory, so a
+  with `LTH-8100` before the credential read and before the factory, so a
   stopped instance's port — possibly now the user's own MySQL — never receives
   the password. Every admin call is tested for Stopped/Starting/Stopping/Failed
   with a factory-call counter of 0 and no credential read; removing the gate is
@@ -576,20 +576,20 @@ The reviewer found three things this section now records honestly:
   remaining window (status says Running, the port is taken afterwards) and the
   absence of a post-connect identity check are stated above.
 - **F3 (code, fixed).** A wrong engine in the target builder returned a
-  `DblError::InvalidInput` that the factory turned into `DBL-8100`; it is
-  `AdminError::Unsupported` (`DBL-8111`) again, pinned by
+  `DblError::InvalidInput` that the factory turned into `LTH-8100`; it is
+  `AdminError::Unsupported` (`LTH-8111`) again, pinned by
   `a_non_mysql_engine_is_unsupported_not_a_connect_failure` (mutating it back to
   `Connect` is red).
 
 ### W4-A3 fix 2 — the gate order (F4)
 
 Fix 1 put the running gate in front of the engine gate, so a stopped Valkey
-instance answered `DBL-8100` "start the server" and a running one `DBL-8111`
+instance answered `LTH-8100` "start the server" and a running one `LTH-8111`
 "not supported" — the answer depended on the state. `executor_for` now runs
 **engine → running → password**: Valkey is `Unsupported` in every state, then a
 non-`Running` row is `Connect`, then a no-password instance is `NoPassword`.
 `valkey_is_unsupported_in_every_state_from_every_admin_call` proves all five
-statuses give `DBL-8111` from every admin call, with a factory-call count of 0 and
+statuses give `LTH-8111` from every admin call, with a factory-call count of 0 and
 no credential read; moving the running gate back in front is red.
 
 Proven on Linux (the unix host is where every commit and gate runs):
@@ -599,7 +599,7 @@ Proven on Linux (the unix host is where every commit and gate runs):
 - The loopback `Opts`: socket absent, `prefer_socket` off, host the literal
   `127.0.0.1` equal to `MANAGED_ACCOUNT_HOST`, port the instance port.
 - A real connection attempt to a closed `127.0.0.1:<port>` maps to `Connect`
-  (`DBL-8100`) without a socket configured.
+  (`LTH-8100`) without a socket configured.
 - The Linux e2e (`admin_mysql`) still passes on real MySQL 8.4.11 and MariaDB
   11.8.10 under the e2e lock, which is the unix arm end to end.
 - Type-check for a non-unix target: `docs/spikes/admin/mysql-admin-tcp/probe`

@@ -16,7 +16,7 @@ esac
 
 if [ "${1:-}" = "purge" ] || [ "${1:-}" = "remove" ]; then
   cat >&2 <<'MSG'
-dblocal: Package files removed. User data in ~/.dblocal was kept intentionally.
+localith: Package files removed. User data in ~/.localith was kept intentionally.
 MSG
 fi
 

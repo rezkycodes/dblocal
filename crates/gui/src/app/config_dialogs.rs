@@ -4,7 +4,7 @@
 //! kept as a backup too, so the action is explained before it runs. `Escape`
 //! closes it through `Workspace::close_modals`, which also returns focus.
 
-use dblocal_core::strings;
+use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::label::Label;

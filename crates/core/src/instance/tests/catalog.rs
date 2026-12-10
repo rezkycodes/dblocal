@@ -160,7 +160,7 @@ fn the_bundled_catalog_marks_valkey_unavailable_on_windows() {
 
 /// D-26: the first release ships no Valkey build for Windows, so the service
 /// must treat "Valkey on Windows" as unavailable on this OS — a typed
-/// `DBL-6001`, never a panic and never a download attempt — even when a leftover
+/// `LTH-6001`, never a panic and never a download attempt — even when a leftover
 /// runtime directory exists in the home.
 #[test]
 fn valkey_on_windows_is_unsupported_before_any_download() {

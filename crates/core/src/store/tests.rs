@@ -393,7 +393,7 @@ fn delete_cascades_credential_pointer_but_keeps_runtimes_and_archives() {
     let cred = CredentialRef::new(
         inst.id().clone(),
         CredentialBackend::Keychain,
-        format!("dblocal:{}", inst.id()),
+        format!("localith:{}", inst.id()),
         "postgres",
     );
     store.set_credential(&cred).expect("cred");
@@ -602,7 +602,7 @@ fn corrupt_database_is_reported_and_left_untouched() {
 }
 
 #[test]
-fn uses_dblocal_home_temp_dir_never_real_home() {
+fn uses_localith_home_temp_dir_never_real_home() {
     let dir = tempdir().expect("tempdir");
     let paths = DblPaths::with_root(dir.path());
     let store = Store::open(&paths).expect("open");
@@ -624,7 +624,7 @@ fn credential_pointer_round_trips_and_replaces() {
     let keychain = CredentialRef::new(
         inst.id().clone(),
         CredentialBackend::Keychain,
-        "dblocal:key",
+        "localith:key",
         "postgres",
     );
     store.set_credential(&keychain).expect("set");
@@ -633,7 +633,7 @@ fn credential_pointer_round_trips_and_replaces() {
         .expect("get")
         .expect("present");
     assert_eq!(loaded.backend(), CredentialBackend::Keychain);
-    assert_eq!(loaded.key_ref(), "dblocal:key");
+    assert_eq!(loaded.key_ref(), "localith:key");
     assert_eq!(loaded.username(), "postgres");
 
     let file = CredentialRef::new(
@@ -658,7 +658,7 @@ fn insert_instance_with_credential_commits_both_rows() {
     let cred = CredentialRef::new(
         inst.id().clone(),
         CredentialBackend::Keychain,
-        "dblocal:key",
+        "localith:key",
         "postgres",
     );
     store

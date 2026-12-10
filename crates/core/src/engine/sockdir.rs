@@ -55,17 +55,17 @@ pub fn current_uid() -> u32 {
 
 /// Short fallback directories, in the order they are tried.
 ///
-/// `$XDG_RUNTIME_DIR/dblocal` when the variable is set and non-empty, then
-/// `/tmp/dblocal-<uid>`. The result is a pure function of its arguments; the
+/// `$XDG_RUNTIME_DIR/localith` when the variable is set and non-empty, then
+/// `/tmp/localith-<uid>`. The result is a pure function of its arguments; the
 /// caller reads the environment.
 pub fn fallback_dir_candidates(xdg_runtime_dir: Option<OsString>, uid: u32) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
     if let Some(runtime) = xdg_runtime_dir
         && !runtime.is_empty()
     {
-        candidates.push(PathBuf::from(runtime).join("dblocal"));
+        candidates.push(PathBuf::from(runtime).join("localith"));
     }
-    candidates.push(PathBuf::from(format!("/tmp/dblocal-{uid}")));
+    candidates.push(PathBuf::from(format!("/tmp/localith-{uid}")));
     candidates
 }
 

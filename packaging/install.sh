@@ -1,7 +1,7 @@
 #!/bin/sh
-# DBLocal installer (F-PKG-03).
+# Localith installer (F-PKG-03).
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/rezkycodes/dblocal/main/packaging/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/rezkycodes/localith/main/packaging/install.sh | sh
 #   sh install.sh [--version <tag>] [--dry-run] [--prefix <dir>] [--sudo]
 #
 # POSIX sh. Idempotent (re-run to upgrade in place). Never calls sudo unless
@@ -9,21 +9,21 @@
 # without installing anything.
 #
 # Environment overrides (also used by offline tests):
-#   DBLOCAL_REPO                 owner/name for GitHub Releases (default: rezkycodes/dblocal)
-#   DBLOCAL_RELEASE_BASE_URL     base URL that contains release assets and checksums.txt
+#   LOCALITH_REPO                 owner/name for GitHub Releases (default: rezkycodes/localith)
+#   LOCALITH_RELEASE_BASE_URL     base URL that contains release assets and checksums.txt
 #                                (skips GitHub API resolution; for tests/local mirrors)
-#   DBLOCAL_TEST_UNAME_S         override `uname -s` result
-#   DBLOCAL_TEST_UNAME_M         override `uname -m` result
-#   DBLOCAL_TEST_SHA256_CMD      force checksum tool: "sha256sum" or "shasum"
+#   LOCALITH_TEST_UNAME_S         override `uname -s` result
+#   LOCALITH_TEST_UNAME_M         override `uname -m` result
+#   LOCALITH_TEST_SHA256_CMD      force checksum tool: "sha256sum" or "shasum"
 
 set -eu
 
 # --- helpers -----------------------------------------------------------------
 
 log() { printf '%s\n' "$*" >&2; }
-info() { log "dblocal: $*"; }
-warn() { log "dblocal: warning: $*"; }
-err()  { log "dblocal: error: $*"; }
+info() { log "localith: $*"; }
+warn() { log "localith: warning: $*"; }
+err()  { log "localith: error: $*"; }
 die()  { err "$*"; exit 1; }
 
 # Temporary directory for downloads/extraction; cleaned up by the EXIT trap.
@@ -49,7 +49,7 @@ Options:
   --version <tag>   Install a specific release tag (e.g. v0.1.0). Default: latest.
   --dry-run         Resolve what would be installed and where, but download and
                     install nothing.
-  --prefix <dir>    Install the `dblocal` binary into <dir> instead of the
+  --prefix <dir>    Install the `localith` binary into <dir> instead of the
                     default location.
   --sudo            Allow running privileged install steps via sudo when
                     installing into a directory you cannot write to. Never used
@@ -57,18 +57,18 @@ Options:
   -h, --help        Show this help.
 
 Environment:
-  DBLOCAL_REPO               GitHub repo (default: rezkycodes/dblocal)
-  DBLOCAL_RELEASE_BASE_URL   Override the release asset base URL (testing)
+  LOCALITH_REPO               GitHub repo (default: rezkycodes/localith)
+  LOCALITH_RELEASE_BASE_URL   Override the release asset base URL (testing)
 USAGE
 }
 
 have_cmd() { command -v "$1" >/dev/null 2>&1; }
 
 uname_s() {
-  if [ -n "${DBLOCAL_TEST_UNAME_S:-}" ]; then printf '%s\n' "$DBLOCAL_TEST_UNAME_S"; else uname -s; fi
+  if [ -n "${LOCALITH_TEST_UNAME_S:-}" ]; then printf '%s\n' "$LOCALITH_TEST_UNAME_S"; else uname -s; fi
 }
 uname_m() {
-  if [ -n "${DBLOCAL_TEST_UNAME_M:-}" ]; then printf '%s\n' "$DBLOCAL_TEST_UNAME_M"; else uname -m; fi
+  if [ -n "${LOCALITH_TEST_UNAME_M:-}" ]; then printf '%s\n' "$LOCALITH_TEST_UNAME_M"; else uname -m; fi
 }
 
 # --- argument parsing ---------------------------------------------------------
@@ -122,7 +122,7 @@ if [ -n "$VERSION" ] && ! validate_tag "$VERSION"; then
   die "invalid --version tag '$VERSION' (expected e.g. v1.2.3 or v1.2.3-rc.1)"
 fi
 
-REPO="${DBLOCAL_REPO:-rezkycodes/dblocal}"
+REPO="${LOCALITH_REPO:-rezkycodes/localith}"
 
 # --- platform detection -------------------------------------------------------
 
@@ -134,7 +134,7 @@ detect_target() {
     Linux)  os="linux" ;;
     Darwin) os="macos" ;;
     *)
-      die "unsupported operating system '$os_raw'. DBLocal install.sh supports Linux and macOS only."
+      die "unsupported operating system '$os_raw'. Localith install.sh supports Linux and macOS only."
       ;;
   esac
 
@@ -214,7 +214,7 @@ check_curl_supports_tls_flags() {
   [ "$DOWNLOADER" = "curl" ] || return 0
   # Test-only override: the offline suite injects a stub curl whose --help does
   # not advertise real flags. Never set this in normal use.
-  if [ "${DBLOCAL_TEST_SKIP_CURL_CAPS:-0}" = "1" ]; then
+  if [ "${LOCALITH_TEST_SKIP_CURL_CAPS:-0}" = "1" ]; then
     return 0
   fi
   # Verify the flags exist without performing a request. `curl --help all` lists
@@ -271,11 +271,11 @@ http_get_stdout() {
 }
 
 pick_sha256() {
-  forced="${DBLOCAL_TEST_SHA256_CMD:-}"
+  forced="${LOCALITH_TEST_SHA256_CMD:-}"
   if [ -n "$forced" ]; then
     case "$forced" in
       sha256sum|shasum) SHA256_TOOL="$forced" ;;
-      *) die "DBLOCAL_TEST_SHA256_CMD must be 'sha256sum' or 'shasum'" ;;
+      *) die "LOCALITH_TEST_SHA256_CMD must be 'sha256sum' or 'shasum'" ;;
     esac
     have_cmd "$SHA256_TOOL" || die "checksum tool '$SHA256_TOOL' not found"
     return
@@ -404,7 +404,7 @@ install_desktop_and_icons() {
     return 0
   fi
 
-  desktop_member="share/applications/dev.dblocal.DBLocal.desktop"
+  desktop_member="share/applications/dev.localith.Localith.desktop"
   members="$(tar -tzf "$archive_path" 2>/dev/null || true)"
   if ! printf '%s\n' "$members" | grep -Fx "$desktop_member" >/dev/null 2>&1; then
     return 0
@@ -431,39 +431,39 @@ install_desktop_and_icons() {
 
   apps_dir="$data_home/applications"
   mkdir -p "$apps_dir"
-  desktop_dest="$apps_dir/dev.dblocal.DBLocal.desktop"
+  desktop_dest="$apps_dir/dev.localith.Localith.desktop"
   desktop_tmp="${desktop_dest}.new.$$"
-  DBLOCAL_EXEC_BIN="$abs_bin" awk '
-    /^Exec=/    { print "Exec=" ENVIRON["DBLOCAL_EXEC_BIN"]; next }
-    /^TryExec=/ { print "TryExec=" ENVIRON["DBLOCAL_EXEC_BIN"]; next }
+  LOCALITH_EXEC_BIN="$abs_bin" awk '
+    /^Exec=/    { print "Exec=" ENVIRON["LOCALITH_EXEC_BIN"]; next }
+    /^TryExec=/ { print "TryExec=" ENVIRON["LOCALITH_EXEC_BIN"]; next }
     { print }
   ' "$desktop_src" > "$desktop_tmp"
   chmod 0644 "$desktop_tmp"
   mv -f "$desktop_tmp" "$desktop_dest"
 
-  svg_member="share/icons/hicolor/scalable/apps/dblocal.svg"
+  svg_member="share/icons/hicolor/scalable/apps/localith.svg"
   if printf '%s\n' "$members" | grep -Fx "$svg_member" >/dev/null 2>&1; then
     if tar -xzf "$archive_path" -C "$extract_dir" -- "$svg_member" 2>/dev/null; then
       svg_src="$extract_dir/$svg_member"
       if [ ! -L "$svg_src" ] && [ -f "$svg_src" ]; then
         svg_dir="$data_home/icons/hicolor/scalable/apps"
         mkdir -p "$svg_dir"
-        cp "$svg_src" "$svg_dir/dblocal.svg"
-        chmod 0644 "$svg_dir/dblocal.svg"
+        cp "$svg_src" "$svg_dir/localith.svg"
+        chmod 0644 "$svg_dir/localith.svg"
       fi
     fi
   fi
 
   for icon_size in 16 24 32 48 64 128 256 512; do
-    png_member="share/icons/hicolor/${icon_size}x${icon_size}/apps/dblocal.png"
+    png_member="share/icons/hicolor/${icon_size}x${icon_size}/apps/localith.png"
     if printf '%s\n' "$members" | grep -Fx "$png_member" >/dev/null 2>&1; then
       if tar -xzf "$archive_path" -C "$extract_dir" -- "$png_member" 2>/dev/null; then
         png_src="$extract_dir/$png_member"
         if [ ! -L "$png_src" ] && [ -f "$png_src" ]; then
           png_dir="$data_home/icons/hicolor/${icon_size}x${icon_size}/apps"
           mkdir -p "$png_dir"
-          cp "$png_src" "$png_dir/dblocal.png"
-          chmod 0644 "$png_dir/dblocal.png"
+          cp "$png_src" "$png_dir/localith.png"
+          chmod 0644 "$png_dir/localith.png"
         fi
       fi
     fi
@@ -484,10 +484,10 @@ install_desktop_and_icons() {
 # --- release resolution -------------------------------------------------------
 
 resolve_release_base() {
-  if [ -n "${DBLOCAL_RELEASE_BASE_URL:-}" ]; then
+  if [ -n "${LOCALITH_RELEASE_BASE_URL:-}" ]; then
     # Trim trailing slash for consistent joining.
-    base="${DBLOCAL_RELEASE_BASE_URL%/}"
-    require_https_url "$base" "DBLOCAL_RELEASE_BASE_URL"
+    base="${LOCALITH_RELEASE_BASE_URL%/}"
+    require_https_url "$base" "LOCALITH_RELEASE_BASE_URL"
     printf '%s\n' "$base"
     return
   fi
@@ -538,10 +538,10 @@ main() {
   else
     version_tag="${base##*/}"
   fi
-  asset="dblocal-${version_tag}-${TARGET}.tar.gz"
+  asset="localith-${version_tag}-${TARGET}.tar.gz"
 
   dest_prefix="$(choose_prefix)"
-  dest_bin="$dest_prefix/dblocal"
+  dest_bin="$dest_prefix/localith"
 
   info "repository:   $REPO"
   info "platform:     $(uname_s)/$(uname_m) -> $TARGET"
@@ -559,7 +559,7 @@ main() {
 
   ensure_dir "$dest_prefix"
 
-  tmpdir="$(mktemp -d 2>/dev/null || mktemp -d -t dblocal-install)"
+  tmpdir="$(mktemp -d 2>/dev/null || mktemp -d -t localith-install)"
   # Clean up temp files on exit, and exit cleanly on signals (INT->130, TERM->143).
   trap cleanup EXIT
   trap on_int  INT
@@ -586,30 +586,30 @@ main() {
   # archive, extraction of an untrusted archive must be defensive against
   # unexpected members (traversal, extra files) and the binary itself must not
   # be a symlink.
-  tar -xzf "$archive" -C "$tmpdir/extract" -- dblocal \
-    || die "failed to extract 'dblocal' from archive (unexpected layout or unsafe archive)"
+  tar -xzf "$archive" -C "$tmpdir/extract" -- localith \
+    || die "failed to extract 'localith' from archive (unexpected layout or unsafe archive)"
 
-  bin_src="$tmpdir/extract/dblocal"
+  bin_src="$tmpdir/extract/localith"
   if [ -L "$bin_src" ]; then
-    die "extracted 'dblocal' is a symlink; refusing to install"
+    die "extracted 'localith' is a symlink; refusing to install"
   fi
-  [ -f "$bin_src" ] || die "archive did not contain expected 'dblocal' binary"
+  [ -f "$bin_src" ] || die "archive did not contain expected 'localith' binary"
 
   info "installing to $dest_bin"
   install_file "$bin_src" "$dest_bin"
   install_desktop_and_icons "$archive" "$tmpdir/extract" "$dest_bin"
 
-  info "installed dblocal ($version_tag) to $dest_bin"
+  info "installed localith ($version_tag) to $dest_bin"
   path_warn "$dest_prefix"
 
   log ""
   log "Next steps:"
   log "  1. Verify:   $dest_bin --help"
-  log "  2. Run:      dblocal            (opens the GUI, once the app is released)"
-  log "     or:       dblocal --help     (CLI; subcommands arrive in Phase 2)"
+  log "  2. Run:      localith            (opens the GUI, once the app is released)"
+  log "     or:       localith --help     (CLI; subcommands arrive in Phase 2)"
   log "  3. Docs:     https://github.com/${REPO}#readme"
   log ""
-  log "DBLocal stores all data under ~/.dblocal and never requires sudo at runtime."
+  log "Localith stores all data under ~/.localith and never requires sudo at runtime."
 }
 
 main "$@"

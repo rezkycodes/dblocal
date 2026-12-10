@@ -15,17 +15,17 @@ fn socket_path_limit_is_platform_specific() {
 #[test]
 fn fallback_candidates_are_a_pure_function_of_xdg_and_uid() {
     let unset = fallback_dir_candidates(None, 4242);
-    assert_eq!(unset, vec![PathBuf::from("/tmp/dblocal-4242")]);
+    assert_eq!(unset, vec![PathBuf::from("/tmp/localith-4242")]);
 
     let empty = fallback_dir_candidates(Some(OsString::from("")), 4242);
-    assert_eq!(empty, vec![PathBuf::from("/tmp/dblocal-4242")]);
+    assert_eq!(empty, vec![PathBuf::from("/tmp/localith-4242")]);
 
     let set = fallback_dir_candidates(Some(OsString::from("/run/user/4242")), 4242);
     assert_eq!(
         set,
         vec![
-            PathBuf::from("/run/user/4242/dblocal"),
-            PathBuf::from("/tmp/dblocal-4242")
+            PathBuf::from("/run/user/4242/localith"),
+            PathBuf::from("/tmp/localith-4242")
         ]
     );
 
@@ -36,7 +36,7 @@ fn fallback_candidates_are_a_pure_function_of_xdg_and_uid() {
     );
     assert_eq!(
         fallback_dir_candidates(None, 7),
-        vec![PathBuf::from("/tmp/dblocal-7")]
+        vec![PathBuf::from("/tmp/localith-7")]
     );
 }
 
@@ -64,7 +64,7 @@ fn validate_socket_path_len_accepts_at_limit_and_rejects_one_over() {
 
 #[test]
 fn fallback_socket_name_is_m_port_dash_twelve_hex() {
-    let data = Path::new("/home/u/.dblocal/instances/app/data");
+    let data = Path::new("/home/u/.localith/instances/app/data");
     let name = fallback_socket_name(3307, data);
     assert!(name.starts_with("m3307-"), "{name}");
     assert!(name.ends_with(".sock"), "{name}");

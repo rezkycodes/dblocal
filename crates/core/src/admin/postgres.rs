@@ -134,8 +134,8 @@ impl AdminTarget {
             .user(&self.superuser)
             .password(self.password.expose().as_bytes())
             .connect_timeout(self.connect_timeout)
-            .application_name("dblocal-admin");
-        let suppress = std::env::var_os("DBLOCAL_ADMIN_SUPPRESS_LOG_OPTIONS").as_deref()
+            .application_name("localith-admin");
+        let suppress = std::env::var_os("LOCALITH_ADMIN_SUPPRESS_LOG_OPTIONS").as_deref()
             != Some(std::ffi::OsStr::new("0"));
         let log_opts = if suppress {
             " -c log_min_error_statement=panic -c log_statement=none \
@@ -252,7 +252,7 @@ pub use super::reset::CredentialSink;
 ///
 /// The cleartext is never sent on the wire or embedded in a logged statement:
 /// PostgreSQL logs failing statements by default (`log_min_error_statement =
-/// error`), and that log is what `dblocal logs` / the Logs tab show.
+/// error`), and that log is what `localith logs` / the Logs tab show.
 fn scram_credential(password: &SecretString) -> String {
     postgres_protocol::password::scram_sha_256(password.expose().as_bytes())
 }
@@ -460,7 +460,7 @@ impl PgAdmin {
     ///
     /// Checked before creating a role in it: the grant step connects to `db`, so
     /// a missing database would otherwise surface as a connect failure
-    /// (`DBL-8100`, "server unreachable") even though the server is up.
+    /// (`LTH-8100`, "server unreachable") even though the server is up.
     pub fn database_exists(&self, db: &Identifier) -> AdminResult<bool> {
         let stmt = database_exists_postgres(db);
         let db_name = db.as_str().to_owned();

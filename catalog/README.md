@@ -1,4 +1,4 @@
-# DBLocal engine catalog
+# Localith engine catalog
 
 This directory is the bundled source of truth for "what can I install on this
 host". The application compiles `engines-v3.json` (`schema_version: 3`) into
@@ -56,7 +56,7 @@ that fails validation is never published and never replaces a good cache.
   (`redis-tools` `7.4.12-1rl1~jammy1`, `.deb`, glibc >= 2.34), for Linux
   `x86_64` and `aarch64` only. Redis 7.0 is EOL and not offered; no Windows
   build exists. Redis 7.4 is dual-licensed **RSALv2 / SSPLv1** (recorded in the
-  catalog `license` field); DBLocal does not host or redistribute Redis and
+  catalog `license` field); Localith does not host or redistribute Redis and
   points users' machines directly at Redis's official package.
 - **MySQL** 26.10.0, 9.7.4, 8.4.13 and 8.0.46 (EOL), Linux `x86_64` (the minimal
   tarball), macOS and Windows `x86_64`.
@@ -134,7 +134,7 @@ change to `WAVE_ONE_VARIANTS` in `sources/valkey.rs` once the objects agree.
   existing catalog). GitHub lists 43 published security advisories for RustFS
   (4 critical, 17 high, 18 medium, 4 low), all patched in `1.0.2` or earlier
   with none listing `1.0.7` as affected (checked `2026-11-27`); because the
-  risk is the rate of new findings, DBLocal pins `>= 1.0.6`, explicitly
+  risk is the rate of new findings, Localith pins `>= 1.0.6`, explicitly
   disables the web console (`RUSTFS_CONSOLE_ENABLE=false`) because RustFS
   otherwise binds it to `[::]:9001` by default, verifies loopback-only
   listening sockets on Linux, uses random per-instance credentials, and relies
@@ -166,7 +166,7 @@ change to `WAVE_ONE_VARIANTS` in `sources/valkey.rs` once the objects agree.
 | `aarch64` | `https://packages.redis.io/deb/pool/jammy/r/re/redis-tools_7.4.12-1rl1~jammy1_arm64.deb` | 1 597 148 bytes | `29ed3d4cad317ff75ddf4b1e62be5ccaefa6fbeabf0c166bca58fc4c57f00b50` |
 
 Note: `redis-tools` links `libssl.so.3`, `libcrypto.so.3`, and `libsystemd.so.0`
-(max glibc symbol `GLIBC_2.34`). DBLocal checks for those libraries before start
+(max glibc symbol `GLIBC_2.34`). Localith checks for those libraries before start
 and prints actionable Debian/Ubuntu (`libssl3`, `libsystemd0`) and Fedora
 (`openssl-libs`, `systemd-libs`) install instructions if any are missing.
 
@@ -202,7 +202,7 @@ the upstream value from `full.json`, confirmed by hashing the download.
 
 Note: the MongoDB Linux binary links `libcurl.so.4` and `libssl.so.3`
 (Debian/Ubuntu `libcurl4`, `libssl3`; Fedora `libcurl`, `openssl-libs`), and its
-x86_64 build requires a CPU with **AVX**. DBLocal preflights both before start
+x86_64 build requires a CPU with **AVX**. Localith preflights both before start
 and refuses with a plain-English reason instead of a raw loader error or an
 illegal instruction.
 

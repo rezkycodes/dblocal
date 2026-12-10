@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use dblocal_core::DblError;
-use dblocal_core::model::{InstanceId, InstanceStatus};
+use localith_core::DblError;
+use localith_core::model::{InstanceId, InstanceStatus};
 
 use crate::cli::{EXIT_GENERAL, EXIT_OK};
 use crate::commands::{Ctx, find_instance};

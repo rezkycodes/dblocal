@@ -9,13 +9,13 @@ use crate::app::tray_paths::*;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use dblocal_core::error::Result;
-use dblocal_core::model::{
+use localith_core::error::Result;
+use localith_core::model::{
     ArchivedData, AuthMode, DeleteMode, EngineKey, InstanceId, InstanceName, InstanceSpec,
     InstanceStatus, Port, Runtime,
 };
-use dblocal_core::secret::SecretString;
-use dblocal_core::service::{
+use localith_core::secret::SecretString;
+use localith_core::service::{
     CatalogView, DblService, InstanceView, OperationId, ServiceEvent, UriFormat,
 };
 use gpui_kit::{TestAppContext, WindowAppearance};
@@ -105,7 +105,7 @@ impl CountingService {
         )
         .expect("spec")
         .with_autostart(autostart);
-        let instance = dblocal_core::model::Instance::new(
+        let instance = localith_core::model::Instance::new(
             &spec,
             InstanceId::new(),
             status,
@@ -119,7 +119,7 @@ impl DblService for CountingService {
     fn list_instances(&self) -> Result<Vec<InstanceView>> {
         self.list_calls.fetch_add(1, Ordering::SeqCst);
         if self.fail_list.load(Ordering::SeqCst) {
-            return Err(dblocal_core::DblError::NotFound {
+            return Err(localith_core::DblError::NotFound {
                 kind: "instance",
                 name: "x".to_owned(),
             });
@@ -128,7 +128,7 @@ impl DblService for CountingService {
     }
     fn catalog(&self) -> Result<CatalogView> {
         Ok(CatalogView {
-            status: dblocal_core::model::CatalogStatus::Fresh,
+            status: localith_core::model::CatalogStatus::Fresh,
             banner: None,
             engines: Vec::new(),
         })
@@ -148,7 +148,7 @@ impl DblService for CountingService {
     fn start_instance(&self, _id: &InstanceId) -> Result<OperationId> {
         self.start_calls.fetch_add(1, Ordering::SeqCst);
         if self.fail_start.load(Ordering::SeqCst) {
-            return Err(dblocal_core::DblError::NotFound {
+            return Err(localith_core::DblError::NotFound {
                 kind: "instance",
                 name: "x".to_owned(),
             });
@@ -437,7 +437,7 @@ fn close_without_tray_nothing_running_quits(cx: &mut TestAppContext) {
     assert_eq!(cx.read(quit_requests), 1, "R4: nothing running must quit");
 }
 
-/// R4.3: "Open DBLocal" with a window open keeps exactly one window.
+/// R4.3: "Open Localith" with a window open keeps exactly one window.
 #[gpui_kit::test]
 fn tray_open_reuses_the_existing_window(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
@@ -449,11 +449,11 @@ fn tray_open_reuses_the_existing_window(cx: &mut TestAppContext) {
     cx.update(|cx| handle_tray_action(crate::tray::TrayAction::OpenWindow, cx));
     cx.run_until_parked();
     let after = cx.read(|cx| cx.windows().len());
-    assert_eq!(before, after, "R4: 'Open DBLocal' must not duplicate");
+    assert_eq!(before, after, "R4: 'Open Localith' must not duplicate");
     assert_eq!(after, 1);
 }
 
-/// R4.4: "Open DBLocal" with no window opens exactly one, showing the instances.
+/// R4.4: "Open Localith" with no window opens exactly one, showing the instances.
 #[gpui_kit::test]
 fn tray_open_with_no_window_opens_one_showing_instances(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
@@ -548,7 +548,7 @@ fn tray_start_failure_logs_code_and_instance_id(cx: &mut TestAppContext) {
         "R5: the log must name the instance: {logged}"
     );
     assert!(
-        logged.contains("DBL-"),
+        logged.contains("LTH-"),
         "R5: the log must carry the stable code: {logged}"
     );
 }
@@ -589,7 +589,7 @@ fn tray_start_failure_with_a_window_sets_the_toast(cx: &mut TestAppContext) {
             .unwrap_or_default()
     });
     assert!(
-        toast.contains("DBL-"),
+        toast.contains("LTH-"),
         "R5: the open window must show the error toast: {toast:?}"
     );
 }
@@ -649,8 +649,8 @@ fn tray_stop_failure_is_logged(cx: &mut TestAppContext) {
     impl DblService for FailingStop {
         fn stop_instance(&self, id: &InstanceId) -> Result<OperationId> {
             self.0.stop_calls.fetch_add(1, Ordering::SeqCst);
-            tracing::warn!(code = "DBL-9999", instance = %id, "tray stop failed: boom");
-            Err(dblocal_core::DblError::NotFound {
+            tracing::warn!(code = "LTH-9999", instance = %id, "tray stop failed: boom");
+            Err(localith_core::DblError::NotFound {
                 kind: "instance",
                 name: "x".to_owned(),
             })
@@ -799,7 +799,7 @@ fn an_autostart_request_starts_a_flagged_instance_without_a_window(cx: &mut Test
 
     cx.update(|cx| {
         handle_show_request(
-            &dblocal_core::single_instance::ShowRequest::autostart("0.4.5"),
+            &localith_core::single_instance::ShowRequest::autostart("0.4.5"),
             svc,
             cx,
         );
@@ -834,7 +834,7 @@ fn a_show_request_opens_the_window(cx: &mut TestAppContext) {
 
     cx.update(|cx| {
         handle_show_request(
-            &dblocal_core::single_instance::ShowRequest::show("0.4.5"),
+            &localith_core::single_instance::ShowRequest::show("0.4.5"),
             svc,
             cx,
         );

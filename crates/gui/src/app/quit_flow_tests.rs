@@ -8,12 +8,12 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::DblService;
+use localith_core::model::InstanceStatus;
+use localith_core::service::DblService;
 use gpui_kit::TestAppContext;
 
 use super::Workspace;
-use dblocal_core::service::OperationId;
+use localith_core::service::OperationId;
 
 use crate::quit::QuitState;
 use crate::tray::TrayAction;
@@ -36,7 +36,7 @@ fn fixture(
         workspace.tray_available = false;
         workspace.tray_note_shown = true;
         workspace.tray_note = Some(gpui_kit::SharedString::from(
-            dblocal_core::strings::UI_TRAY_UNAVAILABLE_NOTE,
+            localith_core::strings::UI_TRAY_UNAVAILABLE_NOTE,
         ));
         workspace
     });
@@ -161,7 +161,7 @@ fn stop_all_operation_error_becomes_stop_failed(cx: &mut TestAppContext) {
     }
     let ops = view.read_with(cx, |this, _| this.quit_stop_pending_ops());
     assert!(!ops.is_empty());
-    let err = dblocal_core::service::UserFacingError::new("DBL-9999", "boom");
+    let err = localith_core::service::UserFacingError::new("LTH-9999", "boom");
     for op in ops {
         view.update(cx, |this, cx| {
             this.apply_event_with_cx(
@@ -245,8 +245,8 @@ fn early_stop_error_becomes_stop_failed(cx: &mut TestAppContext) {
         this.apply_event_with_cx(
             crate::service_bridge::UiEvent::OperationFinished {
                 id: op.clone(),
-                result: Err(dblocal_core::service::UserFacingError::new(
-                    "DBL-9999", "boom",
+                result: Err(localith_core::service::UserFacingError::new(
+                    "LTH-9999", "boom",
                 )),
             },
             cx,
@@ -329,11 +329,11 @@ fn tray_start_routes_to_start_instance(cx: &mut TestAppContext) {
 #[test]
 fn early_finish_through_the_real_bridge_completes_the_ledger() {
     struct FastStop {
-        tx: tokio::sync::broadcast::Sender<dblocal_core::service::ServiceEvent>,
+        tx: tokio::sync::broadcast::Sender<localith_core::service::ServiceEvent>,
     }
     impl FastStop {
-        fn view() -> dblocal_core::service::InstanceView {
-            use dblocal_core::model::{
+        fn view() -> localith_core::service::InstanceView {
+            use localith_core::model::{
                 AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, Port,
             };
             let spec = InstanceSpec::new(
@@ -344,129 +344,129 @@ fn early_finish_through_the_real_bridge_completes_the_ledger() {
                 AuthMode::Password,
             )
             .expect("spec");
-            let instance = dblocal_core::model::Instance::new(
+            let instance = localith_core::model::Instance::new(
                 &spec,
                 InstanceId::new(),
                 InstanceStatus::Running,
                 std::time::SystemTime::UNIX_EPOCH,
             );
-            dblocal_core::service::InstanceView::from_instance(&instance)
+            localith_core::service::InstanceView::from_instance(&instance)
         }
     }
     impl DblService for FastStop {
         fn stop_instance(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-        ) -> dblocal_core::Result<OperationId> {
+            _id: &localith_core::model::InstanceId,
+        ) -> localith_core::Result<OperationId> {
             let op = OperationId::new("op-fast");
             self.tx
-                .send(dblocal_core::service::ServiceEvent::OperationFinished {
+                .send(localith_core::service::ServiceEvent::OperationFinished {
                     id: op.clone(),
                     result: Ok(()),
                 })
                 .expect("broadcast");
             Ok(op)
         }
-        fn list_instances(&self) -> dblocal_core::Result<Vec<dblocal_core::service::InstanceView>> {
+        fn list_instances(&self) -> localith_core::Result<Vec<localith_core::service::InstanceView>> {
             Ok(vec![Self::view()])
         }
-        fn catalog(&self) -> dblocal_core::Result<dblocal_core::service::CatalogView> {
-            Ok(dblocal_core::service::CatalogView {
-                status: dblocal_core::model::CatalogStatus::Fresh,
+        fn catalog(&self) -> localith_core::Result<localith_core::service::CatalogView> {
+            Ok(localith_core::service::CatalogView {
+                status: localith_core::model::CatalogStatus::Fresh,
                 banner: None,
                 engines: Vec::new(),
             })
         }
-        fn refresh_catalog(&self, _force: bool) -> dblocal_core::Result<OperationId> {
+        fn refresh_catalog(&self, _force: bool) -> localith_core::Result<OperationId> {
             Ok(OperationId::new("op"))
         }
         fn validate_spec(
             &self,
-            _spec: &dblocal_core::model::InstanceSpec,
-        ) -> dblocal_core::Result<()> {
+            _spec: &localith_core::model::InstanceSpec,
+        ) -> localith_core::Result<()> {
             Ok(())
         }
         fn suggest_port(
             &self,
-            engine: dblocal_core::model::EngineKey,
-        ) -> dblocal_core::Result<dblocal_core::model::Port> {
-            dblocal_core::model::Port::new(engine.canonical_port())
+            engine: localith_core::model::EngineKey,
+        ) -> localith_core::Result<localith_core::model::Port> {
+            localith_core::model::Port::new(engine.canonical_port())
         }
         fn create_instance(
             &self,
-            _spec: dblocal_core::model::InstanceSpec,
-        ) -> dblocal_core::Result<OperationId> {
+            _spec: localith_core::model::InstanceSpec,
+        ) -> localith_core::Result<OperationId> {
             Ok(OperationId::new("op"))
         }
         fn start_instance(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-        ) -> dblocal_core::Result<OperationId> {
+            _id: &localith_core::model::InstanceId,
+        ) -> localith_core::Result<OperationId> {
             Ok(OperationId::new("op"))
         }
         fn delete_instance(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-            _mode: dblocal_core::model::DeleteMode,
-        ) -> dblocal_core::Result<OperationId> {
+            _id: &localith_core::model::InstanceId,
+            _mode: localith_core::model::DeleteMode,
+        ) -> localith_core::Result<OperationId> {
             Ok(OperationId::new("op"))
         }
         fn change_port(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-            _port: dblocal_core::model::Port,
-        ) -> dblocal_core::Result<()> {
+            _id: &localith_core::model::InstanceId,
+            _port: localith_core::model::Port,
+        ) -> localith_core::Result<()> {
             Ok(())
         }
-        fn data_size(&self, _id: &dblocal_core::model::InstanceId) -> dblocal_core::Result<u64> {
+        fn data_size(&self, _id: &localith_core::model::InstanceId) -> localith_core::Result<u64> {
             Ok(0)
         }
         fn set_autostart(
             &self,
-            _id: &dblocal_core::model::InstanceId,
+            _id: &localith_core::model::InstanceId,
             _enabled: bool,
-        ) -> dblocal_core::Result<()> {
+        ) -> localith_core::Result<()> {
             Ok(())
         }
-        fn cancel_operation(&self, _id: &OperationId) -> dblocal_core::Result<()> {
+        fn cancel_operation(&self, _id: &OperationId) -> localith_core::Result<()> {
             Ok(())
         }
         fn connection_uri(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-            _format: dblocal_core::service::UriFormat,
-        ) -> dblocal_core::Result<dblocal_core::secret::SecretString> {
-            Ok(dblocal_core::secret::SecretString::new("postgres://x"))
+            _id: &localith_core::model::InstanceId,
+            _format: localith_core::service::UriFormat,
+        ) -> localith_core::Result<localith_core::secret::SecretString> {
+            Ok(localith_core::secret::SecretString::new("postgres://x"))
         }
         fn tail_logs(
             &self,
-            _id: &dblocal_core::model::InstanceId,
+            _id: &localith_core::model::InstanceId,
             _lines: usize,
-        ) -> dblocal_core::Result<Vec<String>> {
+        ) -> localith_core::Result<Vec<String>> {
             Ok(Vec::new())
         }
         fn watch_logs(
             &self,
-            _id: &dblocal_core::model::InstanceId,
+            _id: &localith_core::model::InstanceId,
             _enabled: bool,
-        ) -> dblocal_core::Result<()> {
+        ) -> localith_core::Result<()> {
             Ok(())
         }
-        fn list_runtimes(&self) -> dblocal_core::Result<Vec<dblocal_core::model::Runtime>> {
+        fn list_runtimes(&self) -> localith_core::Result<Vec<localith_core::model::Runtime>> {
             Ok(Vec::new())
         }
-        fn remove_runtime(&self, _runtime: &str) -> dblocal_core::Result<()> {
+        fn remove_runtime(&self, _runtime: &str) -> localith_core::Result<()> {
             Ok(())
         }
-        fn list_archives(&self) -> dblocal_core::Result<Vec<dblocal_core::model::ArchivedData>> {
+        fn list_archives(&self) -> localith_core::Result<Vec<localith_core::model::ArchivedData>> {
             Ok(Vec::new())
         }
-        fn purge_archive(&self, _archive: &str) -> dblocal_core::Result<()> {
+        fn purge_archive(&self, _archive: &str) -> localith_core::Result<()> {
             Ok(())
         }
         fn subscribe(
             &self,
-        ) -> tokio::sync::broadcast::Receiver<dblocal_core::service::ServiceEvent> {
+        ) -> tokio::sync::broadcast::Receiver<localith_core::service::ServiceEvent> {
             self.tx.subscribe()
         }
     }
@@ -536,8 +536,8 @@ fn quit_dialog_renders_every_state(cx: &mut TestAppContext) {
             this.apply_event_with_cx(
                 crate::service_bridge::UiEvent::OperationFinished {
                     id: op,
-                    result: Err(dblocal_core::service::UserFacingError::new(
-                        "DBL-9999", "boom",
+                    result: Err(localith_core::service::UserFacingError::new(
+                        "LTH-9999", "boom",
                     )),
                 },
                 cx,
@@ -588,8 +588,8 @@ fn quit_glue_handles_every_entry_point(cx: &mut TestAppContext) {
             this.apply_event_with_cx(
                 crate::service_bridge::UiEvent::OperationFinished {
                     id: op,
-                    result: Err(dblocal_core::service::UserFacingError::new(
-                        "DBL-9999", "boom",
+                    result: Err(localith_core::service::UserFacingError::new(
+                        "LTH-9999", "boom",
                     )),
                 },
                 cx,

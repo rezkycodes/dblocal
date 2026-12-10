@@ -1,10 +1,10 @@
-//! `dblocal open <instance> --client <kind>` (`F-OPN`).
+//! `localith open <instance> --client <kind>` (`F-OPN`).
 //!
 //! The plan is printed on `--dry-run` and never carries the password (that only
 //! goes into a private launcher script). Without `--dry-run`, the client is
 //! launched through the service.
 
-use dblocal_core::clients::ClientKind;
+use localith_core::clients::ClientKind;
 
 use crate::cli::{EXIT_BAD_ARGS, EXIT_OK};
 use crate::commands::{Ctx, find_instance};
@@ -18,7 +18,7 @@ pub fn run(ctx: &mut Ctx<'_>, instance: &str, client: &str, dry_run: bool) -> u8
             output::stderr_line(
                 ctx.err,
                 &messages::code_line(
-                    dblocal_core::error::CODE_INVALID_INPUT,
+                    localith_core::error::CODE_INVALID_INPUT,
                     &format!("{}: {client}", messages::ERR_UNKNOWN_CLIENT),
                 ),
             );

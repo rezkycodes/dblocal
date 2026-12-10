@@ -108,7 +108,7 @@ fn a_rejected_shutdown_is_reported_and_the_process_is_killed_at_once() {
 
     assert!(started.elapsed() < GRACE, "waiting cannot help a refusal");
     assert!(text.contains("did not shut down cleanly"), "{text}");
-    assert!(text.contains("DBL-8116"), "{text}");
+    assert!(text.contains("LTH-8116"), "{text}");
     assert!(text.contains("last-log-line"), "{text}");
 }
 

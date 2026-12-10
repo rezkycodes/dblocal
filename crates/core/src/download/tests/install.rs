@@ -70,10 +70,10 @@ fn disk_space_uses_real_probe_when_none_is_injected() {
 
 #[test]
 fn downloads_dir_and_part_path_are_deterministic() {
-    let paths = DblPaths::with_root(Path::new("/tmp/dblocal-root"));
+    let paths = DblPaths::with_root(Path::new("/tmp/localith-root"));
     assert_eq!(
         super::super::fetch::downloads_dir(&paths),
-        Path::new("/tmp/dblocal-root").join(crate::consts::DIR_DOWNLOADS)
+        Path::new("/tmp/localith-root").join(crate::consts::DIR_DOWNLOADS)
     );
     let artifact = https_artifact();
     assert_eq!(

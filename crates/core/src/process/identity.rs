@@ -21,7 +21,7 @@ use crate::process::probe::ProcessObservation;
 /// doubtful is treated as stale, which is what [`ProcessState::Reused`] leads to.
 pub const START_TOLERANCE: Duration = Duration::from_millis(2_000);
 
-/// Everything DBLocal remembers about an engine process it spawned.
+/// Everything Localith remembers about an engine process it spawned.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProcessIdentity {
     pid: u32,
@@ -172,7 +172,7 @@ mod tests {
     fn identity() -> ProcessIdentity {
         ProcessIdentity::new(
             4242,
-            "/home/u/.dblocal/runtimes/postgresql/18.7/x86_64/bin/postgres",
+            "/home/u/.localith/runtimes/postgresql/18.7/x86_64/bin/postgres",
             SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000),
         )
         .expect("valid identity")
@@ -203,7 +203,7 @@ mod tests {
             classify(
                 &id,
                 &found(
-                    Some("/home/u/.dblocal/runtimes/postgresql/18.7/x86_64/bin/postgres"),
+                    Some("/home/u/.localith/runtimes/postgresql/18.7/x86_64/bin/postgres"),
                     Some(1_700_000_000)
                 )
             ),
@@ -217,7 +217,7 @@ mod tests {
             classify(
                 &id,
                 &found(
-                    Some("/home/u/.dblocal/runtimes/postgresql/18.7/x86_64/bin/postgres"),
+                    Some("/home/u/.localith/runtimes/postgresql/18.7/x86_64/bin/postgres"),
                     Some(1_700_000_500)
                 )
             ),
@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn start_time_tolerance_is_symmetric_and_bounded() {
         let id = identity();
-        let path = Some("/home/u/.dblocal/runtimes/postgresql/18.7/x86_64/bin/postgres");
+        let path = Some("/home/u/.localith/runtimes/postgresql/18.7/x86_64/bin/postgres");
         // ±1 s inside tolerance.
         assert_eq!(
             classify(&id, &found(path, Some(1_700_000_001))),
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn missing_facts_are_unknown_not_match() {
         let id = identity();
-        let path = "/home/u/.dblocal/runtimes/postgresql/18.7/x86_64/bin/postgres";
+        let path = "/home/u/.localith/runtimes/postgresql/18.7/x86_64/bin/postgres";
         assert_eq!(
             classify(&id, &found(None, Some(1_700_000_000))),
             ProcessState::Unknown,
@@ -271,7 +271,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn deleted_suffix_is_tolerated_on_the_recorded_side_too() {
-        let path = "/home/u/.dblocal/runtimes/postgresql/18.7/x86_64/bin/postgres";
+        let path = "/home/u/.localith/runtimes/postgresql/18.7/x86_64/bin/postgres";
         let id = ProcessIdentity::new(
             7,
             format!("{path} (deleted)"),
@@ -310,7 +310,7 @@ mod tests {
         assert_eq!(id.pid(), 4242);
         assert_eq!(
             id.exe(),
-            Path::new("/home/u/.dblocal/runtimes/postgresql/18.7/x86_64/bin/postgres")
+            Path::new("/home/u/.localith/runtimes/postgresql/18.7/x86_64/bin/postgres")
         );
         assert_eq!(
             id.started_at(),

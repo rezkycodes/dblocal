@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
-use dblocal_core::model::{InstanceId, InstanceStatus};
-use dblocal_core::service::mock::MockService;
-use dblocal_core::service::{OperationId, ServiceEvent};
+use localith_core::model::{InstanceId, InstanceStatus};
+use localith_core::service::mock::MockService;
+use localith_core::service::{OperationId, ServiceEvent};
 
 use super::*;
 

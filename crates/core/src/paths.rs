@@ -1,4 +1,4 @@
-//! The only module that knows the `~/.dblocal` layout.
+//! The only module that knows the `~/.localith` layout.
 //!
 //! [`DblPaths`] is the root every other module must ask for a location.
 //! Construct one with [`DblPaths::from_env`] in production or
@@ -12,16 +12,16 @@ use crate::error::Result;
 use crate::model::{EngineKey, InstanceName};
 use crate::platform::{Arch, Os};
 
-/// Canonical locations under the DBLocal home directory.
+/// Canonical locations under the Localith home directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DblPaths {
     root: PathBuf,
 }
 
 impl DblPaths {
-    /// Builds paths from `$DBLOCAL_HOME`, falling back to `~/.dblocal`.
+    /// Builds paths from `$LOCALITH_HOME`, falling back to `~/.localith`.
     pub fn from_env() -> Result<Self> {
-        Self::resolve(std::env::var_os(consts::ENV_DBLOCAL_HOME), home_dir())
+        Self::resolve(std::env::var_os(consts::ENV_LOCALITH_HOME), home_dir())
     }
 
     /// Pure resolution step, split out so it can be tested without mutating
@@ -45,7 +45,7 @@ impl DblPaths {
         Self { root: root.into() }
     }
 
-    /// The home directory for everything DBLocal owns.
+    /// The home directory for everything Localith owns.
     pub fn root(&self) -> &Path {
         &self.root
     }
@@ -280,7 +280,7 @@ mod tests {
     }
 
     #[test]
-    fn resolve_honours_dblocal_home() {
+    fn resolve_honours_localith_home() {
         let dir = tempdir().expect("tempdir");
         let override_home = Some(dir.path().as_os_str().to_owned());
         let paths = DblPaths::resolve(override_home, None).expect("resolve from override");
@@ -297,11 +297,11 @@ mod tests {
 
     #[test]
     fn with_root_is_exact() {
-        let paths = DblPaths::with_root("/tmp/dblocal-test-root");
-        assert_eq!(paths.root(), Path::new("/tmp/dblocal-test-root"));
+        let paths = DblPaths::with_root("/tmp/localith-test-root");
+        assert_eq!(paths.root(), Path::new("/tmp/localith-test-root"));
         assert_eq!(
             paths.state_db(),
-            Path::new("/tmp/dblocal-test-root/state.db")
+            Path::new("/tmp/localith-test-root/state.db")
         );
     }
 }

@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use dblocal_core::paths::DblPaths;
+use localith_core::paths::DblPaths;
 
 use super::grep_tree;
 use super::proc;

@@ -1,4 +1,4 @@
-# .cargo/audit.toml — cargo-audit policy for DBLocal
+# .cargo/audit.toml — cargo-audit policy for Localith
 #
 # This file MUST stay in sync with the `[advisories] ignore` list in
 # ../deny.toml. CI runs two different tools that read two different files:

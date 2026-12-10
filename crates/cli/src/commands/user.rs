@@ -1,9 +1,9 @@
-//! `dblocal user create` (`F-DBU-02`).
+//! `localith user create` (`F-DBU-02`).
 //!
 //! The generated password is printed exactly once to stdout, like `uri`; nothing
 //! else on stdout. The service stores it nowhere.
 
-use dblocal_core::admin::PrivilegeLevel;
+use localith_core::admin::PrivilegeLevel;
 
 use crate::cli::{EXIT_BAD_ARGS, EXIT_OK, UserCommand};
 use crate::commands::{Ctx, find_instance};
@@ -28,7 +28,7 @@ fn create(ctx: &mut Ctx<'_>, instance: &str, name: &str, db: &str, level: &str) 
             output::stderr_line(
                 ctx.err,
                 &messages::code_line(
-                    dblocal_core::error::CODE_INVALID_INPUT,
+                    localith_core::error::CODE_INVALID_INPUT,
                     messages::ERR_BAD_LEVEL,
                 ),
             );

@@ -27,19 +27,19 @@ pub mod valkey_happy_path;
 use crate::support::events::OpRun;
 
 /// Short engine prefix used in instance names (`pg`, `vk`).
-pub fn short(engine: dblocal_core::model::EngineKey) -> &'static str {
+pub fn short(engine: localith_core::model::EngineKey) -> &'static str {
     match engine {
-        dblocal_core::model::EngineKey::Postgresql => "pg",
-        dblocal_core::model::EngineKey::Valkey => "vk",
+        localith_core::model::EngineKey::Postgresql => "pg",
+        localith_core::model::EngineKey::Valkey => "vk",
         _ => "db",
     }
 }
 
-/// Refuses to run without `DBLOCAL_E2E=1`.
+/// Refuses to run without `LOCALITH_E2E=1`.
 pub fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E").ok().as_deref() != Some("1") {
+    if std::env::var("LOCALITH_E2E").ok().as_deref() != Some("1") {
         panic!(
-            "service_e2e needs `DBLOCAL_E2E=1`; run `DBLOCAL_E2E=1 cargo xtask e2e`, \
+            "service_e2e needs `LOCALITH_E2E=1`; run `LOCALITH_E2E=1 cargo xtask e2e`, \
              or add `-- --ignored` to a direct `cargo test` invocation"
         );
     }
@@ -58,7 +58,7 @@ pub fn expect_ok(run: &OpRun, what: &str) {
 }
 
 /// Panics with the observed stages when the operation unexpectedly succeeded.
-pub fn expect_err(run: &OpRun, what: &str) -> dblocal_core::service::UserFacingError {
+pub fn expect_err(run: &OpRun, what: &str) -> localith_core::service::UserFacingError {
     match &run.result {
         Ok(()) => panic!(
             "{what} unexpectedly succeeded; stages observed: {:?}",

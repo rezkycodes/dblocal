@@ -5,7 +5,7 @@
 //!
 //! The loop is the only thing that answers a second launch. If it ends, the
 //! listening socket is dropped (and, on Unix, its file is unlinked), so every later
-//! launch reports `DBL-8703` until the app is closed and reopened. The release GUI
+//! launch reports `LTH-8703` until the app is closed and reopened. The release GUI
 //! has no tracing subscriber, so nobody sees why. An error therefore ends the loop
 //! only when retrying cannot help:
 //!
@@ -297,7 +297,7 @@ where
                     let exit = ListenerExit::new(err.to_string());
                     (env.report)(&format!(
                         "single-instance listener stopped: {err}; a second launch will report \
-                         DBL-8703 until this app is restarted"
+                         LTH-8703 until this app is restarted"
                     ));
                     return exit;
                 }
@@ -375,7 +375,7 @@ fn serve_peer(stream: &Stream, active: &AtomicUsize, sink: &(dyn Fn(ShowRequest)
 /// Starts a peer's work on a named thread.
 pub(super) fn spawn_peer_thread(job: PeerJob) -> io::Result<()> {
     std::thread::Builder::new()
-        .name("dblocal-show-peer".to_owned())
+        .name("localith-show-peer".to_owned())
         .spawn(job)
         .map(|_handle| ())
 }
@@ -746,7 +746,7 @@ mod tests {
             lines[1].contains("stopped") && lines[1].contains(&text),
             "{lines:?}"
         );
-        assert!(lines[1].contains("DBL-8703"), "{lines:?}");
+        assert!(lines[1].contains("LTH-8703"), "{lines:?}");
     }
 
     #[test]

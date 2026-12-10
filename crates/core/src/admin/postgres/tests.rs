@@ -82,7 +82,7 @@ fn connect_errors_distinguish_auth_from_unreachable() {
     // map_connect_error is exercised in e2e; here we lock the AuthFailed variant
     // shape and that it differs from Connect.
     let auth = AdminError::AuthFailed;
-    assert_eq!(auth.code(), "DBL-8116");
+    assert_eq!(auth.code(), "LTH-8116");
     assert_ne!(auth.user_message(), AdminError::Connect.user_message());
     assert!(!auth.user_message().is_empty());
 }

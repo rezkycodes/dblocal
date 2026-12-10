@@ -191,10 +191,10 @@ fn two_concurrent_launches_get_different_scripts_and_passwords() {
 }
 
 #[test]
-#[ignore = "e2e: real ptyxis terminal - run with DBLOCAL_REAL_TERMINAL=1"]
+#[ignore = "e2e: real ptyxis terminal - run with LOCALITH_REAL_TERMINAL=1"]
 fn real_ptyxis_receives_password_via_script() {
-    if std::env::var("DBLOCAL_REAL_TERMINAL").as_deref() != Ok("1") {
-        eprintln!("skipped: set DBLOCAL_REAL_TERMINAL=1");
+    if std::env::var("LOCALITH_REAL_TERMINAL").as_deref() != Ok("1") {
+        eprintln!("skipped: set LOCALITH_REAL_TERMINAL=1");
         return;
     }
     let ptyxis = ["/usr/bin/ptyxis", "/usr/local/bin/ptyxis"]
@@ -263,7 +263,7 @@ fn real_ptyxis_receives_password_via_script() {
         .filter(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with("dblocal-open-"))
+                .is_some_and(|n| n.starts_with("localith-open-"))
         })
         .collect();
     assert!(

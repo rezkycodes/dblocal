@@ -7,7 +7,7 @@
 /// Title-bar update button tooltip; `{version}` becomes the newer release.
 pub const UI_UPDATE_TOOLTIP: &str = "Update to version {version}";
 /// Update dialog title.
-pub const UI_UPDATE_DIALOG_TITLE: &str = "DBLocal update";
+pub const UI_UPDATE_DIALOG_TITLE: &str = "Localith update";
 /// Update dialog: the asset is downloading.
 pub const UI_UPDATE_DOWNLOADING: &str = "Downloading version {version}…";
 /// Update dialog: the checksum is being verified.
@@ -15,11 +15,11 @@ pub const UI_UPDATE_VERIFYING: &str = "Verifying the download…";
 /// Update dialog: the files are being installed.
 pub const UI_UPDATE_INSTALLING: &str = "Installing version {version}…";
 /// Update dialog: installed, restarting into the new version.
-pub const UI_UPDATE_READY: &str = "Version {version} is installed. Restarting DBLocal…";
+pub const UI_UPDATE_READY: &str = "Version {version} is installed. Restarting Localith…";
 /// Update dialog: a newer version was installed outside the app; this older
 /// running copy must be restarted to use it.
 pub const UI_UPDATE_RESTART_REQUIRED: &str =
-    "Version {version} is installed. Restart DBLocal to use it.";
+    "Version {version} is installed. Restart Localith to use it.";
 /// Update dialog: restart into the installed version now.
 pub const UI_UPDATE_READY_RESTART: &str = "Restart now";
 /// Update dialog: a download/install is in flight.
@@ -30,7 +30,7 @@ pub const UI_UPDATE_FAILED: &str = "The update did not finish.";
 /// the message comes from the persisted helper record, not from this session.
 pub const UI_UPDATE_FAILED_PREVIOUS: &str = "The last update did not finish.";
 /// Update dialog: the user cancelled while downloading.
-pub const UI_UPDATE_CANCELLED: &str = "Update cancelled. DBLocal is unchanged.";
+pub const UI_UPDATE_CANCELLED: &str = "Update cancelled. Localith is unchanged.";
 /// Update dialog: this install method cannot replace its own binary.
 pub const UI_UPDATE_CANNOT: &str = "This install cannot update itself.";
 /// Update dialog: what to do instead when self-update is refused.
@@ -87,11 +87,11 @@ mod tests {
         assert_eq!(update_installing("0.9.0"), "Installing version 0.9.0…");
         assert_eq!(
             update_ready("0.9.0"),
-            "Version 0.9.0 is installed. Restarting DBLocal…"
+            "Version 0.9.0 is installed. Restarting Localith…"
         );
         assert_eq!(
             update_restart_required("0.9.0"),
-            "Version 0.9.0 is installed. Restart DBLocal to use it."
+            "Version 0.9.0 is installed. Restart Localith to use it."
         );
         for text in [
             update_tooltip("1.0.0"),

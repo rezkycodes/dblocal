@@ -5,7 +5,7 @@
 //! regression fails the test instead of slipping past a colour-count check.
 //!
 //! Frames go to `target/renders/` by default. Tracked screenshots under
-//! `docs/design/renders/` are refreshed only with `DBLOCAL_UPDATE_RENDERS=1`.
+//! `docs/design/renders/` are refreshed only with `LOCALITH_UPDATE_RENDERS=1`.
 //!
 //! Screen capture needs a GPUI headless renderer, and `gpui_platform`
 //! `current_headless_renderer()` provides one only on Linux (wgpu) and macOS
@@ -19,8 +19,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use dblocal_core::service::{DblService, mock::MockService};
-use dblocal_gui::app::Workspace;
+use localith_core::service::{DblService, mock::MockService};
+use localith_gui::app::Workspace;
 use gpui_kit::{
     AnyWindowHandle, AppContext as _, AssetSource, Bounds, Context, HeadlessAppContext,
     SharedString, WindowBounds, WindowOptions, px, size,
@@ -29,10 +29,10 @@ use gpui_kit::{
 struct GuiAssets;
 impl AssetSource for GuiAssets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        dblocal_gui::assets::DblocalAssets.load(path)
+        localith_gui::assets::LocalithAssets.load(path)
     }
     fn list(&self, path: &str) -> gpui_kit::Result<Vec<SharedString>> {
-        dblocal_gui::assets::DblocalAssets.list(path)
+        localith_gui::assets::LocalithAssets.list(path)
     }
 }
 
@@ -48,11 +48,11 @@ const TAB_BOTTOM: u32 = 70;
 /// so the region checks follow the palette instead of repeating its hex.
 fn token(dark: bool, key: &str) -> [u8; 3] {
     let name = if dark {
-        dblocal_gui::theme::DARK_THEME
+        localith_gui::theme::DARK_THEME
     } else {
-        dblocal_gui::theme::LIGHT_THEME
+        localith_gui::theme::LIGHT_THEME
     };
-    for (_, text) in dblocal_gui::theme::THEME_FILES {
+    for (_, text) in localith_gui::theme::THEME_FILES {
         let value: serde_json::Value = serde_json::from_str(text).expect("theme json");
         let Some(themes) = value["themes"].as_array() else {
             continue;
@@ -73,12 +73,12 @@ fn token(dark: bool, key: &str) -> [u8; 3] {
 /// or a hover fill lands on screen with.
 fn wash_over(dark: bool, key: &str, plane: &str) -> [u8; 3] {
     let name = if dark {
-        dblocal_gui::theme::DARK_THEME
+        localith_gui::theme::DARK_THEME
     } else {
-        dblocal_gui::theme::LIGHT_THEME
+        localith_gui::theme::LIGHT_THEME
     };
     let base = token(dark, plane);
-    for (_, text) in dblocal_gui::theme::THEME_FILES {
+    for (_, text) in localith_gui::theme::THEME_FILES {
         let value: serde_json::Value = serde_json::from_str(text).expect("theme json");
         let Some(themes) = value["themes"].as_array() else {
             continue;
@@ -181,7 +181,7 @@ use frame::Frame;
 
 fn output_path(name: &str) -> (std::path::PathBuf, bool) {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    if std::env::var_os("DBLOCAL_UPDATE_RENDERS").is_some() {
+    if std::env::var_os("LOCALITH_UPDATE_RENDERS").is_some() {
         (manifest.join("../../docs/design/renders").join(name), true)
     } else {
         let target = std::env::var_os("CARGO_TARGET_DIR")
@@ -211,7 +211,7 @@ fn shared_text_system() -> Arc<dyn gpui_kit::PlatformTextSystem> {
         .clone()
 }
 
-/// Builds a headless app with the DBLocal themes registered.
+/// Builds a headless app with the Localith themes registered.
 fn headless_app(mode_dark: bool) -> HeadlessAppContext {
     let text_system = shared_text_system();
     let mut app = HeadlessAppContext::with_platform(
@@ -220,14 +220,14 @@ fn headless_app(mode_dark: bool) -> HeadlessAppContext {
         gpui_kit::platform::current_headless_renderer,
     );
     app.update(gpui_kit::init);
-    app.update(dblocal_gui::theme::init);
+    app.update(localith_gui::theme::init);
     app.update(|cx| {
         let theme = if mode_dark {
-            dblocal_gui::theme::DARK_THEME
+            localith_gui::theme::DARK_THEME
         } else {
-            dblocal_gui::theme::LIGHT_THEME
+            localith_gui::theme::LIGHT_THEME
         };
-        dblocal_gui::theme::apply_named(cx, theme);
+        localith_gui::theme::apply_named(cx, theme);
     });
     app
 }
@@ -448,7 +448,7 @@ fn draw_and_capture(
         .expect("draw frame");
         app.run_until_parked();
     }
-    if std::env::var_os("DBLOCAL_TEST_A11Y").is_some() {
+    if std::env::var_os("LOCALITH_TEST_A11Y").is_some() {
         let json = app
             .update_window(handle, |_view, window, _cx| window.debug_a11y_tree_json())
             .expect("a11y json read");

@@ -336,7 +336,7 @@ async fn redirect_to_disallowed_second_server_is_not_contacted() {
 async fn download_update_uses_checksums_and_fixed_staging_name() {
     let body = b"hello-update".to_vec();
     let checksum = sha2_hex(&body);
-    let checksums_body = format!("{checksum}  dblocal-linux-x86_64.tar.gz\n").into_bytes();
+    let checksums_body = format!("{checksum}  localith-linux-x86_64.tar.gz\n").into_bytes();
     let checksums_server = start_server(checksums_body).await;
     let asset_server = start_server(body.clone()).await;
     let dir = tempdir().expect("tmp");
@@ -345,7 +345,7 @@ async fn download_update_uses_checksums_and_fixed_staging_name() {
         "v1.2.3",
         "notes",
         ReleaseAsset::new(
-            "dblocal-linux-x86_64.tar.gz",
+            "localith-linux-x86_64.tar.gz",
             asset_server.url("/asset"),
             body.len() as u64,
             UpdateAssetKind::TarGz,
@@ -366,7 +366,7 @@ async fn download_update_uses_checksums_and_fixed_staging_name() {
     .expect("download");
     assert_eq!(
         staged.staged_path().file_name().unwrap(),
-        "dblocal-update.bin"
+        "localith-update.bin"
     );
     assert_eq!(tokio::fs::read(staged.staged_path()).await.unwrap(), body);
 }
@@ -381,7 +381,7 @@ async fn download_update_rejects_missing_checksum_entry() {
         "v1.2.3",
         "notes",
         ReleaseAsset::new(
-            "dblocal-linux-x86_64.tar.gz",
+            "localith-linux-x86_64.tar.gz",
             "http://127.0.0.1:9/asset",
             10,
             UpdateAssetKind::TarGz,
@@ -413,7 +413,7 @@ async fn download_update_rejects_oversized_checksums() {
         "v1.2.3",
         "notes",
         ReleaseAsset::new(
-            "dblocal-linux-x86_64.tar.gz",
+            "localith-linux-x86_64.tar.gz",
             "http://127.0.0.1:9/asset",
             10,
             UpdateAssetKind::TarGz,
@@ -438,7 +438,7 @@ async fn download_update_rejects_oversized_checksums() {
 #[tokio::test]
 async fn download_update_rejects_wrong_digest() {
     let body = b"hello-update".to_vec();
-    let checksums_body = format!("{}  dblocal-linux-x86_64.tar.gz\n", "0".repeat(64)).into_bytes();
+    let checksums_body = format!("{}  localith-linux-x86_64.tar.gz\n", "0".repeat(64)).into_bytes();
     let checksums_server = start_server(checksums_body).await;
     let asset_server = start_server(body.clone()).await;
     let dir = tempdir().expect("tmp");
@@ -447,7 +447,7 @@ async fn download_update_rejects_wrong_digest() {
         "v1.2.3",
         "notes",
         ReleaseAsset::new(
-            "dblocal-linux-x86_64.tar.gz",
+            "localith-linux-x86_64.tar.gz",
             asset_server.url("/asset"),
             body.len() as u64,
             UpdateAssetKind::TarGz,
@@ -467,14 +467,14 @@ async fn download_update_rejects_wrong_digest() {
     .await
     .expect_err("bad digest");
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_VERIFY_FAILED);
-    assert!(!dir.path().join("dblocal-update.bin").exists());
+    assert!(!dir.path().join("localith-update.bin").exists());
 }
 
 #[tokio::test]
 async fn download_update_rejects_oversized_asset() {
     let body = vec![0u8; 4096];
     let checksum = sha2_hex(&body);
-    let checksums_body = format!("{checksum}  dblocal-linux-x86_64.tar.gz\n").into_bytes();
+    let checksums_body = format!("{checksum}  localith-linux-x86_64.tar.gz\n").into_bytes();
     let checksums_server = start_server(checksums_body).await;
     let asset_server = start_server(body.clone()).await;
     let dir = tempdir().expect("tmp");
@@ -483,7 +483,7 @@ async fn download_update_rejects_oversized_asset() {
         "v1.2.3",
         "notes",
         ReleaseAsset::new(
-            "dblocal-linux-x86_64.tar.gz",
+            "localith-linux-x86_64.tar.gz",
             asset_server.url("/asset"),
             1024,
             UpdateAssetKind::TarGz,
@@ -503,14 +503,14 @@ async fn download_update_rejects_oversized_asset() {
     .await
     .expect_err("oversized asset");
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_NETWORK);
-    assert!(!dir.path().join("dblocal-update.bin").exists());
+    assert!(!dir.path().join("localith-update.bin").exists());
 }
 
 #[tokio::test]
 async fn download_update_rejects_truncated_asset() {
     let body = b"short".to_vec();
     let checksum = sha2_hex(b"much-longer-expected-body");
-    let checksums_body = format!("{checksum}  dblocal-linux-x86_64.tar.gz\n").into_bytes();
+    let checksums_body = format!("{checksum}  localith-linux-x86_64.tar.gz\n").into_bytes();
     let checksums_server = start_server(checksums_body).await;
     let asset_server = start_server(body.clone()).await;
     let dir = tempdir().expect("tmp");
@@ -519,7 +519,7 @@ async fn download_update_rejects_truncated_asset() {
         "v1.2.3",
         "notes",
         ReleaseAsset::new(
-            "dblocal-linux-x86_64.tar.gz",
+            "localith-linux-x86_64.tar.gz",
             asset_server.url("/asset"),
             24,
             UpdateAssetKind::TarGz,
@@ -560,17 +560,17 @@ fn is_loopback_recognizes_localhost() {
 #[test]
 fn staged_update_accessors() {
     let dir = tempdir().expect("tmp");
-    let path = dir.path().join("dblocal-update.bin");
+    let path = dir.path().join("localith-update.bin");
     let staged = StagedUpdate {
         version: semver::Version::parse("2.0.0").unwrap(),
         staged_path: path.clone(),
         run_dir: dir.path().to_path_buf(),
-        asset_name: "dblocal-linux-x86_64.tar.gz".to_owned(),
+        asset_name: "localith-linux-x86_64.tar.gz".to_owned(),
         asset_kind: super::super::model::UpdateAssetKind::TarGz,
     };
     assert_eq!(staged.version().to_string(), "2.0.0");
     assert_eq!(staged.staged_path(), path.as_path());
-    assert_eq!(staged.asset_name(), "dblocal-linux-x86_64.tar.gz");
+    assert_eq!(staged.asset_name(), "localith-linux-x86_64.tar.gz");
     assert_eq!(
         staged.asset_kind(),
         super::super::model::UpdateAssetKind::TarGz

@@ -1,7 +1,7 @@
 //! Shared PATH panel and PHP settings card for the Toolchains pages (v0.3.0).
 
-use dblocal_core::strings;
-use dblocal_core::toolchain::php_ini::SettingKey;
+use localith_core::strings;
+use localith_core::toolchain::php_ini::SettingKey;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;

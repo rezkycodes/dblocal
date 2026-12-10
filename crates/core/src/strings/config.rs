@@ -15,9 +15,9 @@ pub const UI_CONFIG_LOADING: &str = "Reading the configuration…";
 pub const UI_CONFIG_EMPTY: &str = "No settings yet for this instance.";
 /// Shown on the Config tab for MongoDB (editing mongod settings is out of scope).
 /// Shown on the Config tab of RustFS, which has no configuration file.
-pub const UI_CONFIG_RUSTFS_UNSUPPORTED: &str = "RustFS has no configuration file: DBLocal passes its settings to the server when starting it, and editing them is not supported yet.";
+pub const UI_CONFIG_RUSTFS_UNSUPPORTED: &str = "RustFS has no configuration file: Localith passes its settings to the server when starting it, and editing them is not supported yet.";
 /// Shown on the Config tab of MongoDB, which has no configuration file.
-pub const UI_CONFIG_MONGODB_UNSUPPORTED: &str = "MongoDB has no configuration file: DBLocal sets mongod up with command-line options, and editing them is not supported yet.";
+pub const UI_CONFIG_MONGODB_UNSUPPORTED: &str = "MongoDB has no configuration file: Localith sets mongod up with command-line options, and editing them is not supported yet.";
 /// A read of the config failed; the card offers a retry.
 pub const UI_CONFIG_RETRY: &str = "Reload";
 
@@ -38,7 +38,7 @@ pub const UI_CONFIG_UNIT_SECONDS: &str = "seconds";
 /// Why `port` is read-only here (it goes through the Change port action).
 pub const UI_CONFIG_READONLY_PORT: &str = "Change the port with the Change port action";
 /// Why the PostgreSQL authentication method is read-only here.
-pub const UI_CONFIG_READONLY_MANAGED: &str = "Managed by DBLocal, cannot be changed here";
+pub const UI_CONFIG_READONLY_MANAGED: &str = "Managed by Localith, cannot be changed here";
 
 // --- Actions and results ----------------------------------------------------
 

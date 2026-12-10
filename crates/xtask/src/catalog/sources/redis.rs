@@ -32,7 +32,7 @@ pub const REDIS_APT_BASE: &str = "https://packages.redis.io/deb";
 pub const REDIS_APT_DIST: &str = "jammy";
 /// Exact Debian revision suffix pinned for Redis 7.4.12 on `jammy`.
 pub const REDIS_DEB_REVISION_SUFFIX: &str = "-1rl1~jammy1";
-/// License recorded for Redis 7.4.x (dual-licensed; DBLocal only links users to
+/// License recorded for Redis 7.4.x (dual-licensed; Localith only links users to
 /// Redis's official package and never redistributes it).
 pub const REDIS_74_LICENSE: &str = "RSALv2 / SSPLv1";
 

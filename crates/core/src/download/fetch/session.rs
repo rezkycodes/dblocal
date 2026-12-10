@@ -113,7 +113,7 @@ pub(super) async fn download_from_url_impl(
 }
 
 fn build_client(policy: &UrlPolicy) -> Result<reqwest::Client> {
-    let ua = format!("dblocal/{}", env!("CARGO_PKG_VERSION"));
+    let ua = format!("localith/{}", env!("CARGO_PKG_VERSION"));
     let builder = reqwest::Client::builder()
         .user_agent(ua)
         .connect_timeout(CONNECT_TIMEOUT)

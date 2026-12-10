@@ -145,9 +145,9 @@ impl SecretBackend for KeyringBackend {
 /// Builds a keyring entry for a validated reference.
 ///
 /// The `service` argument becomes the collection/label on most platforms and is
-/// fixed to `dblocal`. The `user` argument is the lookup key; we use the
+/// fixed to `localith`. The `user` argument is the lookup key; we use the
 /// reference's `key_ref` so the keyring and the file fallback name the same
-/// secret, which also keeps the schema-agnostic `dblocal:<instance-id>` shape
+/// secret, which also keeps the schema-agnostic `localith:<instance-id>` shape
 /// easy to audit.
 fn entry_for(reference: &CredentialRef) -> Result<keyring::Entry> {
     validate_key_ref(reference)?;

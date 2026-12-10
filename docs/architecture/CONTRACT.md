@@ -66,7 +66,7 @@ Read models (each is flattened so the UI never re-implements filtering):
 - `OperationId`, `OperationStage { Queued, Downloading, Verifying, Extracting, Initializing, Starting, Done, Failed }`,
   `UriFormat { Uri, DotEnv }`.
 
-`InstanceSpec.port` is `Option<Port>`: `None` means "allocate one", as `dblocal create` does
+`InstanceSpec.port` is `Option<Port>`: `None` means "allocate one", as `localith create` does
 without `--port` (F-PRT-01). A persisted `Instance` always has a concrete port.
 
 ## Event flow
@@ -196,7 +196,7 @@ failure (F-INS-03 AC4), so the two events are deliberately distinct.
 - All domain types are immutable: private fields, `with_*` updates returning a new value.
 - `SecretString` redacts `Debug`/`Display`, has no `Serialize`, zeroes its buffer on drop, and exposes
   raw bytes only via `expose()`.
-- `DblPaths` is the only source of `~/.dblocal` layout; tests use `DblPaths::with_root` and `DBLOCAL_HOME`.
-- Errors are `DblError` with stable `DBL-NNNN` codes and English `user_message()` strings from `strings`.
+- `DblPaths` is the only source of `~/.localith` layout; tests use `DblPaths::with_root` and `LOCALITH_HOME`.
+- Errors are `DblError` with stable `LTH-NNNN` codes and English `user_message()` strings from `strings`.
 - Validation lives at boundaries (`InstanceName`, `Port`, version tags, artifact SHA-256, HTTPS URLs,
   non-zero artifact size, path segments).

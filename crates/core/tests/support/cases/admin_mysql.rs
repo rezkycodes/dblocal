@@ -2,11 +2,11 @@
 //! through the public `DblService` surface.
 //!
 //! Every test is `#[ignore]`d: it starts a real engine from the shared runtime
-//! cache and needs `DBLOCAL_E2E=1`. Run under the machine-wide e2e lock:
+//! cache and needs `LOCALITH_E2E=1`. Run under the machine-wide e2e lock:
 //!
 //! ```sh
-//! DBLOCAL_E2E=1 flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   cargo test -p dblocal-core --test service_e2e -- --ignored --test-threads=1 \
+//! LOCALITH_E2E=1 flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   cargo test -p localith-core --test service_e2e -- --ignored --test-threads=1 \
 //!   --nocapture admin_mysql
 //! ```
 //!
@@ -19,8 +19,8 @@
 
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::service::{DblService, PrivilegeLevel};
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::service::{DblService, PrivilegeLevel};
 
 use crate::support::cache;
 use crate::support::clients::{MyClient, ScopedMyClient};
@@ -31,14 +31,14 @@ const MYSQL_ARCHIVE: &str = "mysql-8.4.11-linux-glibc2.28-x86_64-minimal.tar.xz"
 const MARIADB_ARCHIVE: &str = "mariadb-11.8.10-linux-systemd-x86_64.tar.gz";
 
 #[test]
-#[ignore = "e2e: needs the cached MySQL archive; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached MySQL archive; run with LOCALITH_E2E=1 under flock"]
 fn mysql_admin_full_cycle() {
     super::require_e2e();
     run_admin_case(EngineKey::Mysql, "mysql-admin", MYSQL_ARCHIVE);
 }
 
 #[test]
-#[ignore = "e2e: needs the cached MariaDB archive and libcrypt.so.1; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached MariaDB archive and libcrypt.so.1; run with LOCALITH_E2E=1 under flock"]
 fn mariadb_admin_full_cycle() {
     super::require_e2e();
     if !crate::support::mariadb_shim::ensure_shim_for_runtime() {
@@ -51,11 +51,11 @@ fn mariadb_admin_full_cycle() {
 /// create → start → admin list/create/drop → ro/rw users → password reset →
 /// delete, proving the whole surface against one real engine.
 fn run_admin_case(engine: EngineKey, name: &str, archive: &str) {
-    let harness = Harness::new("dblocal-e2e-mysqladmin-");
+    let harness = Harness::new("localith-e2e-mysqladmin-");
     let version = newest_version(&harness.service, engine);
     assert!(
         cache::extract_archive_to_runtime(&harness.paths, engine, &version, archive),
-        "this case needs {archive} cached in ~/.cache/dblocal-dev"
+        "this case needs {archive} cached in ~/.cache/localith-dev"
     );
 
     let port = ports::reserve();
@@ -112,7 +112,7 @@ fn run_admin_case(engine: EngineKey, name: &str, archive: &str) {
             .expect_err("system schema");
         assert_eq!(
             err.code,
-            dblocal_core::admin::error::CODE_SYSTEM_SCHEMA,
+            localith_core::admin::error::CODE_SYSTEM_SCHEMA,
             "{label}: {system} must be refused"
         );
     }
@@ -190,7 +190,7 @@ fn run_admin_case(engine: EngineKey, name: &str, archive: &str) {
         .expect_err("a live session must block the drop");
     assert_eq!(
         err.code,
-        dblocal_core::admin::error::CODE_DATABASE_IN_USE,
+        localith_core::admin::error::CODE_DATABASE_IN_USE,
         "{label}: a live ro/rw session must block force=false"
     );
     // Close the ro/rw connections; then it succeeds.

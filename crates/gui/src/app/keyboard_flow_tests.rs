@@ -16,8 +16,8 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::{EngineKey, InstanceStatus};
-use dblocal_core::service::DblService;
+use localith_core::model::{EngineKey, InstanceStatus};
+use localith_core::service::DblService;
 use gpui_kit::component::Root;
 use gpui_kit::{
     AppContext as _, Entity, FocusHandle, Keystroke, TestAppContext, VisualTestContext,
@@ -331,7 +331,7 @@ fn palette_disables_inapplicable_commands_with_a_reason(cx: &mut TestAppContext)
     let start_running = labels
         .iter()
         .position(|l| {
-            l.starts_with(dblocal_core::strings::UI_PALETTE_START) && l.contains("pg-run")
+            l.starts_with(localith_core::strings::UI_PALETTE_START) && l.contains("pg-run")
         })
         .expect("start row for the running instance");
     assert!(
@@ -341,7 +341,7 @@ fn palette_disables_inapplicable_commands_with_a_reason(cx: &mut TestAppContext)
     let stop_stopped = labels
         .iter()
         .position(|l| {
-            l.starts_with(dblocal_core::strings::UI_PALETTE_STOP) && l.contains("pg-stop")
+            l.starts_with(localith_core::strings::UI_PALETTE_STOP) && l.contains("pg-stop")
         })
         .expect("stop row for the stopped instance");
     assert!(

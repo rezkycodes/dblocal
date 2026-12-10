@@ -1,9 +1,9 @@
-use dblocal_core::model::{
+use localith_core::model::{
     AuthMode, CatalogStatus, CredentialBackend, EngineKey, InstanceId, InstanceName, InstanceSpec,
     InstanceStatus, Port, Runtime, RuntimeState, StartFailure,
 };
-use dblocal_core::platform::Arch;
-use dblocal_core::service::FailureInfo;
+use localith_core::platform::Arch;
+use localith_core::service::FailureInfo;
 
 use super::*;
 
@@ -30,7 +30,7 @@ fn view_version(
     )
     .expect("spec");
     let now = std::time::SystemTime::UNIX_EPOCH;
-    let instance = dblocal_core::model::Instance::new(&spec, InstanceId::new(), status, now);
+    let instance = localith_core::model::Instance::new(&spec, InstanceId::new(), status, now);
     InstanceView::from_instance(&instance)
 }
 
@@ -327,9 +327,9 @@ fn detail_values_name_the_engine_and_mark_the_canonical_port() {
     let off = view("app2", EngineKey::Postgresql, InstanceStatus::Running, 5433);
     assert!(!is_canonical_port(&off));
     // `data_dir` joins natively, so a POSIX literal root prints with the host
-    // separator for the joined components (`/home/u/.dblocal\instances\app\data`
+    // separator for the joined components (`/home/u/.localith\instances\app\data`
     // on Windows). Build the expectation the same way instead of hardcoding `/`.
-    let data_root = std::path::Path::new("/home/u/.dblocal");
+    let data_root = std::path::Path::new("/home/u/.localith");
     let expected_data = data_root
         .join("instances")
         .join("app")
@@ -337,7 +337,7 @@ fn detail_values_name_the_engine_and_mark_the_canonical_port() {
         .to_string_lossy()
         .into_owned();
     assert_eq!(data_dir(data_root, None, "app"), expected_data);
-    assert_eq!(credential_ref("app"), "dblocal:app");
+    assert_eq!(credential_ref("app"), "localith:app");
 }
 
 #[test]
@@ -373,7 +373,7 @@ fn env_lines_split_key_from_value() {
 
 /// Every catalog freshness word must name the catalog: the title bar shows the
 /// app-update icon beside it, so a bare "Up to date" would read as a claim about
-/// DBLocal itself (`F-PKG-05`).
+/// Localith itself (`F-PKG-05`).
 #[test]
 fn every_catalog_freshness_word_names_the_catalog() {
     for (status, word) in [
@@ -429,7 +429,7 @@ fn catalog_banner_and_label_follow_status() {
 
 #[test]
 fn every_diagnosis_maps_to_readable_text_not_a_slug() {
-    use dblocal_core::model::StartFailure as D;
+    use localith_core::model::StartFailure as D;
     for (diagnosis, expected) in [
         (D::PortInUse, strings::DIAGNOSIS_PORT_IN_USE),
         (
@@ -452,7 +452,7 @@ fn every_diagnosis_maps_to_readable_text_not_a_slug() {
 fn only_a_port_conflict_offers_the_one_click_fix() {
     let failed = view("shop", EngineKey::Postgresql, InstanceStatus::Failed, 5434).with_failure(
         FailureInfo {
-            code: "DBL-1005".to_owned(),
+            code: "LTH-1005".to_owned(),
             message: strings::ERR_PORT_IN_USE.to_owned(),
             diagnosis: StartFailure::PortInUse,
             log_tail: vec!["bind failed".to_owned()],
@@ -467,7 +467,7 @@ fn only_a_port_conflict_offers_the_one_click_fix() {
 
     let other =
         view("boom", EngineKey::Valkey, InstanceStatus::Failed, 6379).with_failure(FailureInfo {
-            code: "DBL-4001".to_owned(),
+            code: "LTH-4001".to_owned(),
             message: strings::ERR_ENGINE.to_owned(),
             diagnosis: StartFailure::Unknown,
             log_tail: vec![],
@@ -556,7 +556,7 @@ fn form_validation_reports_the_port_owner() {
     assert!(!result.is_valid());
     assert_eq!(
         result.conflict.as_deref(),
-        Some(dblocal_core::strings::validate_port_taken(5432, "taken").as_str())
+        Some(localith_core::strings::validate_port_taken(5432, "taken").as_str())
     );
 }
 
@@ -573,8 +573,8 @@ fn form_validation_allows_an_empty_port_for_auto_allocation() {
 /// disables the card without a render test or a Windows machine.
 #[test]
 fn create_cards_mark_valkey_unavailable_on_windows() {
-    use dblocal_core::catalog::{InstalledVersions, build_catalog_view, bundled_snapshot};
-    use dblocal_core::platform::Os;
+    use localith_core::catalog::{InstalledVersions, build_catalog_view, bundled_snapshot};
+    use localith_core::platform::Os;
 
     let snapshot = bundled_snapshot().expect("bundled catalog");
     let view = build_catalog_view(
@@ -595,7 +595,7 @@ fn create_cards_mark_valkey_unavailable_on_windows() {
     );
     assert_eq!(
         engine_unavailable_reason(valkey),
-        Some(dblocal_core::catalog::UNAVAILABLE_ON_PLATFORM)
+        Some(localith_core::catalog::UNAVAILABLE_ON_PLATFORM)
     );
     // PostgreSQL keeps its Windows versions, so the dialog stays usable.
     let postgres = cards
@@ -681,7 +681,7 @@ fn next_free_port_skips_allocated_ports() {
 
 #[test]
 fn default_version_prefers_the_newest_supported_entry() {
-    use dblocal_core::service::VersionEntry;
+    use localith_core::service::VersionEntry;
     let entry = EngineEntry {
         engine: EngineKey::Postgresql,
         available: true,
@@ -737,7 +737,7 @@ fn platform_label_joins_os_and_arch() {
 }
 
 fn picker_entry(rows: &[(&str, &str, bool, Option<VersionStatus>, bool)]) -> EngineEntry {
-    use dblocal_core::service::VersionEntry;
+    use localith_core::service::VersionEntry;
     EngineEntry {
         engine: EngineKey::Postgresql,
         available: true,
@@ -758,7 +758,7 @@ fn picker_entry(rows: &[(&str, &str, bool, Option<VersionStatus>, bool)]) -> Eng
 
 #[test]
 fn picker_versions_honours_the_latest_only_toggle() {
-    use dblocal_core::catalog::VersionFilter;
+    use localith_core::catalog::VersionFilter;
     let entry = picker_entry(&[
         ("19.0.0", "19", false, None, false),
         ("18.7.0", "18", false, Some(VersionStatus::Lts), false),
@@ -774,7 +774,7 @@ fn picker_versions_honours_the_latest_only_toggle() {
 
 #[test]
 fn version_status_badges_read_status_then_eol() {
-    use dblocal_core::service::VersionEntry;
+    use localith_core::service::VersionEntry;
     let version = |status, eol| VersionEntry {
         version: "8.0.46".to_owned(),
         line: "8.0".to_owned(),
@@ -837,7 +837,7 @@ fn dock_row_labels_are_one_line_and_accessible() {
 #[test]
 fn create_dialog_engine_order_matches_the_prototype() {
     // Defect 7: prototype order is PostgreSQL, Valkey, MySQL, MariaDB.
-    use dblocal_core::service::{EngineEntry, VersionEntry};
+    use localith_core::service::{EngineEntry, VersionEntry};
     let entries = vec![
         EngineEntry {
             engine: EngineKey::Mysql,
@@ -945,13 +945,13 @@ fn the_config_tab_has_its_own_live_strings() {
 fn abbreviate_home_replaces_prefix() {
     let home = std::path::Path::new("/home/alice");
     // The remainder is joined natively onto `~`, so the expectation is built the
-    // same way (`~\.dblocal` on Windows).
+    // same way (`~\.localith` on Windows).
     let expected = std::path::Path::new("~")
-        .join(".dblocal")
+        .join(".localith")
         .to_string_lossy()
         .into_owned();
     assert_eq!(
-        abbreviate_home(std::path::Path::new("/home/alice/.dblocal"), Some(home)),
+        abbreviate_home(std::path::Path::new("/home/alice/.localith"), Some(home)),
         expected
     );
     assert_eq!(
@@ -959,12 +959,12 @@ fn abbreviate_home_replaces_prefix() {
         "~"
     );
     assert_eq!(
-        abbreviate_home(std::path::Path::new("/var/lib/dblocal"), Some(home)),
-        "/var/lib/dblocal"
+        abbreviate_home(std::path::Path::new("/var/lib/localith"), Some(home)),
+        "/var/lib/localith"
     );
     assert_eq!(
-        abbreviate_home(std::path::Path::new("/var/lib/dblocal"), None),
-        "/var/lib/dblocal"
+        abbreviate_home(std::path::Path::new("/var/lib/localith"), None),
+        "/var/lib/localith"
     );
 }
 
@@ -972,7 +972,7 @@ fn abbreviate_home_replaces_prefix() {
 fn the_runtime_remove_control_is_named_after_its_runtime() {
     let row = runtime_row(&runtime(EngineKey::Postgresql, "17.4"), &[]);
     let label = runtime_remove_label(&row.title);
-    assert!(label.starts_with(dblocal_core::strings::UI_RUNTIME_REMOVE));
+    assert!(label.starts_with(localith_core::strings::UI_RUNTIME_REMOVE));
     assert!(
         label.ends_with(&row.title) && row.title.contains("17.4"),
         "the label must name the engine and version: {label}"
@@ -996,12 +996,12 @@ fn mongodb_view_model_helpers_cover_monogram_name_system_dbs_versions_and_runtim
     assert!(!is_system_database(EngineKey::Mongodb, "postgres"));
     assert!(is_system_database(EngineKey::Postgresql, "postgres"));
 
-    let entry = dblocal_core::service::EngineEntry {
+    let entry = localith_core::service::EngineEntry {
         engine: EngineKey::Mongodb,
         available: true,
         unavailable_reason: None,
         versions: vec![
-            dblocal_core::service::VersionEntry {
+            localith_core::service::VersionEntry {
                 version: "9.0.8".to_owned(),
                 line: "9.0".to_owned(),
                 eol: false,
@@ -1009,7 +1009,7 @@ fn mongodb_view_model_helpers_cover_monogram_name_system_dbs_versions_and_runtim
                 installed: false,
                 size_bytes: 155_676_415,
             },
-            dblocal_core::service::VersionEntry {
+            localith_core::service::VersionEntry {
                 version: "8.0.38".to_owned(),
                 line: "8.0".to_owned(),
                 eol: false,
@@ -1017,7 +1017,7 @@ fn mongodb_view_model_helpers_cover_monogram_name_system_dbs_versions_and_runtim
                 installed: false,
                 size_bytes: 105_803_472,
             },
-            dblocal_core::service::VersionEntry {
+            localith_core::service::VersionEntry {
                 version: "8.0.37".to_owned(),
                 line: "8.0".to_owned(),
                 eol: false,
@@ -1025,7 +1025,7 @@ fn mongodb_view_model_helpers_cover_monogram_name_system_dbs_versions_and_runtim
                 installed: false,
                 size_bytes: 105_000_000,
             },
-            dblocal_core::service::VersionEntry {
+            localith_core::service::VersionEntry {
                 version: "7.0.48".to_owned(),
                 line: "7.0".to_owned(),
                 eol: false,
@@ -1035,22 +1035,22 @@ fn mongodb_view_model_helpers_cover_monogram_name_system_dbs_versions_and_runtim
             },
         ],
     };
-    let latest = picker_versions(&entry, dblocal_core::catalog::VersionFilter::LatestOnly);
+    let latest = picker_versions(&entry, localith_core::catalog::VersionFilter::LatestOnly);
     let latest: Vec<&str> = latest.iter().map(|v| v.version.as_str()).collect();
     assert_eq!(latest, vec!["9.0.8", "8.0.38", "7.0.48"]);
-    let all = picker_versions(&entry, dblocal_core::catalog::VersionFilter::All);
+    let all = picker_versions(&entry, localith_core::catalog::VersionFilter::All);
     let all: Vec<&str> = all.iter().map(|v| v.version.as_str()).collect();
     assert_eq!(all, vec!["9.0.8", "8.0.38", "8.0.37", "7.0.48"]);
 
-    let rt = dblocal_core::model::Runtime::new(
+    let rt = localith_core::model::Runtime::new(
         "mongodb-8.0.38-x86_64",
         EngineKey::Mongodb,
         "8.0.38",
-        dblocal_core::platform::Arch::X86_64,
+        localith_core::platform::Arch::X86_64,
         std::path::PathBuf::from("/runtimes/mongodb/8.0.38/x86_64"),
         245 * 1024 * 1024,
         std::time::SystemTime::UNIX_EPOCH,
-        dblocal_core::model::RuntimeState::Installed,
+        localith_core::model::RuntimeState::Installed,
     );
     let row = runtime_row(&rt, &[]);
     assert!(row.title.contains("MongoDB") && row.title.contains("8.0.38"));

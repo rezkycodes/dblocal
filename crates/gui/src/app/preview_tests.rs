@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::{
+use localith_core::model::{
     AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port,
 };
-use dblocal_core::service::{DblService, mock::MockService};
+use localith_core::service::{DblService, mock::MockService};
 
 use crate::logs::LogStore;
 
@@ -127,7 +127,7 @@ fn the_download_preview_picks_a_version_that_is_not_installed() {
     assert!(!selected.installed, "16.6 must need a download");
     assert_eq!(
         crate::format::create_footer_note(selected.installed),
-        dblocal_core::strings::UI_CREATE_DOWNLOAD_NOTE
+        localith_core::strings::UI_CREATE_DOWNLOAD_NOTE
     );
 }
 
@@ -141,10 +141,10 @@ fn the_demo_env_block_never_shows_a_demo_password() {
             continue;
         }
         let uri = service
-            .connection_uri(&view.id, dblocal_core::service::UriFormat::Uri)
+            .connection_uri(&view.id, localith_core::service::UriFormat::Uri)
             .expect("uri");
         let dotenv = service
-            .connection_uri(&view.id, dblocal_core::service::UriFormat::DotEnv)
+            .connection_uri(&view.id, localith_core::service::UriFormat::DotEnv)
             .expect("dotenv");
         let password = uri
             .expose()
@@ -188,13 +188,13 @@ fn an_instance_view_can_be_built_for_any_engine() {
             AuthMode::Password,
         )
         .expect("spec");
-        let instance = dblocal_core::model::Instance::new(
+        let instance = localith_core::model::Instance::new(
             &spec,
             InstanceId::new(),
             InstanceStatus::Stopped,
             std::time::SystemTime::UNIX_EPOCH,
         );
-        let view = dblocal_core::service::InstanceView::from_instance(&instance);
+        let view = localith_core::service::InstanceView::from_instance(&instance);
         assert_eq!(view.engine, engine);
     }
 }

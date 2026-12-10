@@ -2,7 +2,7 @@
 # build-appimage.sh — assemble an AppDir and pack it into a .AppImage.
 #
 # Usage:
-#   packaging/appimage/build-appimage.sh <path-to-dblocal-binary> [<output.AppImage>]
+#   packaging/appimage/build-appimage.sh <path-to-localith-binary> [<output.AppImage>]
 #
 # What it does (F-PKG-02):
 #   1. Creates a self-contained AppDir (AppRun, .desktop, icon, binary).
@@ -12,7 +12,7 @@
 #   3. Packs the AppDir into a type-2 AppImage.
 #
 # Host dependency note (IMPORTANT):
-#   The AppImage bundles the DBLocal binary and its Rust/GPUI runtime libraries
+#   The AppImage bundles the Localith binary and its Rust/GPUI runtime libraries
 #   that the packer can find, but it does NOT bundle a GPU driver. GPUI renders
 #   through Vulkan, so the .AppImage requires a working Vulkan driver on the
 #   host: Mesa (radv/ANV/lavapipe) on Linux. On a machine without Vulkan the app
@@ -41,7 +41,7 @@ trap cleanup EXIT INT TERM
 
 main() {
   if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-    printf 'usage: %s <path-to-dblocal-binary> [<output.AppImage>]\n' "$0" >&2
+    printf 'usage: %s <path-to-localith-binary> [<output.AppImage>]\n' "$0" >&2
     exit 2
   fi
 
@@ -63,12 +63,12 @@ main() {
       aarch64|arm64) arch="linux-aarch64" ;;
       *) printf 'error: unsupported architecture %s\n' "$(uname -m)" >&2; exit 1 ;;
     esac
-    output="$PWD/dblocal-$arch.AppImage"
+    output="$PWD/localith-$arch.AppImage"
   fi
 
   workdir="$(mktemp -d)"
 
-  local appdir="$workdir/DBLocal.AppDir"
+  local appdir="$workdir/Localith.AppDir"
   assemble_appdir "$appdir" "$binary"
 
   pack_appimage "$appdir" "$output"
@@ -86,19 +86,19 @@ assemble_appdir() {
     "$appdir/usr/share/applications" \
     "$appdir/usr/share/icons/hicolor/scalable/apps"
 
-  cp "$binary" "$appdir/usr/bin/dblocal"
-  chmod 0755 "$appdir/usr/bin/dblocal"
+  cp "$binary" "$appdir/usr/bin/localith"
+  chmod 0755 "$appdir/usr/bin/localith"
 
-  cp "$repo_root/packaging/linux/dev.dblocal.DBLocal.desktop" "$appdir/usr/share/applications/dev.dblocal.DBLocal.desktop"
-  cp "$appdir/usr/share/applications/dev.dblocal.DBLocal.desktop" "$appdir/dev.dblocal.DBLocal.desktop"
-  cp "$repo_root/packaging/linux/dblocal.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/dblocal.svg"
+  cp "$repo_root/packaging/linux/dev.localith.Localith.desktop" "$appdir/usr/share/applications/dev.localith.Localith.desktop"
+  cp "$appdir/usr/share/applications/dev.localith.Localith.desktop" "$appdir/dev.localith.Localith.desktop"
+  cp "$repo_root/packaging/linux/localith.svg" "$appdir/usr/share/icons/hicolor/scalable/apps/localith.svg"
   for icon_size in 16 24 32 48 64 128 256 512; do
     mkdir -p "$appdir/usr/share/icons/hicolor/${icon_size}x${icon_size}/apps"
-    cp "$repo_root/packaging/icons/png/dblocal-${icon_size}.png" \
-      "$appdir/usr/share/icons/hicolor/${icon_size}x${icon_size}/apps/dblocal.png"
+    cp "$repo_root/packaging/icons/png/localith-${icon_size}.png" \
+      "$appdir/usr/share/icons/hicolor/${icon_size}x${icon_size}/apps/localith.png"
   done
-  cp "$repo_root/packaging/icons/png/dblocal-256.png" "$appdir/dblocal.png"
-  cp "$repo_root/packaging/icons/png/dblocal-256.png" "$appdir/.DirIcon"
+  cp "$repo_root/packaging/icons/png/localith-256.png" "$appdir/localith.png"
+  cp "$repo_root/packaging/icons/png/localith-256.png" "$appdir/.DirIcon"
 
   # AppRun: resolve the payload directory even when the AppImage is mounted at a
   # path containing spaces, then hand off to the real binary with all arguments.
@@ -107,7 +107,7 @@ assemble_appdir() {
 set -eu
 SELF="$(readlink -f "$0")"
 HERE="${SELF%/*}"
-exec "$HERE/usr/bin/dblocal" "$@"
+exec "$HERE/usr/bin/localith" "$@"
 APPRUN
   chmod 0755 "$appdir/AppRun"
 }

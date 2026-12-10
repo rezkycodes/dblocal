@@ -4,8 +4,8 @@
 //! typing the instance name). The dialog shows the current data-directory size
 //! and explains what each mode does.
 
-use dblocal_core::model::DeleteMode;
-use dblocal_core::strings;
+use localith_core::model::DeleteMode;
+use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::label::Label;

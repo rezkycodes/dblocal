@@ -123,8 +123,8 @@ fn h4_d_create_new_rejects_second_write() {
 fn h4_f_sweep_removes_only_old_launcher_scripts() {
     let dir = tempfile::tempdir().unwrap();
     let launcher = secure_dir(dir.path(), "launcher");
-    let old = launcher.join("dblocal-open-old.sh");
-    let fresh = launcher.join("dblocal-open-fresh.sh");
+    let old = launcher.join("localith-open-old.sh");
+    let fresh = launcher.join("localith-open-fresh.sh");
     let unrelated = launcher.join("keep-me.txt");
     fs::write(&old, "#!/bin/sh\n").unwrap();
     fs::write(&fresh, "#!/bin/sh\n").unwrap();
@@ -238,7 +238,7 @@ fn h1_current_uid_matches_owner_of_created_dir() {
 #[test]
 fn materialize_creates_missing_secure_dir() {
     let dir = tempfile::tempdir().unwrap();
-    let target = dir.path().join("created").join("dblocal");
+    let target = dir.path().join("created").join("localith");
     let psql = dir.path().join("psql");
     write_exec(&psql, "#!/bin/sh\nexit 0\n");
     let plan = psql_plan("pw", &psql);

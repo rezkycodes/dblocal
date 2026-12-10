@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::{DblService, OperationId, UserFacingError};
+use localith_core::model::InstanceStatus;
+use localith_core::service::{DblService, OperationId, UserFacingError};
 use gpui_kit::TestAppContext;
 
 use super::Workspace;
@@ -92,7 +92,7 @@ fn stop_forced_raises_the_toast(cx: &mut TestAppContext) {
         view.read_with(cx, |this, _| this.toast_text())
             .as_deref()
             .map(ToString::to_string),
-        Some(dblocal_core::strings::UI_TOAST_STOP_FORCED.to_owned())
+        Some(localith_core::strings::UI_TOAST_STOP_FORCED.to_owned())
     );
 }
 
@@ -101,7 +101,7 @@ fn stop_forced_raises_the_toast(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_failed_operation_shows_the_code_and_message(cx: &mut TestAppContext) {
     let (view, _service, cx) = fixture(cx);
-    let err = dblocal_core::DblError::InvalidInput {
+    let err = localith_core::DblError::InvalidInput {
         field: "port",
         reason: "invalid value".to_owned(),
     };
@@ -136,7 +136,7 @@ fn a_failed_operation_shows_the_code_and_message(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_failure_that_names_a_fix_stays_on_screen_until_dismissed(cx: &mut TestAppContext) {
     let (view, _service, cx) = fixture(cx);
-    let hint = dblocal_core::strings::engine_library_missing(
+    let hint = localith_core::strings::engine_library_missing(
         "MongoDB",
         "libcurl.so.4",
         "libcurl4 libssl3",
@@ -146,7 +146,7 @@ fn a_failure_that_names_a_fix_stays_on_screen_until_dismissed(cx: &mut TestAppCo
     let finished = |message: &str| UiEvent::OperationFinished {
         id: OperationId::new("op-create"),
         result: Err(UserFacingError::new(
-            dblocal_core::error::CODE_ENGINE,
+            localith_core::error::CODE_ENGINE,
             message.to_owned(),
         )),
     };
@@ -159,7 +159,7 @@ fn a_failure_that_names_a_fix_stays_on_screen_until_dismissed(cx: &mut TestAppCo
     };
 
     view.update(cx, |this, cx| {
-        this.apply_event_with_cx(finished(dblocal_core::strings::ERR_ENGINE), cx)
+        this.apply_event_with_cx(finished(localith_core::strings::ERR_ENGINE), cx)
     });
     cx.run_until_parked();
     assert_eq!(notice(&view, cx), None, "the generic sentence adds nothing");
@@ -169,8 +169,8 @@ fn a_failure_that_names_a_fix_stays_on_screen_until_dismissed(cx: &mut TestAppCo
     assert_eq!(
         notice(&view, cx),
         Some((
-            dblocal_core::strings::UI_FAILURE_DETAIL_TITLE.to_owned(),
-            dblocal_core::error::CODE_ENGINE.to_owned(),
+            localith_core::strings::UI_FAILURE_DETAIL_TITLE.to_owned(),
+            localith_core::error::CODE_ENGINE.to_owned(),
             hint.clone(),
         ))
     );
@@ -186,7 +186,7 @@ fn a_failure_that_names_a_fix_stays_on_screen_until_dismissed(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
     let (view, _service, cx) = fixture(cx);
-    let hint = dblocal_core::strings::engine_library_missing(
+    let hint = localith_core::strings::engine_library_missing(
         "MongoDB",
         "libcurl.so.4",
         "libcurl4 libssl3",
@@ -207,7 +207,7 @@ fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
             UiEvent::OperationFinished {
                 id: create_op.clone(),
                 result: Err(UserFacingError::new(
-                    dblocal_core::error::CODE_ENGINE,
+                    localith_core::error::CODE_ENGINE,
                     hint.clone(),
                 )),
             },
@@ -217,7 +217,7 @@ fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         title(&view, cx),
-        Some(dblocal_core::strings::UI_FAILURE_CREATE_TITLE),
+        Some(localith_core::strings::UI_FAILURE_CREATE_TITLE),
         "a failed create must say 'could not be created'"
     );
 
@@ -228,7 +228,7 @@ fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
             UiEvent::OperationFinished {
                 id: OperationId::new("op-start"),
                 result: Err(UserFacingError::new(
-                    dblocal_core::error::CODE_ENGINE,
+                    localith_core::error::CODE_ENGINE,
                     hint.clone(),
                 )),
             },
@@ -238,7 +238,7 @@ fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         title(&view, cx),
-        Some(dblocal_core::strings::UI_FAILURE_DETAIL_TITLE),
+        Some(localith_core::strings::UI_FAILURE_DETAIL_TITLE),
         "a failed start must keep 'could not start'"
     );
 }
@@ -251,7 +251,7 @@ fn the_notice_heading_follows_the_operation(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn failed_create_arriving_before_registration_keeps_the_create_notice(cx: &mut TestAppContext) {
     let (view, _service, cx) = fixture(cx);
-    let hint = dblocal_core::strings::engine_library_missing(
+    let hint = localith_core::strings::engine_library_missing(
         "MongoDB",
         "libcurl.so.4",
         "libcurl4 libssl3",
@@ -266,7 +266,7 @@ fn failed_create_arriving_before_registration_keeps_the_create_notice(cx: &mut T
             UiEvent::OperationFinished {
                 id: create_op.clone(),
                 result: Err(UserFacingError::new(
-                    dblocal_core::error::CODE_ENGINE,
+                    localith_core::error::CODE_ENGINE,
                     hint.clone(),
                 )),
             },
@@ -287,8 +287,8 @@ fn failed_create_arriving_before_registration_keeps_the_create_notice(cx: &mut T
     assert_eq!(
         notice,
         Some((
-            dblocal_core::strings::UI_FAILURE_CREATE_TITLE.to_owned(),
-            dblocal_core::error::CODE_ENGINE.to_owned(),
+            localith_core::strings::UI_FAILURE_CREATE_TITLE.to_owned(),
+            localith_core::error::CODE_ENGINE.to_owned(),
             hint,
         )),
         "the late registration must keep the notice and head it 'could not be created'"

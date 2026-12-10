@@ -4,9 +4,9 @@
 //! Every handler here routes its `DblService` call through
 //! [`Workspace::bg`](super::background), so nothing blocks a frame.
 
-use dblocal_core::model::{AuthMode, DeleteMode, EngineKey, InstanceId, Port};
-use dblocal_core::service::{UriFormat, UserFacingError};
-use dblocal_core::strings;
+use localith_core::model::{AuthMode, DeleteMode, EngineKey, InstanceId, Port};
+use localith_core::service::{UriFormat, UserFacingError};
+use localith_core::strings;
 use gpui_kit::ClipboardItem;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{WindowExt as _, notification::Notification};
@@ -226,7 +226,7 @@ impl Workspace {
         self.tabs.selected_instance().cloned()
     }
 
-    pub(crate) fn report_error(&mut self, err: &dblocal_core::DblError) {
+    pub(crate) fn report_error(&mut self, err: &localith_core::DblError) {
         let facing = UserFacingError::from(err);
         self.report_user_facing_error(&facing);
     }
@@ -434,9 +434,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Vec<(String, gpui_kit::FocusHandle)> {
         let filter = if latest_only {
-            dblocal_core::catalog::VersionFilter::LatestOnly
+            localith_core::catalog::VersionFilter::LatestOnly
         } else {
-            dblocal_core::catalog::VersionFilter::All
+            localith_core::catalog::VersionFilter::All
         };
         self.catalog
             .engines
@@ -594,9 +594,9 @@ impl Workspace {
             None => return,
         };
         let filter = if latest_only {
-            dblocal_core::catalog::VersionFilter::LatestOnly
+            localith_core::catalog::VersionFilter::LatestOnly
         } else {
-            dblocal_core::catalog::VersionFilter::All
+            localith_core::catalog::VersionFilter::All
         };
         let visible: Vec<String> = self
             .catalog

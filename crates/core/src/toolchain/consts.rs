@@ -14,7 +14,7 @@ pub const ACTIVE_REGISTRY_FILE: &str = "active.json";
 pub const ACTIVE_REGISTRY_SCHEMA_VERSION: u32 = 1;
 
 /// Per-install marker written next to the payload; the install scan trusts it.
-pub const INSTALL_MANIFEST_FILE: &str = "dblocal-install.json";
+pub const INSTALL_MANIFEST_FILE: &str = "localith-install.json";
 
 /// Sub-directory of `toolchains/` holding in-flight downloads and staging dirs.
 pub const TMP_DIR_NAME: &str = ".tmp";
@@ -22,10 +22,10 @@ pub const TMP_DIR_NAME: &str = ".tmp";
 /// Sub-directory of `toolchains/php/` holding the managed ini fragments.
 pub const PHP_CONF_DIR_NAME: &str = "conf.d";
 
-/// File name of the DBLocal-managed PHP ini fragment.
-pub const PHP_MANAGED_INI_FILE: &str = "99-dblocal.ini";
+/// File name of the Localith-managed PHP ini fragment.
+pub const PHP_MANAGED_INI_FILE: &str = "99-localith.ini";
 
-/// File name of the DBLocal-managed base `php.ini` (Windows only).
+/// File name of the Localith-managed base `php.ini` (Windows only).
 pub const PHP_BASE_INI_FILE: &str = "php.ini";
 
 /// Directory name of the shims inside the data dir.
@@ -62,24 +62,24 @@ pub const LOCK_WAIT_SECS: u64 = 30;
 pub const LOCK_POLL_MS: u64 = 100;
 
 /// Marker line every generated shim carries so it can be identified safely.
-pub const SHIM_MARKER: &str = "# DBLocal shim";
-pub const SHIM_MARKER_CMD: &str = "rem DBLocal managed shim";
+pub const SHIM_MARKER: &str = "# Localith shim";
+pub const SHIM_MARKER_CMD: &str = "rem Localith managed shim";
 
 /// Environment variable a debug build may honour to reach a loopback fixture
 /// server during the documented local end-to-end check. Release builds ignore it.
-pub const ENV_ALLOW_LOOPBACK_HTTP: &str = "DBLOCAL_ALLOW_LOOPBACK_HTTP";
+pub const ENV_ALLOW_LOOPBACK_HTTP: &str = "LOCALITH_ALLOW_LOOPBACK_HTTP";
 
 /// Begin marker of the managed PATH block in a POSIX shell rc file.
-pub const PATH_BLOCK_BEGIN: &str = "# >>> dblocal toolchains >>>";
+pub const PATH_BLOCK_BEGIN: &str = "# >>> localith toolchains >>>";
 
 /// End marker of the managed PATH block in a POSIX shell rc file.
-pub const PATH_BLOCK_END: &str = "# <<< dblocal toolchains <<<";
+pub const PATH_BLOCK_END: &str = "# <<< localith toolchains <<<";
 
 /// Version of the PATH block, so a rewritten block is recognisable.
-pub const PATH_BLOCK_TAG: &str = "dblocal toolchains";
+pub const PATH_BLOCK_TAG: &str = "localith toolchains";
 
 /// Suffix of the backup file written before an rc file is edited.
-pub const RC_BACKUP_SUFFIX: &str = ".dblocal-backup";
+pub const RC_BACKUP_SUFFIX: &str = ".localith-backup";
 
 /// Default PHP `memory_limit`.
 pub const PHP_DEFAULT_MEMORY_LIMIT: &str = "512M";

@@ -1,7 +1,7 @@
 //! Temp-home isolation and the panic-safe cleanup guard.
 //!
-//! Both `DBLOCAL_HOME` and `HOME` point into one temp directory, so nothing the
-//! suite does can reach the developer's `~/.dblocal`, keychain, or any file
+//! Both `LOCALITH_HOME` and `HOME` point into one temp directory, so nothing the
+//! suite does can reach the developer's `~/.localith`, keychain, or any file
 //! outside the temp tree. Credentials land in the `0600` file backend under that
 //! temp home because the keychain is never asked (no D-Bus access is set up).
 //!
@@ -15,7 +15,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-use dblocal_core::paths::DblPaths;
+use localith_core::paths::DblPaths;
 use tempfile::TempDir;
 
 use super::proc;
@@ -26,11 +26,11 @@ fn env_lock() -> &'static Mutex<()> {
     ENV_LOCK.get_or_init(|| Mutex::new(()))
 }
 
-/// A temp home with `HOME`/`DBLOCAL_HOME` pointed inside it.
+/// A temp home with `HOME`/`LOCALITH_HOME` pointed inside it.
 pub struct TempHome {
     dir: TempDir,
     previous_home: Option<OsString>,
-    previous_dblocal_home: Option<OsString>,
+    previous_localith_home: Option<OsString>,
     /// Held for the whole test so no two env-mutating tests overlap.
     _env: MutexGuard<'static, ()>,
 }
@@ -39,7 +39,7 @@ impl TempHome {
     /// Creates the temp home and points the environment at it.
     pub fn new(prefix: &str) -> Self {
         // Capture the real home before redirecting it, so the artifact cache in
-        // `~/.cache/dblocal-dev` stays reachable from inside a temp home.
+        // `~/.cache/localith-dev` stays reachable from inside a temp home.
         super::cache::capture_real_home();
         let env = env_lock()
             .lock()
@@ -49,27 +49,27 @@ impl TempHome {
             .tempdir()
             .expect("create the temp home");
         let previous_home = std::env::var_os("HOME");
-        let previous_dblocal_home = std::env::var_os("DBLOCAL_HOME");
+        let previous_localith_home = std::env::var_os("LOCALITH_HOME");
         // SAFETY: this binary serialises every env-mutating test behind
         // `ENV_LOCK`, and no other thread in this process reads these variables.
         unsafe {
             std::env::set_var("HOME", dir.path());
-            std::env::set_var("DBLOCAL_HOME", dir.path());
+            std::env::set_var("LOCALITH_HOME", dir.path());
         }
         Self {
             dir,
             previous_home,
-            previous_dblocal_home,
+            previous_localith_home,
             _env: env,
         }
     }
 
-    /// Root of the temp home (also `DBLOCAL_HOME`).
+    /// Root of the temp home (also `LOCALITH_HOME`).
     pub fn path(&self) -> &Path {
         self.dir.path()
     }
 
-    /// DBLocal state paths rooted at the temp home.
+    /// Localith state paths rooted at the temp home.
     pub fn paths(&self) -> DblPaths {
         DblPaths::with_root(self.dir.path())
     }
@@ -86,9 +86,9 @@ impl Drop for TempHome {
                 Some(value) => std::env::set_var("HOME", value),
                 None => std::env::remove_var("HOME"),
             }
-            match &self.previous_dblocal_home {
-                Some(value) => std::env::set_var("DBLOCAL_HOME", value),
-                None => std::env::remove_var("DBLOCAL_HOME"),
+            match &self.previous_localith_home {
+                Some(value) => std::env::set_var("LOCALITH_HOME", value),
+                None => std::env::remove_var("LOCALITH_HOME"),
             }
         }
     }

@@ -21,11 +21,11 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use dblocal_core::model::{
+use localith_core::model::{
     AuthMode, DeleteMode, EngineKey, InstanceName, InstanceSpec, InstanceStatus, Port,
 };
-use dblocal_core::paths::DblPaths;
-use dblocal_core::service::DblService;
+use localith_core::paths::DblPaths;
+use localith_core::service::DblService;
 
 use crate::support::cache;
 use crate::support::clients::wait_tcp;
@@ -39,24 +39,24 @@ use crate::support::security::{dir_mode_violation, file_mode_violation};
 use crate::support::{events, part_files, ports, proc};
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn postgres_security_invariants_hold() {
-    run_for(EngineKey::Postgresql, "pg-sec", "dblocal-e2e-pgsec-");
+    run_for(EngineKey::Postgresql, "pg-sec", "localith-e2e-pgsec-");
 }
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn valkey_security_invariants_hold() {
-    run_for(EngineKey::Valkey, "vk-sec", "dblocal-e2e-vksec-");
+    run_for(EngineKey::Valkey, "vk-sec", "localith-e2e-vksec-");
 }
 
 fn run_for(engine: EngineKey, name: &str, prefix: &str) {
     super::require_e2e();
 
     let real_home = std::env::var_os("HOME");
-    let real_dblocal_existed = real_home
+    let real_localith_existed = real_home
         .as_ref()
-        .map(|home| Path::new(home).join(".dblocal").exists());
+        .map(|home| Path::new(home).join(".localith").exists());
 
     let home = TempHome::new(prefix);
     let paths = home.paths();
@@ -74,7 +74,7 @@ fn run_for(engine: EngineKey, name: &str, prefix: &str) {
     };
     assert!(
         seeded,
-        "{} security test needs a cached artifact in ~/.cache/dblocal-dev",
+        "{} security test needs a cached artifact in ~/.cache/localith-dev",
         engine.display_name()
     );
     let port = ports::reserve();
@@ -100,7 +100,7 @@ fn run_for(engine: EngineKey, name: &str, prefix: &str) {
         .id;
     let password = password_from_uri(
         service
-            .connection_uri(&id, dblocal_core::service::UriFormat::Uri)
+            .connection_uri(&id, localith_core::service::UriFormat::Uri)
             .expect("connection_uri")
             .expose(),
     );
@@ -134,16 +134,16 @@ fn run_for(engine: EngineKey, name: &str, prefix: &str) {
     );
     report.assert_clean(engine.display_name());
 
-    // Nothing outside the temp home: the real ~/.dblocal must not have appeared.
+    // Nothing outside the temp home: the real ~/.localith must not have appeared.
     let real_now = real_home
         .as_ref()
-        .map(|home| Path::new(home).join(".dblocal").exists());
+        .map(|home| Path::new(home).join(".localith").exists());
     assert_eq!(
-        real_now, real_dblocal_existed,
-        "the suite must never create the real ~/.dblocal"
+        real_now, real_localith_existed,
+        "the suite must never create the real ~/.localith"
     );
     eprintln!(
-        "{}: the real ~/.dblocal still {} (temp home only)",
+        "{}: the real ~/.localith still {} (temp home only)",
         engine.display_name(),
         if real_now == Some(false) {
             "does not exist"
@@ -311,7 +311,7 @@ fn audit(
         }
     }
 
-    // 5. Nothing outside the home: the top level may only hold DBLocal's own
+    // 5. Nothing outside the home: the top level may only hold Localith's own
     //    entries and the engine runtime we seeded.
     let allowed_top = [
         "state.db",
@@ -326,7 +326,7 @@ fn audit(
         "app.log",
         // Config backups (`F-CFG`, docs/architecture/config.md): 0600 `.bak`
         // copies of the engine config, never of a password.
-        "dblocal-backups",
+        "localith-backups",
     ];
     for entry in list_dir(home.path()) {
         let Some(file_name) = entry.file_name().and_then(|name| name.to_str()) else {

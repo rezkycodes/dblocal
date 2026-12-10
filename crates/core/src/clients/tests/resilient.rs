@@ -74,7 +74,7 @@ mod tests {
     fn a_missing_client_is_not_retried_away() {
         // ClientNotFound is a real defect, not a transient fork failure.
         let plan = LaunchPlan::new(
-            PathBuf::from("/nonexistent/dblocal-client"),
+            PathBuf::from("/nonexistent/localith-client"),
             vec![],
             vec![],
             None,

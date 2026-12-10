@@ -62,8 +62,8 @@ gpui-kit = "=0.10.0"
 # backend and its system libraries out of the graph entirely.
 tray-icon = { version = "0.26", default-features = false }
 
-dblocal-core = { path = "crates/core" }
-dblocal-gui = { path = "crates/gui" }
+localith-core = { path = "crates/core" }
+localith-gui = { path = "crates/gui" }
 
 # Candidate mitigation for the intermittent `test (ubuntu-24.04-arm)` SIGKILL.
 # On a private repository GitHub provisions `ubuntu-24.04-arm` as a 2 vCPU /

@@ -4,8 +4,8 @@
 //! The honest-placeholder machinery (`PlaceholderTab`, `placeholder_layout`, ...)
 //! is gone: every sub-tab now has a live screen (`W4-B` and `W4-H`).
 
-use dblocal_core::service::{EngineEntry, InstanceView};
-use dblocal_core::strings;
+use localith_core::service::{EngineEntry, InstanceView};
+use localith_core::strings;
 
 use super::*;
 
@@ -165,7 +165,7 @@ pub const DOCK_ROW_HEIGHT: f32 = 30.0;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dblocal_core::service::EngineEntry;
+    use localith_core::service::EngineEntry;
 
     fn entry(engine: EngineKey, available: bool) -> EngineEntry {
         EngineEntry {

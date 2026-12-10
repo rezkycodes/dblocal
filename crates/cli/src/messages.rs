@@ -6,14 +6,14 @@
 
 /// Code for a CLI-side wait that ran out of time.
 ///
-/// `DBL-84xx` is the CLI range from `docs/architecture/error-codes.md`; a
+/// `LTH-84xx` is the CLI range from `docs/architecture/error-codes.md`; a
 /// timeout on the CLI side is not an engine failure and must not wear an engine
 /// code.
-pub const CODE_TIMEOUT: &str = "DBL-8401";
+pub const CODE_TIMEOUT: &str = "LTH-8401";
 /// Message for [`CODE_TIMEOUT`].
 pub const ERR_TIMEOUT: &str = "timed out";
 /// Code for a failure to build the CLI's own async runtime.
-pub const CODE_RUNTIME: &str = "DBL-8402";
+pub const CODE_RUNTIME: &str = "LTH-8402";
 /// Message for [`CODE_RUNTIME`].
 pub const ERR_RUNTIME: &str = "could not set up the CLI runtime";
 
@@ -24,7 +24,7 @@ pub const PROGRESS_DOWNLOAD: &str = "... downloading";
 /// Prefix of an operation-stage line.
 pub const PROGRESS_STAGE: &str = "...";
 
-pub const ERR_SERVICE_OPEN: &str = "Could not open the DBLocal service.";
+pub const ERR_SERVICE_OPEN: &str = "Could not open the Localith service.";
 pub const ERR_INSTANCE_NOT_FOUND: &str = "Instance not found";
 pub const ERR_ALREADY_RUNNING: &str = "already running";
 pub const ERR_STOPPING_ELSEWHERE: &str = "another process is stopping it";
@@ -39,7 +39,7 @@ pub const MSG_CREATING: &str = "Creating instance";
 pub const MSG_STARTING: &str = "Starting instance";
 pub const MSG_STOPPING: &str = "Stopping instance";
 pub const MSG_ALREADY_STOPPED: &str = "already stopped";
-pub const MSG_STOP_FORCED: &str = dblocal_core::strings::UI_TOAST_STOP_FORCED;
+pub const MSG_STOP_FORCED: &str = localith_core::strings::UI_TOAST_STOP_FORCED;
 pub const MSG_READY: &str = "Ready.";
 pub const PROMPT_DELETE: &str = "Type the instance name to confirm deletion: ";
 
@@ -87,7 +87,7 @@ pub fn runtime_message(detail: &str) -> String {
 pub fn stopping_elsewhere_line() -> String {
     format!(
         "[{}] {ERR_STOPPING_ELSEWHERE}",
-        dblocal_core::error::CODE_INVALID_TRANSITION
+        localith_core::error::CODE_INVALID_TRANSITION
     )
 }
 
@@ -102,8 +102,8 @@ pub fn diagnosis_line(diagnosis: &str) -> String {
 /// error says nothing and reads as a failure to diagnose. A code or message
 /// that names the cause is always shown; `--json` is unaffected because it
 /// carries the typed diagnosis, not this line.
-pub fn diagnosis_output(diagnosis: dblocal_core::model::StartFailure) -> Option<String> {
-    if diagnosis == dblocal_core::model::StartFailure::Unknown {
+pub fn diagnosis_output(diagnosis: localith_core::model::StartFailure) -> Option<String> {
+    if diagnosis == localith_core::model::StartFailure::Unknown {
         return None;
     }
     Some(diagnosis_line(diagnosis.as_str()))
@@ -119,7 +119,7 @@ pub fn stage_line(stage: &str) -> String {
     format!("{PROGRESS_STAGE} {stage}")
 }
 
-/// A diagnostic line: `[DBL-NNNN] message`.
+/// A diagnostic line: `[LTH-NNNN] message`.
 pub fn code_line(code: &str, message: &str) -> String {
     format!("[{code}] {message}")
 }
@@ -135,14 +135,14 @@ pub const MSG_USER_CREATED: &str = "User created. Save this password; it is show
 /// The superuser password was reset; the new URI is printed once.
 pub const MSG_PASSWORD_RESET: &str = "Superuser password changed. New URI (shown only once):";
 /// No newer release is available.
-pub const MSG_UPDATE_UP_TO_DATE: &str = "DBLocal is up to date.";
+pub const MSG_UPDATE_UP_TO_DATE: &str = "Localith is up to date.";
 /// An update is available; `{}` is the version.
 pub const MSG_UPDATE_AVAILABLE: &str = "A new version is available:";
 /// The update was applied.
 pub const MSG_UPDATE_APPLIED: &str = "Update installed.";
 /// Formats the post-install message with the installed version.
 pub fn update_applied_version(version: &str) -> String {
-    format!("{MSG_UPDATE_APPLIED} Restart DBLocal to use v{version}.")
+    format!("{MSG_UPDATE_APPLIED} Restart Localith to use v{version}.")
 }
 /// The install is package-manager owned, so self-update is refused.
 pub const MSG_UPDATE_PACKAGE_MANAGER: &str =
@@ -208,7 +208,7 @@ pub const MSG_TOOLCHAIN_DOCTOR_OK: &str = "No problems found.";
 pub fn toolchain_unknown_tool(tool: &str) -> String {
     format!(
         "[{}] Unknown tool: {tool} (expected php, node or composer)",
-        dblocal_core::error::CODE_INVALID_INPUT
+        localith_core::error::CODE_INVALID_INPUT
     )
 }
 
@@ -271,15 +271,15 @@ pub fn toolchain_cleared_active(tool: &str) -> String {
 /// Other versions of a tool remain installed after its active one was removed.
 pub fn toolchain_others_remain(tool: &str) -> String {
     format!(
-        "Other {tool} versions are still installed; pick one with `dblocal toolchain use {tool} <version>`."
+        "Other {tool} versions are still installed; pick one with `localith toolchain use {tool} <version>`."
     )
 }
 
 /// A tool has no active version.
 pub fn toolchain_no_active(tool: &str) -> String {
     format!(
-        "[{}] No active {tool}; run `dblocal toolchain use {tool} <version>` first.",
-        dblocal_core::toolchain::error::CODE_NO_ACTIVE_VERSION
+        "[{}] No active {tool}; run `localith toolchain use {tool} <version>` first.",
+        localith_core::toolchain::error::CODE_NO_ACTIVE_VERSION
     )
 }
 
@@ -322,6 +322,6 @@ pub fn toolchain_settings_written(path: &str) -> String {
 pub fn toolchain_unknown_action(action: &str) -> String {
     format!(
         "[{}] Unknown action: {action} (expected get, set, reset or open)",
-        dblocal_core::error::CODE_INVALID_INPUT
+        localith_core::error::CODE_INVALID_INPUT
     )
 }

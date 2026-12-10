@@ -162,7 +162,7 @@ impl Workspace {
                     }),
             ))
             .child(kv("Process mode", "Detached · keeps running when the app quits"))
-            .child(kv("Credential", mono(format!("dblocal:{}", inst.name), cx)))
+            .child(kv("Credential", mono(format!("localith:{}", inst.name), cx)))
             .child(
                 div().pt_2().border_t_1().border_color(tokens::border_subtle()).child(
                     Checkbox::new("autostart")
@@ -214,7 +214,7 @@ impl Workspace {
         let steps = [
             ("Downloading the runtime", pct < 100.),
             ("Verifikasi SHA-256", false),
-            ("Extract to ~/.dblocal/runtimes", false),
+            ("Extract to ~/.localith/runtimes", false),
             ("Inisialisasi data (initdb)", false),
         ];
         card(None)
@@ -314,10 +314,10 @@ impl Workspace {
                                 h_flex()
                                     .gap_2()
                                     .child(div().text_sm().font_weight(gpui_kit::FontWeight::SEMIBOLD).child(format!("Port {port} is already in use")))
-                                    .child(mono("DBL-1302", cx).text_xs().text_color(tokens::text_muted())),
+                                    .child(mono("LTH-1302", cx).text_xs().text_color(tokens::text_muted())),
                             )
                             .child(div().text_color(tokens::text_muted()).child(format!(
-                                "Binding 127.0.0.1:{port} failed before the engine was started. A process outside DBLocal holds the port. The nearest free port is {suggested}."
+                                "Binding 127.0.0.1:{port} failed before the engine was started. A process outside Localith holds the port. The nearest free port is {suggested}."
                             ))),
                     )
                     .child(
@@ -377,7 +377,7 @@ impl Workspace {
                     .border_color(tokens::border_subtle())
                     .text_xs()
                     .text_color(tokens::text_muted())
-                    .child(mono(format!("~/.dblocal/instances/{}/logs/engine.log", inst.name), cx))
+                    .child(mono(format!("~/.localith/instances/{}/logs/engine.log", inst.name), cx))
                     .child("rotasi maks 3 × 10 MB")
                     .child(div().flex_1())
                     .child(format!("{} lines", inst.logs.len())),
@@ -535,7 +535,7 @@ impl Workspace {
                 banner(tokens::text_muted())
                     .items_center()
                     .child(div().flex_1().text_color(tokens::text_muted()).child(
-                        "DBLocal manages the server, not the data. To browse tables, open the instance in your client.",
+                        "Localith manages the server, not the data. To browse tables, open the instance in your client.",
                     ))
                     .child(Button::new("open-client").icon(IconName::ExternalLink).label("Open in…")),
             )

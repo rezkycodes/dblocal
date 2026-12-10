@@ -2,7 +2,7 @@
 //!
 //! The official Redis 7.4 APT package (`redis-tools`) dynamically links
 //! `libssl.so.3`, `libcrypto.so.3`, and `libsystemd.so.0`. Before starting a
-//! Redis instance, DBLocal inspects the dynamic loader's search directories
+//! Redis instance, Localith inspects the dynamic loader's search directories
 //! (`LD_LIBRARY_PATH`, `/etc/ld.so.conf` + included `.conf` files, and the
 //! standard system library directories) without spawning any subprocess, and
 //! reports any missing libraries with Debian/Ubuntu and Fedora package hints.

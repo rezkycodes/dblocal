@@ -121,7 +121,7 @@ fn mysql_admin(
 /// configured socket and the instance's own port; off unix it carries the port
 /// the loopback arm dials (see [`crate::admin::mysql::Transport`]).
 ///
-/// A non-MySQL engine is [`AdminError::Unsupported`] (`DBL-8111`), never a
+/// A non-MySQL engine is [`AdminError::Unsupported`] (`LTH-8111`), never a
 /// connect failure: the `executor_for` engine gate normally stops such an engine
 /// first, but this arm must keep the honest answer if it is ever reached.
 pub(crate) fn mysql_target(
@@ -192,7 +192,7 @@ fn with_admin<T>(
 /// password gates first, in that order.
 ///
 /// The **engine gate comes first**: the answer must not depend on the state, so
-/// a stopped Valkey instance says "not supported" (`DBL-8111`) exactly like a
+/// a stopped Valkey instance says "not supported" (`LTH-8111`) exactly like a
 /// running one — Valkey never has named databases or login roles, and starting
 /// it cannot change that (W4-A3 fix 2).
 ///
@@ -210,7 +210,7 @@ fn executor_for(inner: &Inner, instance: &Instance) -> ServiceResult<Box<dyn Adm
         return Err(AdminError::Unsupported.into());
     }
     if instance.status() != InstanceStatus::Running {
-        // The same DBL-8100 "Make sure the server is running" a stopped server
+        // The same LTH-8100 "Make sure the server is running" a stopped server
         // already produced by failing to connect, so no caller changes.
         return Err(AdminError::Connect.into());
     }

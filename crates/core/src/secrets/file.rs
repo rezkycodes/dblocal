@@ -10,7 +10,7 @@
 //!   fsynced and then renamed over the destination, so a concurrent reader sees
 //!   either the old value or the new one, never a torn one;
 //! - a destination that is a symlink is refused instead of followed, so the
-//!   file can never be redirected outside `~/.dblocal/secrets`.
+//!   file can never be redirected outside `~/.localith/secrets`.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
@@ -43,7 +43,7 @@ impl FileBackend {
         Self { dir: dir.into() }
     }
 
-    /// Builds the backend for the configured DBLocal home.
+    /// Builds the backend for the configured Localith home.
     pub fn from_paths(paths: &DblPaths) -> Self {
         Self::new(paths.secrets_dir())
     }
@@ -169,8 +169,8 @@ const KEY_FILE_PREFIX: &str = "cred-";
 
 /// A Windows-safe, injective file name for a key reference.
 ///
-/// The key may contain `:` (`dblocal:<instance-id>`), which NTFS would read as
-/// an alternate data stream of a file named `dblocal`; a rename onto it then
+/// The key may contain `:` (`localith:<instance-id>`), which NTFS would read as
+/// an alternate data stream of a file named `localith`; a rename onto it then
 /// fails, so the fallback would not work on Windows at all. The encoding is
 /// therefore:
 ///

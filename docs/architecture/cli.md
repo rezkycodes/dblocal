@@ -1,11 +1,11 @@
 # CLI (W3-D)
 
-This document describes the `dblocal` command-line interface implemented in
+This document describes the `localith` command-line interface implemented in
 `crates/cli` (F-CLI-01..03, `logs`, PRD §8, D-02/D-16/D-18).
 
 ## Shape
 
-- One binary: `dblocal`. No args opens the GUI (`dblocal_gui::run()`), a
+- One binary: `localith`. No args opens the GUI (`localith_gui::run()`), a
   subcommand runs the CLI. The GUI hand-off in `cli.rs` is preserved.
 - Command handlers are library functions over `&dyn DblService` with injected
   `out`/`err` writers and an `is_interactive` flag (`commands::Ctx`). `main`
@@ -13,7 +13,7 @@ This document describes the `dblocal` command-line interface implemented in
   and dispatches. A service-open failure prints a clear error on
   stderr and exits 1; it never panics.
 - User-facing CLI strings live in `crates/cli/src/messages.rs` (user-facing and
-  the `DBL-84xx` codes). No handler formats a user-facing sentence or a
+  the `LTH-84xx` codes). No handler formats a user-facing sentence or a
   diagnostic code itself; `messages::code_line`, `timeout_line`,
   `runtime_line`, `diagnosis_line`, `stage_line` and `download_progress` are the
   only builders. Flags/subcommand names stay English.
@@ -122,7 +122,7 @@ log while following is printed exactly once.
 A real Valkey 9.2.0 instance, its log padded to 16 lines, the shipped binary:
 
 ```text
-% dblocal logs probe -f --lines 2   # run for 2 s, then SIGINT
+% localith logs probe -f --lines 2   # run for 2 s, then SIGINT
 exit after SIGINT: 0
 lines printed: 2
 ```
@@ -153,9 +153,9 @@ followed by a 60 s wait:
 | `start` | `busy` | 0 after waiting, or 4 on timeout | `already running` |
 | `start` | `starting` | 0 after waiting, or 4 on timeout | `already running` |
 | `start` | `running` | 0 | `already running` |
-| `start` | `stopping` | 1 | `[DBL-1004] another process is stopping it` |
+| `start` | `stopping` | 1 | `[LTH-1004] another process is stopping it` |
 | `stop` | `stopped` | 0 | `already stopped` |
-| `stop` | `stopping` | 0 after the wait, 1 on timeout | `[DBL-1004] another process is stopping it`, then `Ready.` |
+| `stop` | `stopping` | 0 after the wait, 1 on timeout | `[LTH-1004] another process is stopping it`, then `Ready.` |
 
 `busy`/`starting`/`running` are the race **winners** a loser waits for: the
 winner is on its way to `running`, so the loser waits on the shared store and
@@ -187,7 +187,7 @@ turned into a wrong verdict.
 
 ## `autostart` (W4-D)
 
-`dblocal autostart status|enable|disable [--json]` manages the per-user login
+`localith autostart status|enable|disable [--json]` manages the per-user login
 item. It needs no state database, so the CLI dispatches it before building
 `LocalService` — a login item that runs at boot must not fail because the store
 could not be opened.
@@ -199,7 +199,7 @@ could not be opened.
 | `autostart disable` | `autostart: disabled` | `location: <path>` |
 | `autostart ... --json` | one line `{"enabled":bool,"location":"..."}` | empty |
 
-Exit codes: 0 success, 2 unknown action, 1 backend failure (the `DBL-85xx` code
+Exit codes: 0 success, 2 unknown action, 1 backend failure (the `LTH-85xx` code
 is printed on stderr). The mechanism per OS (systemd `--user`, XDG desktop,
 LaunchAgent, `HKCU\...\Run`) is documented in `docs/architecture/autostart.md`.
 
@@ -218,14 +218,14 @@ exist: a runtime is installed implicitly by `create` when it is missing.
 
 The runtime is addressed by `<engine> <version>` — the two values `runtime list`
 prints — not by the store's internal id. `remove` refuses a runtime that an
-instance still uses (`F-RTM-04` AC2): the core returns `DBL-1006` and the CLI
+instance still uses (`F-RTM-04` AC2): the core returns `LTH-1006` and the CLI
 then prints `Used by: <names>` so the user knows what to delete first. It also
 refuses a runtime that is being installed or removed by another process
-(`DBL-1007`), and a row that points outside the install directory (`DBL-2003`).
+(`LTH-1007`), and a row that points outside the install directory (`LTH-2003`).
 
 Exit codes: 0 removed, 2 unknown engine or a refused/mismatched confirmation,
 3 no installed runtime matches the engine and version, 1 a removal that the
-filesystem refused (`DBL-3004`) and can be retried. Like `delete`, a
+filesystem refused (`LTH-3004`) and can be retried. Like `delete`, a
 non-interactive call without `--yes` exits 2; an interactive call prompts for the
 exact version and cancels on a mismatch.
 
@@ -237,22 +237,22 @@ message when nothing needs to run.
 `DblError` mapping lives in `output::code_for`; command handlers may refine based
 on operation context (e.g. create argument errors -> 2).
 
-CLI-only codes come from the `DBL-84xx` range in
-`docs/architecture/error-codes.md`: `DBL-8401` (a CLI wait ran out) and
-`DBL-8402` (the CLI's own async runtime could not be built). A CLI timeout used
-to wear `DBL-4001`, which is the engine range and claims an engine failure that
+CLI-only codes come from the `LTH-84xx` range in
+`docs/architecture/error-codes.md`: `LTH-8401` (a CLI wait ran out) and
+`LTH-8402` (the CLI's own async runtime could not be built). A CLI timeout used
+to wear `LTH-4001`, which is the engine range and claims an engine failure that
 did not happen.
 
 ## Cross-process / GUI note
 
 `LocalService` uses SQLite compare-and-set transitions and emits events per
 process. The CLI observes changes through its own service instance over the same
-`DBLOCAL_HOME`. A second process cannot receive another process's in-memory
+`LOCALITH_HOME`. A second process cannot receive another process's in-memory
 broadcast events; GUI reflection within 2s (F-CLI-02 AC2) therefore depends on
 GUI-side polling/refresh of store state or a future cross-process notification
 mechanism. This worker does not implement GUI behaviour.
 
-**Single-instance guard (post-0.4.4).** A bare `dblocal` (no subcommand) and
+**Single-instance guard (post-0.4.4).** A bare `localith` (no subcommand) and
 `autostart-run` go through the single-instance guard
 (`docs/architecture/single-instance.md`); a second GUI launch hands off to the
 running app and exits. **CLI subcommands never take the app lock**, so `list`,
@@ -265,7 +265,7 @@ peels off before clap and never treats as a subcommand.
 W4-A put the admin, update and open-in-client surface behind `DblService` and
 added these subcommands (`crates/cli/src/commands/{db,user,password,update,open}.rs`).
 The I/O contract is unchanged: stdout is data, stderr the rest, module-local
-`DBL-8xxx` codes drive the exit code via `output::report_facing`.
+`LTH-8xxx` codes drive the exit code via `output::report_facing`.
 
 | Command | stdout | stderr |
 |---|---|---|
@@ -290,13 +290,13 @@ The I/O contract is unchanged: stdout is data, stderr the rest, module-local
 - **`password reset`** prints the new URI once (re-read from the service after
   the reset), carrying the new password exactly as `F-DBU-03` AC1 requires.
 - **`update apply`** requires `--yes` on a non-interactive session (exit 2). A
-  package-manager-owned install is refused with `DBL-8008` and the hint line, exit 1.
+  package-manager-owned install is refused with `LTH-8008` and the hint line, exit 1.
 - **`open --dry-run`** prints the plan (`program:`, `args:`, maybe `url:` and
   `launcher:`) and never a password; without `--dry-run` the client is launched
   through the service.
-- **Exit codes.** A module-local `DBL-8101..8111` (admin validation/engine gate)
-  maps to exit 2, `DBL-8301` (a detected client vanished) to exit 3, `DBL-8300/8303`
-  and `DBL-8609` (the engine has no configuration file) to exit 2, everything else
+- **Exit codes.** A module-local `LTH-8101..8111` (admin validation/engine gate)
+  maps to exit 2, `LTH-8301` (a detected client vanished) to exit 3, `LTH-8300/8303`
+  and `LTH-8609` (the engine has no configuration file) to exit 2, everything else
   to exit 1.
 
 ## Tests
@@ -305,21 +305,21 @@ The I/O contract is unchanged: stdout is data, stderr the rest, module-local
   logic, secret-never-printed property for non-`uri` commands, the pure
   `new_lines` cases (a)-(e), and the follow command driven by a service that
   scripts one snapshot per read.
-- Integration: every command against `dblocal_core::service::mock::MockService`.
+- Integration: every command against `localith_core::service::mock::MockService`.
   The no-password shape is pinned twice: `create --no-password` stdout is the
   exact no-password URI (not just a prefix), and `uri` / `uri --env` for a seeded
   no-password instance return exit 0 and the exact expected blocks for
   PostgreSQL/MySQL/MariaDB/Valkey. The mock renders through its own
   `service::mock::uri`, so the CLI tests fail if either side drifts back to the
-  "credential required" behaviour that produced `DBL-1002` in W3-D round 1.
+  "credential required" behaviour that produced `LTH-1002` in W3-D round 1.
 - Race table: `commands/tests/races.rs` drives a service wrapper for each
   concrete status in the table above, with its own deadline so a command that
   waits for a timeout fails as a red test instead of hanging.
-- Binary smoke: `CARGO_BIN_EXE_dblocal` `--version`, `--help`, bad arg exit 2,
-  `list`/`list --json` over empty temp `DBLOCAL_HOME`.
+- Binary smoke: `CARGO_BIN_EXE_localith` `--version`, `--help`, bad arg exit 2,
+  `list`/`list --json` over empty temp `LOCALITH_HOME`.
 - E2e (ignored): real binary, real Valkey lifecycle, `logs -f` history and
   append, temp home, ports 20000-29999, cleanup guard. Run via
-  `DBLOCAL_E2E=1 cargo xtask e2e`.
+  `LOCALITH_E2E=1 cargo xtask e2e`.
 
 ## Mutation checks
 
@@ -330,7 +330,7 @@ Each reversion was applied, the red output pasted, and the file restored
 `stdout_line(ctx.out, &format!("URI: {}", secret.expose()))`:
 
 ```text
-% cargo test -p dblocal-cli --lib
+% cargo test -p localith-cli --lib
 test commands::tests::inspect::uri_stdout_is_exactly_the_uri_and_stderr_is_empty ... FAILED
 test commands::tests::inspect::uri_env_stdout_equals_the_core_dotenv_block ... FAILED
   left: "URI: postgresql://postgres:pwd-eb731f57@127.0.0.1:5432/postgres\n"
@@ -344,7 +344,7 @@ test result: FAILED. 89 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
 next)..]` becomes `&next[0..]`:
 
 ```text
-% cargo test -p dblocal-cli --lib
+% cargo test -p localith-cli --lib
 test commands::logs::tests::a_full_window_that_rotated_reports_only_the_append ... FAILED
 test commands::logs::tests::duplicate_lines_are_not_swallowed_below_the_window ... FAILED
 test commands::logs::tests::duplicates_filling_the_whole_window_are_indistinguishable ... FAILED
@@ -360,7 +360,7 @@ test result: FAILED. 83 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out
 `InvalidTransition` arm that prints `already running`:
 
 ```text
-% cargo test -p dblocal-cli --lib
+% cargo test -p localith-cli --lib
 test commands::tests::statuses::start_refused_from_stopping_says_stopping_and_exits_1 ... FAILED
 the command did not return within 5s; a timeout was ignored
 test result: FAILED. 90 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.01s
@@ -374,7 +374,7 @@ binary for seven minutes.
 become `=> {}`:
 
 ```text
-% cargo test -p dblocal-cli --lib
+% cargo test -p localith-cli --lib
 test output::tests::wait_for_status_rx_recovers_a_dropped_final_event_after_a_burst ... FAILED
 test output::tests::wait_operation_rx_resolves_a_lagged_finish_from_the_store ... FAILED
 test result: FAILED. 89 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
@@ -384,7 +384,7 @@ test result: FAILED. 89 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out;
 becomes `Duration::from_secs(3600)`:
 
 ```text
-% cargo test -p dblocal-cli --lib
+% cargo test -p localith-cli --lib
 test commands::tests::races::start_of_an_instance_another_process_is_starting_says_sudah_berjalan ... FAILED
 test commands::tests::races::start_busy_loser_reports_sudah_berjalan ... FAILED
 the command did not return within 5s; a timeout was ignored
@@ -397,14 +397,14 @@ test result: FAILED. 89 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out;
 shape. Both the mock-driven unit test and the real-binary e2e catch it:
 
 ```text
-% cargo test -p dblocal-cli --lib uri_of_a_no_password_instance_is_the_no_password_shape
+% cargo test -p localith-cli --lib uri_of_a_no_password_instance_is_the_no_password_shape
 test commands::tests::inspect::uri_of_a_no_password_instance_is_the_no_password_shape ... FAILED
   left: "redis://:@127.0.0.1:6379/0\n"
  right: "redis://127.0.0.1:6379/0\n"
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 95 filtered out
 
-% flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" bash -lc \
-    'DBLOCAL_E2E=1 cargo test -p dblocal-cli --test cli_e2e \
+% flock -w 3600 "$HOME/.cache/localith-e2e.lock" bash -lc \
+    'LOCALITH_E2E=1 cargo test -p localith-cli --test cli_e2e \
      no_password_instance_end_to_end -- --ignored --nocapture'
 test no_password_instance_end_to_end ... FAILED
 assertion `left == right` failed: uri stdout
@@ -417,13 +417,13 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out
 
 `shared_store_race.rs` runs 20 rounds of two `LocalService` instances over one
 temp home, releasing both `start_instance` calls from a `Barrier` each round.
-Exactly one wins every time. The loser gets `DBL-1004`; the wording is either `busy` (the row moved
+Exactly one wins every time. The loser gets `LTH-1004`; the wording is either `busy` (the row moved
 between its read and the CAS) or the concrete `starting -> starting` (it read
 the row just after the winner persisted `Starting`).
 
 ## Recorded e2e runs (2026-11-21, Fedora, Linux x86_64)
 
-`DBLOCAL_E2E=1 cargo xtask e2e` (both targets: the W2-C `service_e2e` suite and
+`LOCALITH_E2E=1 cargo xtask e2e` (both targets: the W2-C `service_e2e` suite and
 this task's `cli_e2e`), three consecutive runs on a seeded runtime cache:
 
 | Run | service_e2e | cli_e2e | Result |
@@ -438,7 +438,7 @@ client (`PING`, `SET`, `GET`), proves `logs -f --lines 2` prints exactly 2 lines
 and that a line appended while following is printed once, stops it and asserts
 `status` is non-zero, then deletes with archive mode and asserts the archive
 directory exists. The first cold-cache run of the *core* suite (before its
-download populated `~/.cache/dblocal-dev`) failed two of W2-C's own cases, which
+download populated `~/.cache/localith-dev`) failed two of W2-C's own cases, which
 demand a cached artifact; a warm re-run was green. That cache requirement is
 pre-existing and unchanged by this task.
 

@@ -201,7 +201,7 @@ impl DownloadOptions {
     }
 }
 
-/// Computes the downloads directory path under the DBLocal root.
+/// Computes the downloads directory path under the Localith root.
 pub fn downloads_dir(paths: &DblPaths) -> PathBuf {
     paths.downloads_dir()
 }

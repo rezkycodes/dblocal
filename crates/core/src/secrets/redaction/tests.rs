@@ -48,7 +48,7 @@ fn backends_redact_every_render() {
     let rendered = debug_render(&keyring);
     assert!(!rendered.contains(CANARY));
 
-    let file = FileBackend::new("/home/someone/.dblocal/secrets");
+    let file = FileBackend::new("/home/someone/.localith/secrets");
     let rendered = debug_render(&file);
     assert!(!rendered.contains(CANARY));
 
@@ -66,7 +66,7 @@ fn store_redacts_when_it_holds_a_secret() {
     let reference = CredentialRef::new(
         InstanceId::new(),
         CredentialBackend::Keychain,
-        "dblocal:redaction",
+        "localith:redaction",
         "postgres",
     );
     store
@@ -110,7 +110,7 @@ fn generated_password_never_renders_in_errors() {
         .get(&CredentialRef::new(
             InstanceId::new(),
             CredentialBackend::Keychain,
-            "dblocal:absent",
+            "localith:absent",
             "postgres",
         ))
         .expect_err("absent"),

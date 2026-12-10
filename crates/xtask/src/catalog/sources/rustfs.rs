@@ -24,7 +24,7 @@ pub const RUSTFS_MIN_VERSION: (u64, u64, u64) = (1, 0, 6);
 /// Upstream license expression for RustFS.
 pub const RUSTFS_LICENSE: &str = "Apache-2.0";
 
-/// `(os, arch)` targets published for RustFS in DBLocal.
+/// `(os, arch)` targets published for RustFS in Localith.
 const RUSTFS_TARGETS: [(Os, Arch, &str); 3] = [
     (Os::Linux, Arch::X86_64, "linux-x86_64-musl"),
     (Os::Linux, Arch::Aarch64, "linux-aarch64-musl"),

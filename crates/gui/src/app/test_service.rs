@@ -13,13 +13,13 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use dblocal_core::error::Result;
-use dblocal_core::model::{
+use localith_core::error::Result;
+use localith_core::model::{
     ArchivedData, AuthMode, DeleteMode, EngineKey, InstanceId, InstanceName, InstanceSpec,
     InstanceStatus, Port, Runtime,
 };
-use dblocal_core::secret::SecretString;
-use dblocal_core::service::{
+use localith_core::secret::SecretString;
+use localith_core::service::{
     CatalogView, DblService, EngineEntry, InstanceView, OperationId, ServiceEvent, UriFormat,
     VersionEntry,
 };
@@ -135,7 +135,7 @@ impl QuietService {
                 AuthMode::Password,
             )
             .expect("spec");
-            let instance = dblocal_core::model::Instance::new(
+            let instance = localith_core::model::Instance::new(
                 &spec,
                 InstanceId::new(),
                 status,
@@ -222,7 +222,7 @@ impl DblService for QuietService {
     fn catalog(&self) -> Result<CatalogView> {
         self.bump();
         Ok(CatalogView {
-            status: dblocal_core::model::CatalogStatus::Fresh,
+            status: localith_core::model::CatalogStatus::Fresh,
             banner: None,
             engines: test_catalog(),
         })
@@ -296,14 +296,14 @@ impl DblService for QuietService {
             .map(|view| view.engine)
             .unwrap_or(EngineKey::Postgresql);
         let credential =
-            dblocal_core::engine::Credential::new("postgres", SecretString::new(SECRET));
+            localith_core::engine::Credential::new("postgres", SecretString::new(SECRET));
         Ok(match format {
-            UriFormat::DotEnv => dblocal_core::engine::uri::build_dotenv(
+            UriFormat::DotEnv => localith_core::engine::uri::build_dotenv(
                 engine,
                 engine.canonical_port(),
                 &credential,
             ),
-            _ => dblocal_core::engine::uri::build_uri(engine, engine.canonical_port(), &credential),
+            _ => localith_core::engine::uri::build_uri(engine, engine.canonical_port(), &credential),
         })
     }
     fn tail_logs(&self, _id: &InstanceId, _lines: usize) -> Result<Vec<String>> {
@@ -342,8 +342,8 @@ impl DblService for QuietService {
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus, Port};
-    use dblocal_core::service::{DblService, UriFormat};
+    use localith_core::model::{DeleteMode, EngineKey, InstanceStatus, Port};
+    use localith_core::service::{DblService, UriFormat};
 
     use super::{QuietService, SECRET};
 
@@ -353,12 +353,12 @@ mod tests {
     fn every_trait_method_answers_immediately() {
         let service = QuietService::three();
         let running = service.id_with(InstanceStatus::Running);
-        let spec = dblocal_core::model::InstanceSpec::new(
-            dblocal_core::model::InstanceName::new("pg-new").expect("name"),
+        let spec = localith_core::model::InstanceSpec::new(
+            localith_core::model::InstanceName::new("pg-new").expect("name"),
             EngineKey::Postgresql,
             "17.4",
             Some(Port::new(5500).expect("port")),
-            dblocal_core::model::AuthMode::Password,
+            localith_core::model::AuthMode::Password,
         )
         .expect("spec");
 
@@ -390,7 +390,7 @@ mod tests {
         assert!(service.set_autostart(&running, true).is_ok());
         assert!(
             service
-                .cancel_operation(&dblocal_core::service::OperationId::new("op"))
+                .cancel_operation(&localith_core::service::OperationId::new("op"))
                 .is_ok()
         );
         assert!(service.list_runtimes().expect("runtimes").is_empty());
@@ -407,7 +407,7 @@ mod tests {
     fn connection_uri_uses_the_real_builder_for_both_formats() {
         let service = QuietService::three();
         let id = service.id_with(InstanceStatus::Running);
-        let encoded = dblocal_core::engine::uri::encode_userinfo(SECRET);
+        let encoded = localith_core::engine::uri::encode_userinfo(SECRET);
 
         let uri = service.connection_uri(&id, UriFormat::Uri).expect("uri");
         assert!(uri.expose().starts_with("postgresql://"));

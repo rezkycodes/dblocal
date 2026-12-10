@@ -66,14 +66,14 @@ pub(super) fn render(
         command_item
     });
     let group = CommandGroup::new()
-        .label(dblocal_core::strings::UI_PALETTE_PLACEHOLDER)
+        .label(localith_core::strings::UI_PALETTE_PLACEHOLDER)
         .items(entries);
     let state = workspace.command_state().clone();
     let owner = cx.weak_entity();
 
     let palette = Command::new(&state)
         .group(group)
-        .placeholder(dblocal_core::strings::UI_PALETTE_PLACEHOLDER)
+        .placeholder(localith_core::strings::UI_PALETTE_PLACEHOLDER)
         .max_h(gpui_kit::px(360.))
         .on_confirm({
             let owner = owner.clone();

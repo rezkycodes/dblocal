@@ -332,7 +332,7 @@ fn sasl_start(
         }
     }
     if !users.lock().expect("users").contains_key(&user) {
-        // DBLocal's client reads a malformed/unknown result as an auth failure.
+        // Localith's client reads a malformed/unknown result as an auth failure.
         return bson::doc! { "ok": 0.0, "code": 18, "errmsg": "Authentication failed" };
     }
     let salt = b"0123456789abcdef".to_vec();
@@ -574,7 +574,7 @@ fn a_name_differing_only_in_case_is_reported_as_already_existing() {
     let admin = MongoAdmin::new(target(server.port()));
     let db = Identifier::new("APPDB").expect("db");
     let error = admin.create_database(&db).expect_err("case clash");
-    assert_eq!(error.code(), "DBL-8104", "{error:?}");
+    assert_eq!(error.code(), "LTH-8104", "{error:?}");
     let message = error.user_message();
     assert!(message.contains("already exists"), "{message}");
     assert!(message.contains("letter case"), "{message}");
@@ -587,7 +587,7 @@ fn the_system_database_refusal_names_the_mongodb_databases() {
     for name in ["admin", "local", "config"] {
         let db = Identifier::new(name).expect("db");
         let error = admin.drop_database(&db, false).expect_err(name);
-        assert_eq!(error.code(), "DBL-8118");
+        assert_eq!(error.code(), "LTH-8118");
         let message = error.user_message();
         assert!(message.contains("(admin, local, config)"), "{message}");
         assert!(!message.contains("mysql"), "{message}");

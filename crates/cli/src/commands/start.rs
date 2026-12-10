@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
-use dblocal_core::DblError;
-use dblocal_core::model::{InstanceId, InstanceStatus};
+use localith_core::DblError;
+use localith_core::model::{InstanceId, InstanceStatus};
 
 use crate::cli::{EXIT_ENGINE_FAILED, EXIT_GENERAL, EXIT_NOT_FOUND, EXIT_OK};
 use crate::commands::{Ctx, find_instance};
@@ -58,7 +58,7 @@ pub fn run(ctx: &mut Ctx<'_>, name: &str, timeout: u64) -> u8 {
 /// starting it, or another process stopping it. `None` means "start it".
 fn settle_without_starting(
     ctx: &mut Ctx<'_>,
-    view: &dblocal_core::service::InstanceView,
+    view: &localith_core::service::InstanceView,
     timeout: Duration,
 ) -> Option<u8> {
     match view.status {
@@ -161,16 +161,16 @@ fn wait_cross_process(ctx: &mut Ctx<'_>, id: &InstanceId, timeout: Duration) -> 
 
 /// Every failed start exits 4 (F-CLI-02: "a failed start prints the DBL code,
 /// the user message and the diagnosis, exit 4").
-fn report_start_failure(ctx: &mut Ctx<'_>, e: &dblocal_core::service::UserFacingError) -> u8 {
+fn report_start_failure(ctx: &mut Ctx<'_>, e: &localith_core::service::UserFacingError) -> u8 {
     output::stderr_line(ctx.err, &messages::code_line(&e.code, &e.message));
     if let Some(diag) = e.diagnosis
         && let Some(line) = messages::diagnosis_output(diag)
     {
         output::stderr_line(ctx.err, &line);
     }
-    if e.code == "DBL-1002" {
+    if e.code == "LTH-1002" {
         EXIT_NOT_FOUND
-    } else if e.code == "DBL-1001" || e.code == "DBL-1004" {
+    } else if e.code == "LTH-1001" || e.code == "LTH-1004" {
         EXIT_GENERAL
     } else {
         EXIT_ENGINE_FAILED

@@ -34,7 +34,7 @@ pub trait AutostartService: Send + Sync {
     fn start(&self, id: &InstanceId) -> crate::Result<()>;
     /// Waits until the start requested for `id` has finished, bounded by
     /// `timeout`. `Ok(())` means the instance reached `running`; `Err` carries a
-    /// user-safe diagnostic (with the `DBL-xxxx` code when there is one).
+    /// user-safe diagnostic (with the `LTH-xxxx` code when there is one).
     fn wait_started(&self, id: &InstanceId, timeout: Duration) -> Result<(), String>;
 }
 
@@ -70,7 +70,7 @@ pub fn start_wait_bound(engine: EngineKey) -> Duration {
 /// The store is the authority: `start_instance` claims `starting` synchronously
 /// before returning, so by the time this runs the row is `starting`. A `running`
 /// row is success; `failed`/`stopped`/gone is a failure that carries the stored
-/// `DBL-xxxx` code when the row has a failure record.
+/// `LTH-xxxx` code when the row has a failure record.
 fn wait_for_running(
     service: &dyn DblService,
     id: &InstanceId,
@@ -84,7 +84,7 @@ fn wait_for_running(
             None => {}
         }
         if std::time::Instant::now() >= deadline {
-            return Err("[DBL-8401] the autostart wait timed out".to_owned());
+            return Err("[LTH-8401] the autostart wait timed out".to_owned());
         }
         std::thread::sleep(Duration::from_millis(consts::AUTOSTART_WAIT_POLL_MS));
     }
@@ -106,24 +106,24 @@ fn classify(
     let Some(view) = views.into_iter().find(|view| &view.id == id) else {
         // The row vanished mid-start (deleted, or a rolled-back create).
         return Some(Err(
-            "[DBL-1002] the instance disappeared during autostart".to_owned()
+            "[LTH-1002] the instance disappeared during autostart".to_owned()
         ));
     };
     match view.status {
         InstanceStatus::Running => Some(Ok(())),
         InstanceStatus::Failed => Some(Err(failure_message(&view, "failed"))),
         InstanceStatus::Stopped => Some(Err(
-            "[DBL-4001] the instance stopped before it was ready".to_owned()
+            "[LTH-4001] the instance stopped before it was ready".to_owned()
         )),
         _ => None,
     }
 }
 
-/// Builds a user-safe `[DBL-xxxx] message` from a failed instance view.
+/// Builds a user-safe `[LTH-xxxx] message` from a failed instance view.
 fn failure_message(view: &crate::service::InstanceView, fallback: &str) -> String {
     match &view.failure {
         Some(info) => format!("[{}] {}", info.code, info.message),
-        None => format!("[DBL-4001] {}", fallback),
+        None => format!("[LTH-4001] {}", fallback),
     }
 }
 
@@ -218,14 +218,14 @@ mod tests {
         }
         fn wait_started(&self, _id: &InstanceId, timeout: Duration) -> Result<(), String> {
             if self.delay > timeout {
-                return Err("[DBL-8401] the autostart wait timed out".to_owned());
+                return Err("[LTH-8401] the autostart wait timed out".to_owned());
             }
             std::thread::sleep(self.delay);
             self.completed
                 .store(true, std::sync::atomic::Ordering::SeqCst);
             match self.fail_after {
                 Some(_) => {
-                    Err("[DBL-1005] That port is already used by another process.".to_owned())
+                    Err("[LTH-1005] That port is already used by another process.".to_owned())
                 }
                 None => Ok(()),
             }
@@ -314,7 +314,7 @@ mod tests {
         assert_eq!(pass.summary.failed(), 1);
         let outcome = &pass.summary.outcomes[0];
         assert!(
-            outcome.result.as_ref().unwrap_err().starts_with("[DBL-"),
+            outcome.result.as_ref().unwrap_err().starts_with("[LTH-"),
             "a refusal carries its code"
         );
     }
@@ -353,7 +353,7 @@ mod tests {
                 .result
                 .as_ref()
                 .unwrap_err()
-                .starts_with("[DBL-1005]"),
+                .starts_with("[LTH-1005]"),
             "a failed start carries its code: {:?}",
             outcome.result
         );
@@ -366,7 +366,7 @@ mod tests {
         let service = SlowFake::ok(Duration::from_secs(5));
         let targets = flagged_targets(&service.views);
         let result = service.wait_started(&targets[0].id, Duration::from_millis(10));
-        assert!(result.unwrap_err().contains("DBL-8401"));
+        assert!(result.unwrap_err().contains("LTH-8401"));
     }
 
     #[test]
@@ -414,14 +414,14 @@ mod tests {
         let mut view = with_status(fictional(), InstanceStatus::Failed);
         view.id = id.clone();
         view.failure = Some(crate::service::FailureInfo {
-            code: "DBL-1005".to_owned(),
+            code: "LTH-1005".to_owned(),
             message: "port in use".to_owned(),
             diagnosis: crate::model::StartFailure::PortInUse,
             log_tail: Vec::new(),
             restore_available: false,
         });
         match classify(Ok(vec![view]), &id) {
-            Some(Err(message)) => assert!(message.starts_with("[DBL-1005]"), "{message}"),
+            Some(Err(message)) => assert!(message.starts_with("[LTH-1005]"), "{message}"),
             other => panic!("unexpected {other:?}"),
         }
     }
@@ -432,7 +432,7 @@ mod tests {
         let mut view = with_status(fictional(), InstanceStatus::Stopped);
         view.id = id.clone();
         match classify(Ok(vec![view]), &id) {
-            Some(Err(message)) => assert!(message.contains("DBL-4001")),
+            Some(Err(message)) => assert!(message.contains("LTH-4001")),
             other => panic!("unexpected {other:?}"),
         }
     }
@@ -450,7 +450,7 @@ mod tests {
         let id = InstanceId::new();
         let other = view("other", true);
         match classify(Ok(vec![other]), &id) {
-            Some(Err(message)) => assert!(message.contains("DBL-1002")),
+            Some(Err(message)) => assert!(message.contains("LTH-1002")),
             other => panic!("unexpected {other:?}"),
         }
     }
@@ -634,7 +634,7 @@ mod tests {
     #[test]
     fn wait_for_running_times_out_when_the_row_never_leaves_starting() {
         // The row stays `starting`. With a bound shorter than three polls the
-        // loop must give up with the DBL-8401 timeout, after more than one read
+        // loop must give up with the LTH-8401 timeout, after more than one read
         // and after really waiting.
         let id = InstanceId::new();
         let service = ScriptedService::new(id.clone(), vec![InstanceStatus::Starting]);
@@ -643,7 +643,7 @@ mod tests {
         let result = wait_for_running(&service, &id, bound);
         let elapsed = started.elapsed();
         let err = result.expect_err("a row that never reaches running must time out");
-        assert!(err.contains("DBL-8401"), "expected a timeout, got {err}");
+        assert!(err.contains("LTH-8401"), "expected a timeout, got {err}");
         assert!(
             service.reads() >= 2,
             "the loop must poll at least twice before timing out, reads={}",

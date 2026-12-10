@@ -13,14 +13,14 @@
 //!    therefore always shows the value of the latest read, which is exactly what
 //!    "re-base only the untouched fields" on a `ConfigChanged` means.
 //! 2. **Never a service round trip for the obvious case.** A value is validated
-//!    with the same `dblocal_core::config::validate_value` the service runs, so
-//!    the form shows the service's own `DBL-8601` sentence without a call.
+//!    with the same `localith_core::config::validate_value` the service runs, so
+//!    the form shows the service's own `LTH-8601` sentence without a call.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use dblocal_core::config::{ConfigApplied, ConfigSetting, ConfigView, spec_for, validate_value};
-use dblocal_core::model::{EngineKey, InstanceId};
-use dblocal_core::service::UserFacingError;
+use localith_core::config::{ConfigApplied, ConfigSetting, ConfigView, spec_for, validate_value};
+use localith_core::model::{EngineKey, InstanceId};
+use localith_core::service::UserFacingError;
 
 use super::admin_state::Loadable;
 
@@ -146,7 +146,7 @@ impl InstanceConfig {
     ///
     /// Something must have changed, nothing may be in flight, and no field may
     /// carry a validation error: a blue button that silently does nothing while
-    /// `DBL-8601` sits under a field is the defect this pins (`F5`).
+    /// `LTH-8601` sits under a field is the defect this pins (`F5`).
     pub fn can_apply(&self) -> bool {
         !self.any_busy()
             && self.data.ready().is_some()
@@ -196,7 +196,7 @@ impl InstanceConfig {
     /// Validates every changed field with the core validator, filling `errors`.
     ///
     /// Returns `true` when every field is valid, i.e. the call may go out. A bad
-    /// value never reaches the service and the form shows its `DBL-8601` text.
+    /// value never reaches the service and the form shows its `LTH-8601` text.
     pub fn validate(&mut self, engine: EngineKey) -> bool {
         self.errors.clear();
         for (key, value) in self.changed_pairs() {
@@ -234,7 +234,7 @@ impl InstanceConfig {
         self.edits
             .retain(|key, text| current.get(key.as_str()) != Some(&text.as_str()));
         // `errors` must always match the remaining edits: a surviving `abc` keeps
-        // its `DBL-8601` across the re-read, so "Apply" never turns blue while
+        // its `LTH-8601` across the re-read, so "Apply" never turns blue while
         // a field is invalid (`F8`). Re-validating is what an apply would do.
         self.validate(engine);
         // The banner shows only when the file really changed outside and the user
@@ -342,7 +342,7 @@ mod tests {
 
     use std::path::PathBuf;
 
-    use dblocal_core::config::BackupInfo;
+    use localith_core::config::BackupInfo;
 
     use super::*;
 
@@ -447,7 +447,7 @@ mod tests {
         config.set_field("max_connections", "not-a-number");
         assert!(!config.validate(EngineKey::Postgresql));
         let err = config.errors.get("max_connections").expect("field error");
-        assert_eq!(err.code, "DBL-8601");
+        assert_eq!(err.code, "LTH-8601");
 
         config.set_field("max_connections", "200");
         assert!(config.validate(EngineKey::Postgresql));
@@ -462,14 +462,14 @@ mod tests {
         assert!(!config.validate(EngineKey::Postgresql));
         assert_eq!(
             config.errors.get("max_connections").map(|e| e.code.clone()),
-            Some("DBL-8601".to_owned())
+            Some("LTH-8601".to_owned())
         );
     }
 
     #[test]
     fn busy_tracks_actions_independently_and_begin_clears_the_card_error() {
         let mut config = ready(EngineKey::Postgresql);
-        config.error = Some(UserFacingError::new("DBL-8604", "busy"));
+        config.error = Some(UserFacingError::new("LTH-8604", "busy"));
         config.begin(ConfigAction::Restore);
         assert!(config.is_busy(ConfigAction::Restore));
         assert!(!config.is_busy(ConfigAction::Apply));
@@ -593,12 +593,12 @@ mod tests {
     fn a_failed_refresh_keeps_the_previous_rows_and_shows_the_error() {
         let mut config = ready(EngineKey::Postgresql);
         config.begin_refresh();
-        config.end_refresh_failed(UserFacingError::new("DBL-8603", "read failed"));
+        config.end_refresh_failed(UserFacingError::new("LTH-8603", "read failed"));
         assert!(!config.refreshing);
         assert!(config.view().is_some(), "F7b: the rows stay on screen");
         assert_eq!(
             config.error.as_ref().map(|e| e.code.as_str()),
-            Some("DBL-8603")
+            Some("LTH-8603")
         );
     }
 
@@ -651,9 +651,9 @@ mod f8_tests {
 
     use std::path::PathBuf;
 
-    use dblocal_core::config::ConfigView;
-    use dblocal_core::model::EngineKey;
-    use dblocal_core::service::UserFacingError;
+    use localith_core::config::ConfigView;
+    use localith_core::model::EngineKey;
+    use localith_core::service::UserFacingError;
 
     use super::*;
 
@@ -710,8 +710,8 @@ mod f8_tests {
                 .errors
                 .get("max_connections")
                 .map(|e| e.code.as_str()),
-            Some("DBL-8601"),
-            "F8: the surviving invalid edit keeps its DBL-8601"
+            Some("LTH-8601"),
+            "F8: the surviving invalid edit keeps its LTH-8601"
         );
         assert!(
             !config.can_apply(),
@@ -748,14 +748,14 @@ mod f8_tests {
         let mut config = ready(EngineKey::Postgresql);
         config.set_field("max_connections", "300");
         config.begin(ConfigAction::Apply);
-        config.error = Some(UserFacingError::new("DBL-8604", "busy"));
+        config.error = Some(UserFacingError::new("LTH-8604", "busy"));
         config.end(ConfigAction::Apply);
         // A re-read lands and succeeds: the failed-apply banner stays (`F10`).
         config.begin_refresh();
         config.end_refresh_ok(view(EngineKey::Postgresql, Some("100")));
         assert_eq!(
             config.error.as_ref().map(|e| e.code.as_str()),
-            Some("DBL-8604"),
+            Some("LTH-8604"),
             "F10: a failed apply keeps its banner through a re-read"
         );
 
@@ -768,10 +768,10 @@ mod f8_tests {
     fn a_failed_read_error_is_replaced_by_the_next_read() {
         let mut config = ready(EngineKey::Postgresql);
         config.begin_refresh();
-        config.end_refresh_failed(UserFacingError::new("DBL-8603", "read failed"));
+        config.end_refresh_failed(UserFacingError::new("LTH-8603", "read failed"));
         assert_eq!(
             config.error.as_ref().map(|e| e.code.as_str()),
-            Some("DBL-8603")
+            Some("LTH-8603")
         );
         // The next read is a successful one: a read error is what it replaces.
         config.begin_refresh();

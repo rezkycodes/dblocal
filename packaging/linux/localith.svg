@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- DBLocal icon: design generated with an AI image tool by the project owner
+<!-- Localith icon: design generated with an AI image tool by the project owner
      and redrawn as vector for the project; released under GPL-3.0-only like
      the rest of the project. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="DBLocal">
-  <title>DBLocal</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Localith">
+  <title>Localith</title>
 
   <!-- Rounded-square tile with transparent corners -->
   <rect x="7" y="7" width="114" height="114" rx="27" ry="27" fill="#15253e"/>

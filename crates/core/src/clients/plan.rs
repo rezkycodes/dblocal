@@ -705,7 +705,7 @@ fn sanitize_connection_name(value: &str) -> String {
         .map(|c| if c.is_control() || c == '|' { '_' } else { c })
         .collect();
     if out.is_empty() {
-        out.push_str("dblocal");
+        out.push_str("localith");
     }
     out
 }

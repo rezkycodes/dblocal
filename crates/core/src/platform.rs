@@ -111,7 +111,7 @@ impl FromStr for Arch {
     }
 }
 
-/// The OS and architecture pair of the machine running DBLocal.
+/// The OS and architecture pair of the machine running Localith.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Platform {
     /// Operating system.

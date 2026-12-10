@@ -313,8 +313,8 @@ pub fn role_exists_postgres(user: &Identifier) -> SqlStatement {
 /// Query checking whether a database exists, with the name bound as `$1`.
 ///
 /// Used before creating a role so a missing target database reports
-/// `DatabaseNotFound` (`DBL-8105`) instead of the grant step's connect failure
-/// (`DBL-8100`).
+/// `DatabaseNotFound` (`LTH-8105`) instead of the grant step's connect failure
+/// (`LTH-8100`).
 pub fn database_exists_postgres(db: &Identifier) -> SqlStatement {
     SqlStatement::with_params(
         "SELECT count(*)::bigint FROM pg_database WHERE datname = $1",
@@ -327,7 +327,7 @@ pub fn database_exists_postgres(db: &Identifier) -> SqlStatement {
 /// `credential` is a SCRAM-SHA-256 verifier (`SCRAM-SHA-256$4096:...`), computed
 /// by the caller from the cleartext. The cleartext is **never** interpolated:
 /// PostgreSQL logs the text of a failing statement, and that file is what
-/// `dblocal logs` and the Logs tab show. The server stores a verifier either
+/// `localith logs` and the Logs tab show. The server stores a verifier either
 /// way, so authentication is unchanged.
 pub fn create_role_postgres(user: &Identifier, credential: &str) -> SqlStatement {
     let name = quote_identifier(Dialect::Postgres, user);

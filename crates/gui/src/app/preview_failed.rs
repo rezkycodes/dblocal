@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::{DblService, FailureInfo, UserFacingError};
-use dblocal_core::strings;
+use localith_core::model::InstanceStatus;
+use localith_core::service::{DblService, FailureInfo, UserFacingError};
+use localith_core::strings;
 use gpui_kit::{Context, Window};
 
 use super::Workspace;
@@ -34,9 +34,9 @@ impl Workspace {
         if let Some(view) = workspace.state.instances.last_mut() {
             view.status = InstanceStatus::Failed;
             view.failure = Some(FailureInfo {
-                code: dblocal_core::error::CODE_ENGINE.to_owned(),
+                code: localith_core::error::CODE_ENGINE.to_owned(),
                 message,
-                diagnosis: dblocal_core::model::StartFailure::Unknown,
+                diagnosis: localith_core::model::StartFailure::Unknown,
                 log_tail: Vec::new(),
                 restore_available: false,
             });
@@ -54,9 +54,9 @@ impl Workspace {
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
         workspace.failure_notice = Some(super::failure_notice::FailureNotice {
-            operation: dblocal_core::service::OperationId::new("preview-create"),
+            operation: localith_core::service::OperationId::new("preview-create"),
             error: UserFacingError::new(
-                dblocal_core::error::CODE_ENGINE,
+                localith_core::error::CODE_ENGINE,
                 missing_libcurl_message(),
             ),
             kind: super::failure_notice::FailureKind::Create,

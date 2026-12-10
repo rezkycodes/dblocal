@@ -282,18 +282,18 @@ fn a_runtime_left_by_the_broken_build_is_adopted_without_cleanup() {
 /// holds `rustfs.exe`, a different digest, so the same flow cannot apply.
 ///
 /// Run with:
-/// `cargo test -p dblocal-core --lib -- --ignored a_real_rustfs_archive_is_reused`
+/// `cargo test -p localith-core --lib -- --ignored a_real_rustfs_archive_is_reused`
 #[cfg(unix)]
 #[test]
 #[ignore = "e2e: downloads the real 107 MiB RustFS archive from GitHub"]
 fn a_real_rustfs_archive_is_reused() {
-    let archive = std::env::var_os("DBLOCAL_RUSTFS_ZIP")
+    let archive = std::env::var_os("LOCALITH_RUSTFS_ZIP")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
             std::env::var_os("HOME")
                 .map(std::path::PathBuf::from)
                 .unwrap_or_default()
-                .join(".cache/dblocal-dev/rustfs-linux-x86_64-musl-v1.0.7.zip")
+                .join(".cache/localith-dev/rustfs-linux-x86_64-musl-v1.0.7.zip")
         });
     let body =
         std::fs::read(&archive).unwrap_or_else(|err| panic!("read {}: {err}", archive.display()));

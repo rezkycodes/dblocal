@@ -143,9 +143,9 @@ mod tests {
     fn params<'a>(password: Option<&'a SecretString>, auth: AuthMode) -> ConfigParams<'a> {
         ConfigParams {
             port: 41300,
-            data_dir: Path::new("/home/u/.dblocal/instances/app/data"),
-            run_dir: Path::new("/home/u/.dblocal/instances/app/run"),
-            logs_dir: Path::new("/home/u/.dblocal/instances/app/logs"),
+            data_dir: Path::new("/home/u/.localith/instances/app/data"),
+            run_dir: Path::new("/home/u/.localith/instances/app/run"),
+            logs_dir: Path::new("/home/u/.localith/instances/app/logs"),
             password,
             auth,
         }

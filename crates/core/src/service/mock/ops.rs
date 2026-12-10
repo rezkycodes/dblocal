@@ -168,7 +168,7 @@ impl DblService for MockService {
     fn validate_spec(&self, spec: &InstanceSpec) -> Result<()> {
         let g = lock(&self.inner);
         // Mirror the real service's platform gate (D-26): an engine with no
-        // build for this OS is `DBL-6001`, so `create valkey` on a Windows mock
+        // build for this OS is `LTH-6001`, so `create valkey` on a Windows mock
         // reports exactly what a Windows user sees.
         if super::catalog::unavailable_reason(spec.engine(), g.platform.os, g.platform.arch)
             .is_some()

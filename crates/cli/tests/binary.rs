@@ -1,8 +1,8 @@
-//! Real-binary smoke tests. These run the built `dblocal` executable, so they
+//! Real-binary smoke tests. These run the built `localith` executable, so they
 //! cover clap wiring, exit codes and the "no service needed" paths.
 //!
-//! Every test points `DBLOCAL_HOME` at a temp dir so nothing touches the
-//! developer's real `~/.dblocal`.
+//! Every test points `LOCALITH_HOME` at a temp dir so nothing touches the
+//! developer's real `~/.localith`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -11,7 +11,7 @@ use std::process::Command;
 use tempfile::TempDir;
 
 fn bin() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_dblocal"))
+    Command::new(env!("CARGO_BIN_EXE_localith"))
 }
 
 struct Home(TempDir);
@@ -30,7 +30,7 @@ fn version_succeeds() {
     let out = bin().arg("--version").output().expect("run");
     assert!(out.status.success(), "status {:?}", out.status);
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(text.contains("dblocal"), "version text: {text}");
+    assert!(text.contains("localith"), "version text: {text}");
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn list_over_empty_home_succeeds_with_an_empty_table() {
     let home = Home::new();
     let out = bin()
         .arg("list")
-        .env("DBLOCAL_HOME", home.path())
+        .env("LOCALITH_HOME", home.path())
         .env("HOME", home.path())
         .output()
         .expect("run");
@@ -81,7 +81,7 @@ fn list_json_over_empty_home_is_an_empty_array() {
     let home = Home::new();
     let out = bin()
         .args(["list", "--json"])
-        .env("DBLOCAL_HOME", home.path())
+        .env("LOCALITH_HOME", home.path())
         .env("HOME", home.path())
         .output()
         .expect("run");
@@ -99,7 +99,7 @@ fn status_of_a_missing_instance_exits_three() {
     let home = Home::new();
     let out = bin()
         .args(["status", "does-not-exist"])
-        .env("DBLOCAL_HOME", home.path())
+        .env("LOCALITH_HOME", home.path())
         .env("HOME", home.path())
         .output()
         .expect("run");

@@ -25,7 +25,7 @@ pub const MAX_CHECKSUMS_BODY_BYTES: usize = 64 * 1024;
 /// Options controlling an update check.
 #[derive(Debug, Clone)]
 pub struct UpdateCheckOptions {
-    /// GitHub repository owner/name, e.g. `rezkycodes/dblocal`.
+    /// GitHub repository owner/name, e.g. `rezkycodes/localith`.
     pub repo: String,
     /// Release channel.
     pub channel: ReleaseChannel,
@@ -131,7 +131,7 @@ impl ReqwestUpdateFetcher {
             .timeout(std::time::Duration::from_secs(
                 crate::consts::UPDATE_CHECK_TIMEOUT_SECS,
             ))
-            .user_agent(format!("dblocal/{}", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("localith/{}", env!("CARGO_PKG_VERSION")))
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.previous().len() >= 5 {
                     return attempt.error("too many redirects");
@@ -157,7 +157,7 @@ impl ReqwestUpdateFetcher {
     pub fn loopback_for_tests() -> UpdateResult<Self> {
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
-            .user_agent(format!("dblocal/{}", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("localith/{}", env!("CARGO_PKG_VERSION")))
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.previous().len() >= 5 {
                     return attempt.error("too many redirects");

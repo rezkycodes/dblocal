@@ -12,7 +12,7 @@
 # does not implement Fedora/openSUSE/Arch/... — copy the relevant branch from
 # Zed's script/linux if you need those.
 #
-# Note: DBLocal itself never asks for sudo at runtime; this is a *build* helper.
+# Note: Localith itself never asks for sudo at runtime; this is a *build* helper.
 set -euo pipefail
 
 if [ "$(uname -s)" != "Linux" ]; then

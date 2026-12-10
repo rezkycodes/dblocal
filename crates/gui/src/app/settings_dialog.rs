@@ -13,7 +13,7 @@
 //!   the location of the item, and a typed error when a write fails — the
 //!   switch never shows enabled after a failed enable.
 
-use dblocal_core::strings;
+use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::label::Label;
@@ -338,9 +338,9 @@ fn render_login_section(
                     .gap_2()
                     .child(crate::app::components::status_glyph(
                         if status.enabled {
-                            dblocal_core::model::InstanceStatus::Running
+                            localith_core::model::InstanceStatus::Running
                         } else {
-                            dblocal_core::model::InstanceStatus::Stopped
+                            localith_core::model::InstanceStatus::Stopped
                         },
                         7.0,
                         theme,

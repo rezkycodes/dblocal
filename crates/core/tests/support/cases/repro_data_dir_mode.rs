@@ -11,7 +11,7 @@
 //! Run:
 //!
 //! ```sh
-//! DBLOCAL_E2E=1 cargo test -p dblocal-core --test service_e2e -- --ignored \
+//! LOCALITH_E2E=1 cargo test -p localith-core --test service_e2e -- --ignored \
 //!   --nocapture repro::data_dir_mode
 //! ```
 
@@ -19,14 +19,14 @@
 
 use std::os::unix::fs::PermissionsExt;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceName};
+use localith_core::model::{DeleteMode, EngineKey, InstanceName};
 
 use crate::support::cache;
 use crate::support::harness::{Harness, newest_spec, newest_version};
 use crate::support::ports;
 
 #[test]
-#[ignore = "e2e: run with DBLOCAL_E2E=1 cargo test --test service_e2e -- --ignored repro::data_dir_mode"]
+#[ignore = "e2e: run with LOCALITH_E2E=1 cargo test --test service_e2e -- --ignored repro::data_dir_mode"]
 fn repro_data_directory_mode_depends_on_the_engine() {
     super::require_e2e();
 
@@ -39,7 +39,7 @@ fn repro_data_directory_mode_depends_on_the_engine() {
     };
 
     for engine in [EngineKey::Postgresql, EngineKey::Valkey] {
-        let harness = Harness::new(&format!("dblocal-e2e-mode-{}-", engine.as_str()));
+        let harness = Harness::new(&format!("localith-e2e-mode-{}-", engine.as_str()));
         let version = newest_version(&harness.service, engine);
         let seeded = if engine == EngineKey::Postgresql {
             cache::extract_archive_to_runtime(
@@ -53,7 +53,7 @@ fn repro_data_directory_mode_depends_on_the_engine() {
         };
         assert!(
             seeded,
-            "{}: needs a cached artifact in ~/.cache/dblocal-dev",
+            "{}: needs a cached artifact in ~/.cache/localith-dev",
             engine.display_name()
         );
 

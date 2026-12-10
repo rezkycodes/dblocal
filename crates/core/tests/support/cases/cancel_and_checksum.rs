@@ -10,10 +10,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use dblocal_core::error::{CODE_CANCELLED, CODE_CHECKSUM_MISMATCH};
-use dblocal_core::model::{EngineKey, InstanceName};
-use dblocal_core::paths::DblPaths;
-use dblocal_core::service::{
+use localith_core::error::{CODE_CANCELLED, CODE_CHECKSUM_MISMATCH};
+use localith_core::model::{EngineKey, InstanceName};
+use localith_core::paths::DblPaths;
+use localith_core::service::{
     DblService, LocalService, OperationStage, ServiceEvent, ServiceOptions,
 };
 
@@ -22,11 +22,11 @@ use crate::support::harness::{self, FileOnlySecrets, newest_version};
 use crate::support::{events, part_files, ports};
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn cancelling_a_real_download_leaves_nothing_behind() {
     super::require_e2e();
 
-    let home = TempHome::new("dblocal-e2e-cancel-");
+    let home = TempHome::new("localith-e2e-cancel-");
     let paths = home.paths();
     let service = harness::build(&paths);
     let version = newest_version(&service, EngineKey::Postgresql);
@@ -74,7 +74,7 @@ fn cancelling_a_real_download_leaves_nothing_behind() {
     let err = super::expect_err(&run, "cancel mid-download");
     assert_eq!(
         err.code, CODE_CANCELLED,
-        "a cancelled create reports DBL-7001"
+        "a cancelled create reports LTH-7001"
     );
     assert!(
         run.stage_names().contains(&"failed"),
@@ -90,7 +90,7 @@ fn cancelling_a_real_download_leaves_nothing_behind() {
         "a cancelled create must not leave an instance row"
     );
     assert!(
-        harness::row_if_present(&paths, &dblocal_core::model::InstanceId::new()).is_none(),
+        harness::row_if_present(&paths, &localith_core::model::InstanceId::new()).is_none(),
         "no row can exist"
     );
     assert!(
@@ -121,7 +121,7 @@ fn cancelling_a_real_download_leaves_nothing_behind() {
         .runtime_dir(
             EngineKey::Postgresql,
             &version,
-            dblocal_core::platform::Arch::current(),
+            localith_core::platform::Arch::current(),
         )
         .expect("runtime path");
     assert!(
@@ -136,21 +136,21 @@ fn cancelling_a_real_download_leaves_nothing_behind() {
 }
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn a_wrong_checksum_fails_cleanly() {
     super::require_e2e();
 
-    let home = TempHome::new("dblocal-e2e-checksum-");
+    let home = TempHome::new("localith-e2e-checksum-");
     let paths = home.paths();
 
     // A copy of the shipped catalog entry with one flipped hex digit in the
     // digest. Nothing else changes: same URL, same size, same format.
-    let snapshot = dblocal_core::catalog::load_bundled_snapshot().expect("bundled catalog");
+    let snapshot = localith_core::catalog::load_bundled_snapshot().expect("bundled catalog");
     let artifact = snapshot
         .snapshot()
         .artifacts_for(
-            dblocal_core::platform::Os::current(),
-            dblocal_core::platform::Arch::current(),
+            localith_core::platform::Os::current(),
+            localith_core::platform::Arch::current(),
         )
         .into_iter()
         .filter(|artifact| artifact.engine() == EngineKey::Postgresql)
@@ -166,7 +166,7 @@ fn a_wrong_checksum_fails_cleanly() {
         artifact.size_bytes()
     );
 
-    let source = dblocal_core::service::RuntimeSource {
+    let source = localith_core::service::RuntimeSource {
         id: artifact.id().to_owned(),
         url: artifact.url().to_owned(),
         sha256: sha.clone(),
@@ -194,7 +194,7 @@ fn a_wrong_checksum_fails_cleanly() {
     eprintln!("checksum create failed: [{}] {}", err.code, err.message);
     assert_eq!(
         err.code, CODE_CHECKSUM_MISMATCH,
-        "a wrong digest reports DBL-2001"
+        "a wrong digest reports LTH-2001"
     );
     assert!(
         !run.stage_names().contains(&"extracting"),
@@ -229,7 +229,7 @@ fn a_wrong_checksum_fails_cleanly() {
         .runtime_dir(
             EngineKey::Postgresql,
             artifact.version(),
-            dblocal_core::platform::Arch::current(),
+            localith_core::platform::Arch::current(),
         )
         .expect("runtime path");
     assert!(

@@ -4,13 +4,13 @@
 //! real `mongod`. Run it under the machine-wide e2e lock:
 //!
 //! ```sh
-//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   env DBLOCAL_E2E_MONGODB=1 cargo test -p dblocal-core --test mongodb_e2e -- --ignored --nocapture
+//! export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   env LOCALITH_E2E_MONGODB=1 cargo test -p localith-core --test mongodb_e2e -- --ignored --nocapture
 //! ```
 //!
 //! The archive is `mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz` in
-//! `$HOME/.cache/dblocal-dev/`; download it once from
+//! `$HOME/.cache/localith-dev/`; download it once from
 //! `https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz`
 //! and verify its SHA-256 before use. This test is the oracle for the
 //! hand-rolled OP_MSG + SCRAM client, the startup flags and the loopback guard.
@@ -25,22 +25,22 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dblocal_core::admin::mongo::MongoTarget;
-use dblocal_core::admin::{AdminError, Identifier, PrivilegeLevel, SchemaOwner};
-use dblocal_core::engine::{EngineAdapter, MongodbAdapter};
-use dblocal_core::model::{AuthMode, Port};
-use dblocal_core::secret::SecretString;
+use localith_core::admin::mongo::MongoTarget;
+use localith_core::admin::{AdminError, Identifier, PrivilegeLevel, SchemaOwner};
+use localith_core::engine::{EngineAdapter, MongodbAdapter};
+use localith_core::model::{AuthMode, Port};
+use localith_core::secret::SecretString;
 
 const ARCHIVE: &str = "mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz";
 const DIR: &str = "mongodb-linux-x86_64-ubuntu2204-8.0.38";
 
 fn cache_dir() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/dblocal-dev")
+    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/localith-dev")
 }
 
 fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E_MONGODB").ok().as_deref() != Some("1") {
-        panic!("set DBLOCAL_E2E_MONGODB=1 to run the real MongoDB e2e test");
+    if std::env::var("LOCALITH_E2E_MONGODB").ok().as_deref() != Some("1") {
+        panic!("set LOCALITH_E2E_MONGODB=1 to run the real MongoDB e2e test");
     }
 }
 
@@ -99,7 +99,7 @@ const UNCLEAN_LINE: &str = "Detected unclean shutdown";
 /// released and the shutdown recorded in its log.
 fn assert_clean_bootstrap(data: &Path, log: &Path, elapsed: Duration) {
     assert!(
-        elapsed < Duration::from_secs(dblocal_core::consts::STOP_GRACE_SECS),
+        elapsed < Duration::from_secs(localith_core::consts::STOP_GRACE_SECS),
         "initialize waited out the stop grace period: {elapsed:?}"
     );
     let lock = fs::metadata(data.join("mongod.lock")).expect("mongod.lock");
@@ -114,7 +114,7 @@ fn assert_clean_bootstrap(data: &Path, log: &Path, elapsed: Duration) {
 }
 
 #[test]
-#[ignore = "e2e: requires the cached MongoDB 8.0 tarball; run with DBLOCAL_E2E_MONGODB=1 under flock"]
+#[ignore = "e2e: requires the cached MongoDB 8.0 tarball; run with LOCALITH_E2E_MONGODB=1 under flock"]
 fn mongodb_80_full_cycle() {
     require_e2e();
     let archive = cache_dir().join(ARCHIVE);
@@ -134,7 +134,7 @@ fn mongodb_80_full_cycle() {
 
     let port = 47190u16;
     let pw = "e2e-mongo-secret-password";
-    let init = dblocal_core::engine::InitContext {
+    let init = localith_core::engine::InitContext {
         instance_name: "mongo-e2e".into(),
         runtime_dir: rt.clone(),
         data_dir: data.clone(),
@@ -164,7 +164,7 @@ fn mongodb_80_full_cycle() {
     );
 
     // Start the real instance.
-    let ctx = dblocal_core::engine::RunContext {
+    let ctx = localith_core::engine::RunContext {
         instance_name: "mongo-e2e".into(),
         runtime_dir: rt.clone(),
         data_dir: data.clone(),
@@ -174,7 +174,7 @@ fn mongodb_80_full_cycle() {
         extra_port: None,
         superuser: "admin".into(),
         auth: AuthMode::Password,
-        credential: Some(dblocal_core::engine::Credential::new(
+        credential: Some(localith_core::engine::Credential::new(
             "admin",
             SecretString::from(pw),
         )),
@@ -189,13 +189,13 @@ fn mongodb_80_full_cycle() {
     // Wait for ready.
     let deadline = Instant::now() + Duration::from_secs(30);
     while Instant::now() < deadline {
-        match dblocal_core::engine::mongodb_probe_hello(port) {
-            Ok(dblocal_core::engine::Health::Ready) => break,
+        match localith_core::engine::mongodb_probe_hello(port) {
+            Ok(localith_core::engine::Health::Ready) => break,
             _ => thread::sleep(Duration::from_millis(250)),
         }
     }
-    match dblocal_core::engine::mongodb_probe_hello(port).expect("probe") {
-        dblocal_core::engine::Health::Ready => {}
+    match localith_core::engine::mongodb_probe_hello(port).expect("probe") {
+        localith_core::engine::Health::Ready => {}
         other => panic!(
             "mongod never became ready: {other:?}\n{}",
             read_log_tail(&logs.join("mongod.log"), 30)
@@ -211,7 +211,7 @@ fn mongodb_80_full_cycle() {
 
     // Unauthenticated listDatabases must be refused.
     {
-        let mut conn = dblocal_core::admin::mongo::MongoConnection::connect(
+        let mut conn = localith_core::admin::mongo::MongoConnection::connect(
             port,
             Duration::from_secs(5),
             Duration::from_secs(5),
@@ -235,7 +235,7 @@ fn mongodb_80_full_cycle() {
     let target = MongoTarget::new(port, "admin", SecretString::from(pw))
         .expect("target")
         .with_timeouts(Duration::from_secs(5), Duration::from_secs(10));
-    let admin = dblocal_core::admin::mongo::MongoAdmin::new(target);
+    let admin = localith_core::admin::mongo::MongoAdmin::new(target);
 
     let db = Identifier::new("appdb").unwrap();
     admin.create_database(&db).expect("create database");
@@ -267,7 +267,7 @@ fn mongodb_80_full_cycle() {
     // new password authenticates on a fresh connection and the old one does not.
     {
         let new_pw = "e2e-mongo-new-secret-password";
-        let mut conn = dblocal_core::admin::mongo::MongoConnection::connect(
+        let mut conn = localith_core::admin::mongo::MongoConnection::connect(
             port,
             Duration::from_secs(5),
             Duration::from_secs(5),
@@ -278,7 +278,7 @@ fn mongodb_80_full_cycle() {
             .expect("authenticate old");
         conn.command("admin", bson::doc! { "updateUser": "admin", "pwd": new_pw })
             .expect("updateUser pwd");
-        let mut next = dblocal_core::admin::mongo::MongoConnection::connect(
+        let mut next = localith_core::admin::mongo::MongoConnection::connect(
             port,
             Duration::from_secs(5),
             Duration::from_secs(5),

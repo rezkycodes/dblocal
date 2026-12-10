@@ -8,9 +8,9 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dblocal_core::engine::{EngineAdapter, MysqlAdapter};
-use dblocal_core::model::{AuthMode, Port};
-use dblocal_core::secret::SecretString;
+use localith_core::engine::{EngineAdapter, MysqlAdapter};
+use localith_core::model::{AuthMode, Port};
+use localith_core::secret::SecretString;
 
 pub(super) const MYSQL_ARCHIVE: &str = "mysql-8.4.11-linux-glibc2.28-x86_64-minimal.tar.xz";
 pub(super) const MYSQL_DIR: &str = "mysql-8.4.11-linux-glibc2.28-x86_64-minimal";
@@ -27,12 +27,12 @@ impl Drop for KillOnDrop {
 }
 
 pub(super) fn cache_dir() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/dblocal-dev")
+    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/localith-dev")
 }
 
 pub(super) fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E_MYSQL").ok().as_deref() != Some("1") {
-        panic!("set DBLOCAL_E2E_MYSQL=1 to run real MySQL e2e tests");
+    if std::env::var("LOCALITH_E2E_MYSQL").ok().as_deref() != Some("1") {
+        panic!("set LOCALITH_E2E_MYSQL=1 to run real MySQL e2e tests");
     }
 }
 
@@ -121,8 +121,8 @@ pub(super) fn init_ctx(
     port: u16,
     auth: AuthMode,
     password: Option<&str>,
-) -> dblocal_core::engine::InitContext {
-    dblocal_core::engine::InitContext {
+) -> localith_core::engine::InitContext {
+    localith_core::engine::InitContext {
         instance_name: "my-e2e".into(),
         runtime_dir: runtime.to_path_buf(),
         data_dir: data.to_path_buf(),
@@ -141,8 +141,8 @@ pub(super) fn run_ctx(
     port: u16,
     auth: AuthMode,
     password: Option<&str>,
-) -> dblocal_core::engine::RunContext {
-    dblocal_core::engine::RunContext {
+) -> localith_core::engine::RunContext {
+    localith_core::engine::RunContext {
         instance_name: "my-e2e".into(),
         runtime_dir: runtime.to_path_buf(),
         data_dir: data.to_path_buf(),
@@ -153,7 +153,7 @@ pub(super) fn run_ctx(
         superuser: "root".into(),
         auth,
         credential: password
-            .map(|p| dblocal_core::engine::Credential::new("root", SecretString::from(p))),
+            .map(|p| localith_core::engine::Credential::new("root", SecretString::from(p))),
     }
 }
 

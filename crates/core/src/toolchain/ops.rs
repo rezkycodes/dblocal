@@ -108,7 +108,7 @@ pub struct RemoveReport {
     pub shims_refreshed: bool,
 }
 
-/// The toolchain service over one DBLocal home.
+/// The toolchain service over one Localith home.
 pub struct ToolchainService {
     paths: ToolchainPaths,
     home: PathBuf,
@@ -148,8 +148,8 @@ impl ToolchainService {
     /// Builds the service from the shared home resolver.
     ///
     /// User shell startup files live under `$HOME` (`%USERPROFILE%` on Windows),
-    /// NOT inside `~/.dblocal` (`paths.root()`), so we resolve the user's home
-    /// directory separately from the DBLocal data root.
+    /// NOT inside `~/.localith` (`paths.root()`), so we resolve the user's home
+    /// directory separately from the Localith data root.
     pub fn from_paths(paths: &crate::paths::DblPaths) -> crate::Result<Self> {
         let home = user_home_dir().unwrap_or_else(|| {
             paths
@@ -450,7 +450,7 @@ impl ToolchainService {
         self.set_active(active.clone())?;
         let warning = if tool == ToolId::Composer && self.active(ToolId::Php).is_none() {
             Some(
-                "composer needs an active PHP; run `dblocal toolchain use php <version>`"
+                "composer needs an active PHP; run `localith toolchain use php <version>`"
                     .to_owned(),
             )
         } else {

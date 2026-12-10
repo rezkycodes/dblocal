@@ -9,21 +9,21 @@ use ksni::blocking::TrayMethods;
 use ksni::menu::{MenuItem, StandardItem};
 use std::sync::{Arc, Mutex};
 
-struct DblocalTray {
+struct LocalithTray {
     model: Arc<Mutex<TrayMenuModel>>,
     views: Arc<Mutex<Vec<InstanceView>>>,
     tx: flume::Sender<TrayAction>,
 }
 
-impl DblocalTray {
+impl LocalithTray {
     fn model_views(&self, _model: &TrayMenuModel) -> Vec<InstanceView> {
         self.views.lock().unwrap_or_else(|p| p.into_inner()).clone()
     }
 }
 
-impl Tray for DblocalTray {
+impl Tray for LocalithTray {
     fn id(&self) -> String {
-        "dblocal".to_owned()
+        "localith".to_owned()
     }
     fn title(&self) -> String {
         strings::APP_NAME.to_owned()
@@ -99,7 +99,7 @@ impl Tray for DblocalTray {
 }
 
 struct KsniBackend {
-    handle: ksni::blocking::Handle<DblocalTray>,
+    handle: ksni::blocking::Handle<LocalithTray>,
     available: bool,
     actions: flume::Receiver<TrayAction>,
 }
@@ -138,7 +138,7 @@ pub fn start() -> TrayStartup {
     let (tx, rx) = flume::unbounded();
     let model = Arc::new(Mutex::new(TrayMenuModel::from_views(&[])));
     let views = Arc::new(Mutex::new(Vec::new()));
-    let tray = DblocalTray {
+    let tray = LocalithTray {
         model,
         views,
         tx: tx.clone(),
@@ -167,9 +167,9 @@ mod glue_tests {
 
     use super::*;
 
-    fn tray_with(views: Vec<InstanceView>) -> (DblocalTray, flume::Receiver<TrayAction>) {
+    fn tray_with(views: Vec<InstanceView>) -> (LocalithTray, flume::Receiver<TrayAction>) {
         let (tx, rx) = flume::unbounded();
-        let tray = DblocalTray {
+        let tray = LocalithTray {
             model: Arc::new(Mutex::new(TrayMenuModel::from_views(&views))),
             views: Arc::new(Mutex::new(views)),
             tx,
@@ -178,7 +178,7 @@ mod glue_tests {
     }
 
     fn sample(status: InstanceStatus) -> InstanceView {
-        use dblocal_core::model::{
+        use localith_core::model::{
             AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, Port,
         };
         let spec = InstanceSpec::new(
@@ -189,7 +189,7 @@ mod glue_tests {
             AuthMode::Password,
         )
         .expect("spec");
-        let instance = dblocal_core::model::Instance::new(
+        let instance = localith_core::model::Instance::new(
             &spec,
             InstanceId::new(),
             status,
@@ -203,7 +203,7 @@ mod glue_tests {
     #[test]
     fn the_glue_reports_title_icon_and_tooltip() {
         let (tray, _rx) = tray_with(vec![sample(InstanceStatus::Running)]);
-        assert_eq!(tray.id(), "dblocal");
+        assert_eq!(tray.id(), "localith");
         assert_eq!(tray.title(), strings::APP_NAME);
         assert_eq!(tray.icon_name(), "");
         let pixmap = tray.icon_pixmap();

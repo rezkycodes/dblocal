@@ -1,4 +1,4 @@
-//! `dblocal update check|apply` (`F-PKG-05`).
+//! `localith update check|apply` (`F-PKG-05`).
 //!
 //! `check` queries GitHub Releases and prints the result (plain text or JSON),
 //! including the release page URL and why one-click update is unavailable when
@@ -6,10 +6,10 @@
 //!
 //! `apply` streams progress (`downloading`, `verifying`, `installing`,
 //! `ready to restart`) to stderr and refuses package-manager installs with
-//! `DBL-8008` and the matching asset/release hint.
+//! `LTH-8008` and the matching asset/release hint.
 
-use dblocal_core::service::ServiceEvent;
-use dblocal_core::update::UpdateProgress;
+use localith_core::service::ServiceEvent;
+use localith_core::update::UpdateProgress;
 
 use crate::cli::{EXIT_BAD_ARGS, EXIT_GENERAL, EXIT_OK, UpdateCommand};
 use crate::commands::Ctx;
@@ -55,7 +55,7 @@ fn apply(ctx: &mut Ctx<'_>, yes: bool) -> u8 {
         output::stderr_line(
             ctx.err,
             &messages::code_line(
-                dblocal_core::error::CODE_INVALID_INPUT,
+                localith_core::error::CODE_INVALID_INPUT,
                 messages::ERR_UPDATE_NEEDS_YES,
             ),
         );
@@ -67,7 +67,7 @@ fn apply(ctx: &mut Ctx<'_>, yes: bool) -> u8 {
         Ok(id) => id,
         Err(err) => {
             let code = output::report_facing(ctx.err, &err);
-            if err.code == dblocal_core::update::CODE_UPDATE_UNSUPPORTED_KIND {
+            if err.code == localith_core::update::CODE_UPDATE_UNSUPPORTED_KIND {
                 output::stderr_line(ctx.err, messages::MSG_UPDATE_PACKAGE_MANAGER);
             }
             return code;
@@ -84,7 +84,7 @@ fn apply(ctx: &mut Ctx<'_>, yes: bool) -> u8 {
                 Ok(()) => return EXIT_OK,
                 Err(err) => {
                     let code = output::report_facing(ctx.err, &err);
-                    if err.code == dblocal_core::update::CODE_UPDATE_UNSUPPORTED_KIND {
+                    if err.code == localith_core::update::CODE_UPDATE_UNSUPPORTED_KIND {
                         output::stderr_line(ctx.err, messages::MSG_UPDATE_PACKAGE_MANAGER);
                     }
                     return code;
@@ -96,7 +96,7 @@ fn apply(ctx: &mut Ctx<'_>, yes: bool) -> u8 {
                 output::stderr_line(
                     ctx.err,
                     &messages::code_line(
-                        dblocal_core::update::CODE_UPDATE_APPLY_FAILED,
+                        localith_core::update::CODE_UPDATE_APPLY_FAILED,
                         "Update event stream closed unexpectedly.",
                     ),
                 );

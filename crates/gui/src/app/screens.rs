@@ -18,8 +18,8 @@ mod overview;
 mod toolchain;
 mod toolchain_panels;
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::strings;
+use localith_core::model::InstanceStatus;
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::label::Label;
@@ -190,7 +190,7 @@ impl Workspace {
     /// Engine badge, name, status chip, subtitle and the header actions.
     fn render_header(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme().clone();
@@ -316,7 +316,7 @@ impl Workspace {
     /// one (the W2-B2 duplicate-node trap).
     fn render_open_in(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         slot: &'static str,
         theme: &Theme,
         cx: &mut Context<Self>,
@@ -358,7 +358,7 @@ impl Workspace {
                             entity.update(cx, |this, cx| {
                                 this.copy_uri(
                                     id.clone(),
-                                    dblocal_core::service::UriFormat::Uri,
+                                    localith_core::service::UriFormat::Uri,
                                     window,
                                     cx,
                                 );
@@ -445,7 +445,7 @@ impl Workspace {
     /// The active sub-tab's body.
     fn render_screen(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         inner: InnerTab,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {

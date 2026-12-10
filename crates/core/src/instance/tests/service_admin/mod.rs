@@ -202,7 +202,7 @@ impl UpdateFetcher for FixedFetcher {
 
 fn release_body(tag: &str) -> Vec<u8> {
     let ver = tag.strip_prefix('v').unwrap_or(tag);
-    let asset_name = format!("dblocal-{ver}-linux-x86_64.tar.gz");
+    let asset_name = format!("localith-{ver}-linux-x86_64.tar.gz");
     serde_json::json!([{
         "tag_name": tag,
         "draft": false,
@@ -210,7 +210,7 @@ fn release_body(tag: &str) -> Vec<u8> {
         "body": "notes",
         "assets": [
             {"name": asset_name,
-             "browser_download_url": format!("https://github.com/a/b/releases/download/{tag}/dblocal-{ver}-linux-x86_64.tar.gz"),
+             "browser_download_url": format!("https://github.com/a/b/releases/download/{tag}/localith-{ver}-linux-x86_64.tar.gz"),
              "size": 100},
             {"name": "checksums.txt",
              "browser_download_url": format!("https://github.com/a/b/releases/download/{tag}/checksums.txt"),
@@ -354,7 +354,7 @@ fn create_user_grants_and_returns_the_password_once() {
 
 #[test]
 fn create_user_reports_database_not_found_without_creating_a_role() {
-    // F2: a missing target database must be DBL-8105, not a connect failure, and
+    // F2: a missing target database must be LTH-8105, not a connect failure, and
     // no role may be created.
     let admin = Arc::new(FakeAdmin {
         database_missing: true,
@@ -440,7 +440,7 @@ fn reset_moves_the_credential_pointer_to_the_backend_that_stored_it() {
     // F1 (F-DBU-03 with a keychain that became unavailable): the pointer says
     // keychain, but the write falls back to the file, so after the reset the
     // pointer MUST say file. Otherwise the engine has the new password while
-    // DBLocal reads the old backend — an instance DBLocal can never log in to
+    // Localith reads the old backend — an instance Localith can never log in to
     // again.
     use crate::secrets::SecretBackend as _;
     let admin = Arc::new(FakeAdmin::default());
@@ -624,7 +624,7 @@ fn mysql_and_mariadb_route_to_the_executor() {
 #[test]
 fn a_no_password_postgres_instance_reports_its_own_error() {
     // F3: a PostgreSQL instance created with --no-password is a supported
-    // engine, so it must NOT say "engine not supported" (DBL-8111); it reports a
+    // engine, so it must NOT say "engine not supported" (LTH-8111); it reports a
     // distinct, actionable code that says the instance has no password.
     let admin = Arc::new(FakeAdmin::default());
     let h = Harness::with_options(EngineKey::Postgresql, {

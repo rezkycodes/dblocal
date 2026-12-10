@@ -7,7 +7,7 @@
 
 use super::spec;
 use super::*;
-use dblocal_core::model::{
+use localith_core::model::{
     AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,7 +22,7 @@ fn view(name: &str, engine: EngineKey, status: InstanceStatus) -> InstanceView {
         AuthMode::Password,
     )
     .expect("spec");
-    let instance = dblocal_core::model::Instance::new(
+    let instance = localith_core::model::Instance::new(
         &spec,
         InstanceId::new(),
         status,

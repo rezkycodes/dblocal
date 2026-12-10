@@ -1,12 +1,12 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::*;
-use dblocal_core::autostart::{AutostartResult, LoginItemStatus};
+use localith_core::autostart::{AutostartResult, LoginItemStatus};
 
 /// A login-item refresh stub that reports "nothing to do", so the pass tests
 /// never touch the host's real login item.
-fn no_refresh() -> AutostartResult<dblocal_core::autostart::UpgradeOutcome> {
-    Ok(dblocal_core::autostart::UpgradeOutcome::NotApplicable)
+fn no_refresh() -> AutostartResult<localith_core::autostart::UpgradeOutcome> {
+    Ok(localith_core::autostart::UpgradeOutcome::NotApplicable)
 }
 use std::path::PathBuf;
 
@@ -15,24 +15,24 @@ struct FakeBackend {
     enabled: bool,
     location: PathBuf,
     fail: bool,
-    refresh: dblocal_core::autostart::UpgradeOutcome,
+    refresh: localith_core::autostart::UpgradeOutcome,
 }
 
 impl FakeBackend {
     fn enabled() -> Self {
         Self {
             enabled: true,
-            location: PathBuf::from("/tmp/fake/dblocal.service"),
+            location: PathBuf::from("/tmp/fake/localith.service"),
             fail: false,
-            refresh: dblocal_core::autostart::UpgradeOutcome::UpToDate,
+            refresh: localith_core::autostart::UpgradeOutcome::UpToDate,
         }
     }
     fn disabled() -> Self {
         Self {
             enabled: false,
-            location: PathBuf::from("/tmp/fake/dblocal.service"),
+            location: PathBuf::from("/tmp/fake/localith.service"),
             fail: false,
-            refresh: dblocal_core::autostart::UpgradeOutcome::NotApplicable,
+            refresh: localith_core::autostart::UpgradeOutcome::NotApplicable,
         }
     }
     fn failing() -> Self {
@@ -40,10 +40,10 @@ impl FakeBackend {
             enabled: false,
             location: PathBuf::from("/tmp/fake"),
             fail: true,
-            refresh: dblocal_core::autostart::UpgradeOutcome::NotApplicable,
+            refresh: localith_core::autostart::UpgradeOutcome::NotApplicable,
         }
     }
-    fn with_refresh(mut self, refresh: dblocal_core::autostart::UpgradeOutcome) -> Self {
+    fn with_refresh(mut self, refresh: localith_core::autostart::UpgradeOutcome) -> Self {
         self.refresh = refresh;
         self
     }
@@ -71,7 +71,7 @@ impl AutostartBackend for FakeBackend {
     fn refresh_existing(
         &self,
         _item: &LoginItem,
-    ) -> AutostartResult<dblocal_core::autostart::UpgradeOutcome> {
+    ) -> AutostartResult<localith_core::autostart::UpgradeOutcome> {
         if self.fail {
             return Err(AutostartError::CommandFailed {
                 program: "systemctl",
@@ -99,7 +99,7 @@ fn status_enabled_prints_the_enabled_label_and_location() {
     assert_eq!(code, EXIT_OK);
     assert_eq!(out, format!("{}\n", crate::messages::AUTOSTART_ENABLED));
     assert!(err.contains(crate::messages::AUTOSTART_LOCATION));
-    assert!(err.contains("/tmp/fake/dblocal.service"));
+    assert!(err.contains("/tmp/fake/localith.service"));
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn status_json_is_one_line_with_enabled_and_location() {
         value["location"]
             .as_str()
             .expect("location")
-            .ends_with("dblocal.service")
+            .ends_with("localith.service")
     );
     assert!(
         err.is_empty(),
@@ -142,7 +142,7 @@ fn a_failing_backend_exits_one_with_the_code_on_stderr() {
     let (code, out, err) = run_with(&FakeBackend::failing(), "status", false);
     assert_eq!(code, EXIT_GENERAL);
     assert!(out.is_empty());
-    assert!(err.contains(dblocal_core::autostart::CODE_COMMAND_FAILED));
+    assert!(err.contains(localith_core::autostart::CODE_COMMAND_FAILED));
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn an_unknown_action_exits_two_and_names_it() {
 
 #[test]
 fn refresh_unit_reports_each_outcome_on_stdout() {
-    use dblocal_core::autostart::UpgradeOutcome;
+    use localith_core::autostart::UpgradeOutcome;
     for (outcome, expected) in [
         (
             UpgradeOutcome::Upgraded,
@@ -183,7 +183,7 @@ fn refresh_unit_reports_each_outcome_on_stdout() {
 
 #[test]
 fn refresh_unit_warns_on_stderr_for_an_unrecognised_unit() {
-    use dblocal_core::autostart::UpgradeOutcome;
+    use localith_core::autostart::UpgradeOutcome;
     let (code, out, err) = run_with(
         &FakeBackend::enabled().with_refresh(UpgradeOutcome::Unrecognised),
         "refresh-unit",
@@ -199,7 +199,7 @@ fn refresh_unit_warns_on_stderr_for_an_unrecognised_unit() {
 
 #[test]
 fn refresh_unit_json_is_one_line_and_quiet_on_stderr() {
-    use dblocal_core::autostart::UpgradeOutcome;
+    use localith_core::autostart::UpgradeOutcome;
     let (code, out, err) = run_with(
         &FakeBackend::enabled().with_refresh(UpgradeOutcome::Unrecognised),
         "refresh-unit",
@@ -216,7 +216,7 @@ fn a_failing_refresh_exits_one_with_the_code() {
     let (code, out, err) = run_with(&FakeBackend::failing(), "refresh-unit", false);
     assert_eq!(code, EXIT_GENERAL);
     assert!(out.is_empty());
-    assert!(err.contains(dblocal_core::autostart::CODE_COMMAND_FAILED));
+    assert!(err.contains(localith_core::autostart::CODE_COMMAND_FAILED));
 }
 
 #[test]
@@ -231,9 +231,9 @@ fn current_os_is_known() {
     let os = current_os();
     assert!(matches!(
         os,
-        dblocal_core::platform::Os::Linux
-            | dblocal_core::platform::Os::Macos
-            | dblocal_core::platform::Os::Windows
+        localith_core::platform::Os::Linux
+            | localith_core::platform::Os::Macos
+            | localith_core::platform::Os::Windows
     ));
 }
 
@@ -282,11 +282,11 @@ fn a_headless_error_is_printed_and_exits_one() {
     let code = run_login_mode_with(
         &mut err,
         false,
-        &|_: &mut dyn Write| Err("DBL-8500 not supported".to_owned()),
+        &|_: &mut dyn Write| Err("LTH-8500 not supported".to_owned()),
         &|| EXIT_OK,
     );
     assert_eq!(code, EXIT_GENERAL);
-    assert!(String::from_utf8_lossy(&err).contains("DBL-8500"));
+    assert!(String::from_utf8_lossy(&err).contains("LTH-8500"));
 }
 
 #[test]
@@ -297,11 +297,11 @@ fn a_pass_with_a_started_instance_exits_zero_and_names_it() {
     // only pins that per-instance lines are written and the exit code is one
     // of the two documented values — never a silent early return.
     let home = tempfile::tempdir().expect("tempdir");
-    let paths = dblocal_core::paths::DblPaths::with_root(home.path());
-    let service: Arc<dyn dblocal_core::service::DblService> = Arc::new(
-        dblocal_core::service::LocalService::new(
+    let paths = localith_core::paths::DblPaths::with_root(home.path());
+    let service: Arc<dyn localith_core::service::DblService> = Arc::new(
+        localith_core::service::LocalService::new(
             paths,
-            dblocal_core::service::ServiceOptions::default(),
+            localith_core::service::ServiceOptions::default(),
         )
         .expect("service"),
     );
@@ -318,16 +318,16 @@ fn a_pass_with_a_started_instance_exits_zero_and_names_it() {
 #[test]
 fn the_login_pass_reports_an_upgraded_login_item() {
     let home = tempfile::tempdir().expect("tempdir");
-    let paths = dblocal_core::paths::DblPaths::with_root(home.path());
-    let service: Arc<dyn dblocal_core::service::DblService> = Arc::new(
-        dblocal_core::service::LocalService::new(
+    let paths = localith_core::paths::DblPaths::with_root(home.path());
+    let service: Arc<dyn localith_core::service::DblService> = Arc::new(
+        localith_core::service::LocalService::new(
             paths,
-            dblocal_core::service::ServiceOptions::default(),
+            localith_core::service::ServiceOptions::default(),
         )
         .expect("service"),
     );
     let mut err: Vec<u8> = Vec::new();
-    let upgraded = || Ok(dblocal_core::autostart::UpgradeOutcome::Upgraded);
+    let upgraded = || Ok(localith_core::autostart::UpgradeOutcome::Upgraded);
     let code = report_pass_with(&service, &mut err, &upgraded).expect("pass");
     assert_eq!(code, EXIT_OK);
     assert!(
@@ -340,17 +340,17 @@ fn the_login_pass_reports_an_upgraded_login_item() {
 fn the_login_pass_still_runs_when_the_refresh_fails() {
     // A refresh failure is logged, never fatal: the instance pass must run.
     let home = tempfile::tempdir().expect("tempdir");
-    let paths = dblocal_core::paths::DblPaths::with_root(home.path());
-    let service: Arc<dyn dblocal_core::service::DblService> = Arc::new(
-        dblocal_core::service::LocalService::new(
+    let paths = localith_core::paths::DblPaths::with_root(home.path());
+    let service: Arc<dyn localith_core::service::DblService> = Arc::new(
+        localith_core::service::LocalService::new(
             paths,
-            dblocal_core::service::ServiceOptions::default(),
+            localith_core::service::ServiceOptions::default(),
         )
         .expect("service"),
     );
     let mut err: Vec<u8> = Vec::new();
     let failing = || {
-        Err(dblocal_core::autostart::AutostartError::CommandFailed {
+        Err(localith_core::autostart::AutostartError::CommandFailed {
             program: "systemctl",
             detail: "no bus".to_owned(),
         })
@@ -367,11 +367,11 @@ fn the_login_pass_still_runs_when_the_refresh_fails() {
 #[test]
 fn an_empty_pass_exits_zero_with_the_no_instances_message() {
     let home = tempfile::tempdir().expect("tempdir");
-    let paths = dblocal_core::paths::DblPaths::with_root(home.path());
-    let service: Arc<dyn dblocal_core::service::DblService> = Arc::new(
-        dblocal_core::service::LocalService::new(
+    let paths = localith_core::paths::DblPaths::with_root(home.path());
+    let service: Arc<dyn localith_core::service::DblService> = Arc::new(
+        localith_core::service::LocalService::new(
             paths,
-            dblocal_core::service::ServiceOptions::default(),
+            localith_core::service::ServiceOptions::default(),
         )
         .expect("service"),
     );
@@ -406,11 +406,11 @@ fn status_through_the_real_host_backend_is_read_only_and_returns_a_status() {
 #[test]
 fn a_pass_over_a_temp_service_writes_a_presentation_message() {
     let home = tempfile::tempdir().expect("tempdir");
-    let paths = dblocal_core::paths::DblPaths::with_root(home.path());
-    let service: Arc<dyn dblocal_core::service::DblService> = Arc::new(
-        dblocal_core::service::LocalService::new(
+    let paths = localith_core::paths::DblPaths::with_root(home.path());
+    let service: Arc<dyn localith_core::service::DblService> = Arc::new(
+        localith_core::service::LocalService::new(
             paths,
-            dblocal_core::service::ServiceOptions::default(),
+            localith_core::service::ServiceOptions::default(),
         )
         .expect("service"),
     );
@@ -426,7 +426,7 @@ fn a_pass_over_a_temp_service_writes_a_presentation_message() {
 #[test]
 fn build_service_for_paths_opens_over_a_temp_root() {
     let home = tempfile::tempdir().expect("tempdir");
-    let paths = dblocal_core::paths::DblPaths::with_root(home.path());
+    let paths = localith_core::paths::DblPaths::with_root(home.path());
     let service = build_service_for_paths(paths).expect("service over a temp root");
     assert!(service.list_instances().is_ok());
 }
@@ -435,9 +435,9 @@ fn build_service_for_paths_opens_over_a_temp_root() {
 fn appimage_path_wins_when_it_exists() {
     // D5: a real AppImage file is preferred over the transient mount path.
     let dir = tempfile::tempdir().expect("tempdir");
-    let appimage = dir.path().join("DBLocal.AppImage");
+    let appimage = dir.path().join("Localith.AppImage");
     std::fs::write(&appimage, b"x").expect("appimage file");
-    let mount = std::path::PathBuf::from("/tmp/.mount_abc/usr/bin/dblocal");
+    let mount = std::path::PathBuf::from("/tmp/.mount_abc/usr/bin/localith");
     let resolved = resolve_login_exe_from(Some(appimage.as_os_str()), Some(mount)).expect("ok");
     assert_eq!(resolved, appimage);
 }
@@ -445,7 +445,7 @@ fn appimage_path_wins_when_it_exists() {
 #[test]
 fn current_exe_is_used_without_an_appimage() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let exe = dir.path().join("dblocal");
+    let exe = dir.path().join("localith");
     let resolved = resolve_login_exe_from(None, Some(exe.clone())).expect("ok");
     assert_eq!(resolved, exe);
 }
@@ -453,7 +453,7 @@ fn current_exe_is_used_without_an_appimage() {
 #[test]
 fn an_appimage_path_that_does_not_exist_falls_back_to_current_exe() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let exe = dir.path().join("dblocal");
+    let exe = dir.path().join("localith");
     let missing = dir.path().join("gone.AppImage");
     let resolved =
         resolve_login_exe_from(Some(missing.as_os_str()), Some(exe.clone())).expect("ok");
@@ -463,14 +463,14 @@ fn an_appimage_path_that_does_not_exist_falls_back_to_current_exe() {
 #[test]
 fn no_appimage_and_no_current_exe_is_an_invalid_exe_error() {
     let err = resolve_login_exe_from(None, None).expect_err("must fail");
-    assert_eq!(err.code(), dblocal_core::autostart::CODE_INVALID_EXE);
+    assert_eq!(err.code(), localith_core::autostart::CODE_INVALID_EXE);
 }
 
 #[test]
 fn a_relative_appimage_is_ignored() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let exe = dir.path().join("dblocal");
-    let relative = std::ffi::OsStr::new("DBLocal.AppImage");
+    let exe = dir.path().join("localith");
+    let relative = std::ffi::OsStr::new("Localith.AppImage");
     let resolved = resolve_login_exe_from(Some(relative), Some(exe.clone())).expect("ok");
     assert_eq!(resolved, exe);
 }
@@ -481,12 +481,12 @@ fn a_relative_appimage_is_ignored() {
 // always `EXIT_OK` stayed green: no test drove a *failing* pass through
 // `report_pass`, only through the pure plan/summary helpers. This test does.
 
-use dblocal_core::model::{
+use localith_core::model::{
     ArchivedData, AuthMode, DeleteMode, EngineKey, Instance, InstanceId, InstanceName,
     InstanceSpec, InstanceStatus, Port, Runtime,
 };
-use dblocal_core::secret::SecretString;
-use dblocal_core::service::{
+use localith_core::secret::SecretString;
+use localith_core::service::{
     CatalogView, DblService, InstanceView, OperationId, ServiceEvent, UriFormat,
 };
 
@@ -525,7 +525,7 @@ impl TwoFlaggedService {
 }
 
 impl DblService for TwoFlaggedService {
-    fn list_instances(&self) -> dblocal_core::Result<Vec<InstanceView>> {
+    fn list_instances(&self) -> localith_core::Result<Vec<InstanceView>> {
         // The first read is `flagged_targets`' source (both stopped); every
         // later read is a wait poll, where `ok` is running and `blocked` is
         // failed with the port diagnosis.
@@ -537,10 +537,10 @@ impl DblService for TwoFlaggedService {
             ])
         } else {
             let mut blocked = self.view(&self.blocked_id, "auto-blocked", InstanceStatus::Failed);
-            blocked.failure = Some(dblocal_core::service::FailureInfo {
-                code: "DBL-1005".to_owned(),
+            blocked.failure = Some(localith_core::service::FailureInfo {
+                code: "LTH-1005".to_owned(),
                 message: "That port is already used by another process.".to_owned(),
-                diagnosis: dblocal_core::model::StartFailure::PortInUse,
+                diagnosis: localith_core::model::StartFailure::PortInUse,
                 log_tail: Vec::new(),
                 restore_available: false,
             });
@@ -551,77 +551,77 @@ impl DblService for TwoFlaggedService {
         }
     }
 
-    fn catalog(&self) -> dblocal_core::Result<CatalogView> {
+    fn catalog(&self) -> localith_core::Result<CatalogView> {
         Ok(CatalogView {
-            status: dblocal_core::model::CatalogStatus::Fresh,
+            status: localith_core::model::CatalogStatus::Fresh,
             banner: None,
             engines: Vec::new(),
         })
     }
-    fn refresh_catalog(&self, _force: bool) -> dblocal_core::Result<OperationId> {
-        Err(dblocal_core::DblError::NotImplemented("test double".into()))
+    fn refresh_catalog(&self, _force: bool) -> localith_core::Result<OperationId> {
+        Err(localith_core::DblError::NotImplemented("test double".into()))
     }
-    fn validate_spec(&self, _spec: &InstanceSpec) -> dblocal_core::Result<()> {
+    fn validate_spec(&self, _spec: &InstanceSpec) -> localith_core::Result<()> {
         Ok(())
     }
-    fn suggest_port(&self, _engine: EngineKey) -> dblocal_core::Result<Port> {
-        Err(dblocal_core::DblError::NotImplemented("test double".into()))
+    fn suggest_port(&self, _engine: EngineKey) -> localith_core::Result<Port> {
+        Err(localith_core::DblError::NotImplemented("test double".into()))
     }
-    fn create_instance(&self, _spec: InstanceSpec) -> dblocal_core::Result<OperationId> {
-        Err(dblocal_core::DblError::NotImplemented("test double".into()))
+    fn create_instance(&self, _spec: InstanceSpec) -> localith_core::Result<OperationId> {
+        Err(localith_core::DblError::NotImplemented("test double".into()))
     }
-    fn start_instance(&self, id: &InstanceId) -> dblocal_core::Result<OperationId> {
+    fn start_instance(&self, id: &InstanceId) -> localith_core::Result<OperationId> {
         if id == &self.blocked_id {
-            Err(dblocal_core::DblError::PortInUse { port: 5432 })
+            Err(localith_core::DblError::PortInUse { port: 5432 })
         } else {
             Ok(OperationId::new("op-start"))
         }
     }
-    fn stop_instance(&self, _id: &InstanceId) -> dblocal_core::Result<OperationId> {
-        Err(dblocal_core::DblError::NotImplemented("test double".into()))
+    fn stop_instance(&self, _id: &InstanceId) -> localith_core::Result<OperationId> {
+        Err(localith_core::DblError::NotImplemented("test double".into()))
     }
     fn delete_instance(
         &self,
         _id: &InstanceId,
         _mode: DeleteMode,
-    ) -> dblocal_core::Result<OperationId> {
-        Err(dblocal_core::DblError::NotImplemented("test double".into()))
+    ) -> localith_core::Result<OperationId> {
+        Err(localith_core::DblError::NotImplemented("test double".into()))
     }
-    fn change_port(&self, _id: &InstanceId, _port: Port) -> dblocal_core::Result<()> {
-        Err(dblocal_core::DblError::NotImplemented("test double".into()))
+    fn change_port(&self, _id: &InstanceId, _port: Port) -> localith_core::Result<()> {
+        Err(localith_core::DblError::NotImplemented("test double".into()))
     }
-    fn data_size(&self, _id: &InstanceId) -> dblocal_core::Result<u64> {
+    fn data_size(&self, _id: &InstanceId) -> localith_core::Result<u64> {
         Ok(0)
     }
-    fn set_autostart(&self, _id: &InstanceId, _enabled: bool) -> dblocal_core::Result<()> {
+    fn set_autostart(&self, _id: &InstanceId, _enabled: bool) -> localith_core::Result<()> {
         Ok(())
     }
-    fn cancel_operation(&self, _id: &OperationId) -> dblocal_core::Result<()> {
+    fn cancel_operation(&self, _id: &OperationId) -> localith_core::Result<()> {
         Ok(())
     }
     fn connection_uri(
         &self,
         _id: &InstanceId,
         _format: UriFormat,
-    ) -> dblocal_core::Result<SecretString> {
-        Err(dblocal_core::DblError::NotImplemented("test double".into()))
+    ) -> localith_core::Result<SecretString> {
+        Err(localith_core::DblError::NotImplemented("test double".into()))
     }
-    fn tail_logs(&self, _id: &InstanceId, _lines: usize) -> dblocal_core::Result<Vec<String>> {
+    fn tail_logs(&self, _id: &InstanceId, _lines: usize) -> localith_core::Result<Vec<String>> {
         Ok(Vec::new())
     }
-    fn watch_logs(&self, _id: &InstanceId, _enabled: bool) -> dblocal_core::Result<()> {
+    fn watch_logs(&self, _id: &InstanceId, _enabled: bool) -> localith_core::Result<()> {
         Ok(())
     }
-    fn list_runtimes(&self) -> dblocal_core::Result<Vec<Runtime>> {
+    fn list_runtimes(&self) -> localith_core::Result<Vec<Runtime>> {
         Ok(Vec::new())
     }
-    fn remove_runtime(&self, _runtime: &str) -> dblocal_core::Result<()> {
+    fn remove_runtime(&self, _runtime: &str) -> localith_core::Result<()> {
         Ok(())
     }
-    fn list_archives(&self) -> dblocal_core::Result<Vec<ArchivedData>> {
+    fn list_archives(&self) -> localith_core::Result<Vec<ArchivedData>> {
         Ok(Vec::new())
     }
-    fn purge_archive(&self, _archive: &str) -> dblocal_core::Result<()> {
+    fn purge_archive(&self, _archive: &str) -> localith_core::Result<()> {
         Ok(())
     }
     fn subscribe(&self) -> tokio::sync::broadcast::Receiver<ServiceEvent> {
@@ -643,13 +643,13 @@ fn report_pass_exits_non_zero_when_one_flagged_start_fails() {
     );
     // One line per instance, and the failure carries its DBL code.
     assert!(
-        text.contains(&dblocal_core::autostart::messages::outcome_started(
+        text.contains(&localith_core::autostart::messages::outcome_started(
             "auto-ok"
         )),
         "the started instance must be named: {text:?}"
     );
     assert!(
-        text.contains("auto-blocked") && text.contains("DBL-1005"),
+        text.contains("auto-blocked") && text.contains("LTH-1005"),
         "the failed instance must be named with its code: {text:?}"
     );
 }
@@ -660,7 +660,7 @@ fn report_pass_exits_zero_when_every_flagged_start_succeeds() {
     // and its row is running on the wait read, so the pass is all-ok.
     struct AllOk(TwoFlaggedService);
     impl DblService for AllOk {
-        fn list_instances(&self) -> dblocal_core::Result<Vec<InstanceView>> {
+        fn list_instances(&self) -> localith_core::Result<Vec<InstanceView>> {
             let s = &self.0;
             let n = s.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let _ = n;
@@ -669,69 +669,69 @@ fn report_pass_exits_zero_when_every_flagged_start_succeeds() {
                 s.view(&s.blocked_id, "auto-blocked", InstanceStatus::Running),
             ])
         }
-        fn catalog(&self) -> dblocal_core::Result<CatalogView> {
+        fn catalog(&self) -> localith_core::Result<CatalogView> {
             self.0.catalog()
         }
-        fn refresh_catalog(&self, f: bool) -> dblocal_core::Result<OperationId> {
+        fn refresh_catalog(&self, f: bool) -> localith_core::Result<OperationId> {
             self.0.refresh_catalog(f)
         }
-        fn validate_spec(&self, spec: &InstanceSpec) -> dblocal_core::Result<()> {
+        fn validate_spec(&self, spec: &InstanceSpec) -> localith_core::Result<()> {
             self.0.validate_spec(spec)
         }
-        fn suggest_port(&self, e: EngineKey) -> dblocal_core::Result<Port> {
+        fn suggest_port(&self, e: EngineKey) -> localith_core::Result<Port> {
             self.0.suggest_port(e)
         }
-        fn create_instance(&self, spec: InstanceSpec) -> dblocal_core::Result<OperationId> {
+        fn create_instance(&self, spec: InstanceSpec) -> localith_core::Result<OperationId> {
             self.0.create_instance(spec)
         }
-        fn start_instance(&self, _id: &InstanceId) -> dblocal_core::Result<OperationId> {
+        fn start_instance(&self, _id: &InstanceId) -> localith_core::Result<OperationId> {
             Ok(OperationId::new("op-start"))
         }
-        fn stop_instance(&self, id: &InstanceId) -> dblocal_core::Result<OperationId> {
+        fn stop_instance(&self, id: &InstanceId) -> localith_core::Result<OperationId> {
             self.0.stop_instance(id)
         }
         fn delete_instance(
             &self,
             id: &InstanceId,
             m: DeleteMode,
-        ) -> dblocal_core::Result<OperationId> {
+        ) -> localith_core::Result<OperationId> {
             self.0.delete_instance(id, m)
         }
-        fn change_port(&self, id: &InstanceId, p: Port) -> dblocal_core::Result<()> {
+        fn change_port(&self, id: &InstanceId, p: Port) -> localith_core::Result<()> {
             self.0.change_port(id, p)
         }
-        fn data_size(&self, id: &InstanceId) -> dblocal_core::Result<u64> {
+        fn data_size(&self, id: &InstanceId) -> localith_core::Result<u64> {
             self.0.data_size(id)
         }
-        fn set_autostart(&self, id: &InstanceId, e: bool) -> dblocal_core::Result<()> {
+        fn set_autostart(&self, id: &InstanceId, e: bool) -> localith_core::Result<()> {
             self.0.set_autostart(id, e)
         }
-        fn cancel_operation(&self, id: &OperationId) -> dblocal_core::Result<()> {
+        fn cancel_operation(&self, id: &OperationId) -> localith_core::Result<()> {
             self.0.cancel_operation(id)
         }
         fn connection_uri(
             &self,
             id: &InstanceId,
             f: UriFormat,
-        ) -> dblocal_core::Result<SecretString> {
+        ) -> localith_core::Result<SecretString> {
             self.0.connection_uri(id, f)
         }
-        fn tail_logs(&self, id: &InstanceId, n: usize) -> dblocal_core::Result<Vec<String>> {
+        fn tail_logs(&self, id: &InstanceId, n: usize) -> localith_core::Result<Vec<String>> {
             self.0.tail_logs(id, n)
         }
-        fn watch_logs(&self, id: &InstanceId, e: bool) -> dblocal_core::Result<()> {
+        fn watch_logs(&self, id: &InstanceId, e: bool) -> localith_core::Result<()> {
             self.0.watch_logs(id, e)
         }
-        fn list_runtimes(&self) -> dblocal_core::Result<Vec<Runtime>> {
+        fn list_runtimes(&self) -> localith_core::Result<Vec<Runtime>> {
             self.0.list_runtimes()
         }
-        fn remove_runtime(&self, r: &str) -> dblocal_core::Result<()> {
+        fn remove_runtime(&self, r: &str) -> localith_core::Result<()> {
             self.0.remove_runtime(r)
         }
-        fn list_archives(&self) -> dblocal_core::Result<Vec<ArchivedData>> {
+        fn list_archives(&self) -> localith_core::Result<Vec<ArchivedData>> {
             self.0.list_archives()
         }
-        fn purge_archive(&self, a: &str) -> dblocal_core::Result<()> {
+        fn purge_archive(&self, a: &str) -> localith_core::Result<()> {
             self.0.purge_archive(a)
         }
         fn subscribe(&self) -> tokio::sync::broadcast::Receiver<ServiceEvent> {

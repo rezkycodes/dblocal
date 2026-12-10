@@ -1,11 +1,11 @@
 //! Backups of a config file and the "last successful start" marker
 //! (`F-CFG-01` AC3).
 //!
-//! Layout under the DBLocal home:
+//! Layout under the Localith home:
 //!
 //! ```text
-//! <home>/dblocal-backups/<instance>/<file>.<unix-ts>.bak   (0600)
-//! <home>/dblocal-backups/<instance>/<file>.last-good        (hash of the file
+//! <home>/localith-backups/<instance>/<file>.<unix-ts>.bak   (0600)
+//! <home>/localith-backups/<instance>/<file>.last-good        (hash of the file
 //!                                                          at last Running)
 //! ```
 //!
@@ -34,7 +34,7 @@ pub struct BackupInfo {
     pub path: PathBuf,
 }
 
-/// Backups for one instance, rooted at `<home>/dblocal-backups/<instance>`.
+/// Backups for one instance, rooted at `<home>/localith-backups/<instance>`.
 #[derive(Debug, Clone)]
 pub struct BackupStore {
     dir: PathBuf,

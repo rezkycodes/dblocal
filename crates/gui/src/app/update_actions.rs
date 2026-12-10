@@ -8,7 +8,7 @@
 //! The title-bar icon and the update dialog both funnel through here, so a
 //! second press while one update runs is a no-op and can never start a second.
 
-use dblocal_core::strings;
+use localith_core::strings;
 use gpui_kit::{Context, Window};
 
 use super::Workspace;
@@ -31,7 +31,7 @@ impl Workspace {
         }
         self.check_update_bg(cx);
         let interval =
-            std::time::Duration::from_secs(dblocal_core::consts::UPDATE_CHECK_INTERVAL_SECS);
+            std::time::Duration::from_secs(localith_core::consts::UPDATE_CHECK_INTERVAL_SECS);
         self._update_check_task = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(interval).await;
@@ -324,10 +324,10 @@ impl Workspace {
             .release_url()
             .map(str::to_owned)
             .unwrap_or_else(|| self.update.releases_page());
-        let launcher: std::sync::Arc<dyn dblocal_core::config::OpenLauncher> =
-            std::sync::Arc::new(dblocal_core::config::SystemOpenLauncher);
+        let launcher: std::sync::Arc<dyn localith_core::config::OpenLauncher> =
+            std::sync::Arc::new(localith_core::config::SystemOpenLauncher);
         self.bg(cx, move || {
-            let command = dblocal_core::config::OpenCommand {
+            let command = localith_core::config::OpenCommand {
                 program: release_page_program(),
                 args: release_page_args(&url),
             };
@@ -396,21 +396,21 @@ impl Workspace {
 
 /// The programme that opens a URL in the OS default browser.
 fn release_page_program() -> std::path::PathBuf {
-    match dblocal_core::platform::Os::current() {
-        dblocal_core::platform::Os::Macos => std::path::PathBuf::from("open"),
-        dblocal_core::platform::Os::Windows => std::path::PathBuf::from("rundll32.exe"),
+    match localith_core::platform::Os::current() {
+        localith_core::platform::Os::Macos => std::path::PathBuf::from("open"),
+        localith_core::platform::Os::Windows => std::path::PathBuf::from("rundll32.exe"),
         _ => std::path::PathBuf::from("xdg-open"),
     }
 }
 
 /// The argv that opens `url`, one URL per element (never a shell string).
 fn release_page_args(url: &str) -> Vec<String> {
-    release_page_args_for(dblocal_core::platform::Os::current(), url)
+    release_page_args_for(localith_core::platform::Os::current(), url)
 }
 
-fn release_page_args_for(os: dblocal_core::platform::Os, url: &str) -> Vec<String> {
+fn release_page_args_for(os: localith_core::platform::Os, url: &str) -> Vec<String> {
     match os {
-        dblocal_core::platform::Os::Windows => {
+        localith_core::platform::Os::Windows => {
             vec!["url.dll,FileProtocolHandler".to_owned(), url.to_owned()]
         }
         _ => vec![url.to_owned()],
@@ -420,13 +420,13 @@ fn release_page_args_for(os: dblocal_core::platform::Os, url: &str) -> Vec<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dblocal_core::platform::Os;
+    use localith_core::platform::Os;
 
     /// The release page always goes to the browser as exactly one argument, so
     /// a URL cannot become a second argv element.
     #[test]
     fn the_release_page_argv_keeps_the_url_whole() {
-        let url = "https://github.com/rezkycodes/dblocal/releases/tag/v0.9.0";
+        let url = "https://github.com/rezkycodes/localith/releases/tag/v0.9.0";
         assert_eq!(release_page_args_for(Os::Linux, url), vec![url.to_owned()]);
         assert_eq!(release_page_args_for(Os::Macos, url), vec![url.to_owned()]);
         assert_eq!(

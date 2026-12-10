@@ -2,9 +2,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use dblocal_core::engine::{Credential, uri as core_uri};
-use dblocal_core::model::EngineKey;
-use dblocal_core::secret::SecretString;
+use localith_core::engine::{Credential, uri as core_uri};
+use localith_core::model::EngineKey;
+use localith_core::secret::SecretString;
 
 use crate::app::{ShellState, Tabs, UriView};
 use crate::format;
@@ -37,7 +37,7 @@ fn real_service_uri_never_reaches_the_card_before_show() {
 
         // Exactly what `Workspace::open_tab` stores after `LocalService::connection_uri`.
         let mut state = ShellState::default();
-        let id = dblocal_core::model::InstanceId::new();
+        let id = localith_core::model::InstanceId::new();
         state.set_uri(&id, &uri);
 
         let view = state.uri(&id).expect("uri view");
@@ -77,13 +77,13 @@ fn every_label_the_card_builds_is_masked_before_show() {
     let credential = Credential::new("postgres", SecretString::new(RAW));
     let uri = core_uri::build_uri(engine, engine.canonical_port(), &credential);
     let mut state = ShellState::default();
-    let id = dblocal_core::model::InstanceId::new();
+    let id = localith_core::model::InstanceId::new();
     state.set_uri(&id, &uri);
     let view = state.uri(&id).expect("uri view");
     let labels = [
         view.text().to_owned(),
         format::format_bytes(1234),
-        format::status_label(dblocal_core::model::InstanceStatus::Running).to_owned(),
+        format::status_label(localith_core::model::InstanceStatus::Running).to_owned(),
     ];
     for label in labels {
         assert!(!label.contains(RAW), "a Label leaked the secret: {label}");

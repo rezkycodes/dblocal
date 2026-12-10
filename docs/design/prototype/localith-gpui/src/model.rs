@@ -1,7 +1,7 @@
-//! The DBLocal domain model (UI side).
+//! The Localith domain model (UI side).
 //!
 //! This prototype uses in-memory sample data. In the real implementation, the structs
-//! here are read from the `dblocal-core` crate (SQLite state.db + EngineAdapter) — the UI does not
+//! here are read from the `localith-core` crate (SQLite state.db + EngineAdapter) — the UI does not
 //! know engine process details (architecture rule #1 in the PRD).
 
 use gpui_kit::{Rgba, SharedString};
@@ -230,7 +230,7 @@ impl Instance {
     }
 
     pub fn data_dir(&self) -> String {
-        format!("~/.dblocal/instances/{}/data", self.name)
+        format!("~/.localith/instances/{}/data", self.name)
     }
 }
 
@@ -264,7 +264,7 @@ pub fn demo_instances() -> Vec<Instance> {
         LogLine::new("22:39:12.031", LogLevel::Dbl, "start requested by GUI"),
         LogLine::new("22:39:12.033", LogLevel::Dbl, "bind test 127.0.0.1:5434 … EADDRINUSE"),
         LogLine::new("22:39:12.034", LogLevel::Dbl, "bind test [::1]:5434 … EADDRINUSE"),
-        LogLine::new("22:39:12.034", LogLevel::Error, "port 5434 is used by another process; the engine was not started (DBL-1302)"),
+        LogLine::new("22:39:12.034", LogLevel::Error, "port 5434 is used by another process; the engine was not started (LTH-1302)"),
         LogLine::new("22:39:12.035", LogLevel::Dbl, "status: starting → failed"),
     ];
     let pg_dbs = vec![

@@ -232,7 +232,7 @@ fn a_frozen_owner_is_reported_after_the_bound_the_message_names() {
     // The reported wait must match the wait that really happens. Bind the channel
     // but never serve it (a frozen owner): the connect succeeds and no reply ever
     // comes, so the client gives up on its own bound. The error's `waited_ms` must
-    // equal the elapsed time within a small tolerance, or the DBL-8703 message
+    // equal the elapsed time within a small tolerance, or the LTH-8703 message
     // lies about how long it waited.
     let (_home, dir) = ipc_dir();
     let AppGuardOutcome::Primary(_guard) = acquire_app_guard_at(&dir, false) else {
@@ -257,9 +257,9 @@ fn a_frozen_owner_is_reported_after_the_bound_the_message_names() {
 
 #[test]
 fn home_key_is_stable_and_home_specific() {
-    let a = crate::single_instance::home_key(Path::new("/home/x/.dblocal"));
-    let b = crate::single_instance::home_key(Path::new("/home/x/.dblocal"));
-    let c = crate::single_instance::home_key(Path::new("/home/y/.dblocal"));
+    let a = crate::single_instance::home_key(Path::new("/home/x/.localith"));
+    let b = crate::single_instance::home_key(Path::new("/home/x/.localith"));
+    let c = crate::single_instance::home_key(Path::new("/home/y/.localith"));
     assert_eq!(a, b);
     assert_ne!(a, c);
     assert!(a.chars().all(|ch| ch.is_ascii_hexdigit()));

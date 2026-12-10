@@ -4,16 +4,16 @@
 //! a config read touches the file and a apply/restore takes the per-instance
 //! guard, so none of them may run on the GPUI thread. A failure lands on the UI
 //! thread as a typed error the card renders; nothing panics and nothing is only a
-//! toast (`DBL-8603`, `DBL-8604`, `DBL-8607`, `DBL-8608`).
+//! toast (`LTH-8603`, `LTH-8604`, `LTH-8607`, `LTH-8608`).
 //!
 //! A restart after an apply is the documented pair (`stop_instance` then
 //! `start_instance`), not a new service call (`F-CFG-01` AC2): the apply only
 //! schedules it, and the start runs when the stop's `OperationFinished` arrives,
 //! because starting a `Stopping` instance would be refused.
 
-use dblocal_core::model::InstanceId;
-use dblocal_core::service::UserFacingError;
-use dblocal_core::strings;
+use localith_core::model::InstanceId;
+use localith_core::service::UserFacingError;
+use localith_core::strings;
 use gpui_kit::component::input::InputState;
 use gpui_kit::{AppContext as _, Context, Entity, SharedString, Window};
 
@@ -65,7 +65,7 @@ impl Workspace {
     }
 
     /// Reads the tab on entry: every time, so an edit by the CLI, a second
-    /// DBLocal or the external editor is seen (`F7a`).
+    /// Localith or the external editor is seen (`F7a`).
     ///
     /// Re-reading unconditionally is what makes "Open config file" useful:
     /// the whole point of that button is that something else changes the file.
@@ -253,7 +253,7 @@ impl Workspace {
             return;
         };
         if !config.validate(engine) {
-            // The bad field renders the service's own `DBL-8601` sentence under
+            // The bad field renders the service's own `LTH-8601` sentence under
             // it; no round trip for a value the service would refuse anyway.
             cx.notify();
             return;
@@ -396,7 +396,7 @@ impl Workspace {
                         }
                     }
                     Err(err) => {
-                        // The restore itself failed (`DBL-8604` busy, `DBL-8605`
+                        // The restore itself failed (`LTH-8604` busy, `LTH-8605`
                         // no backup, an IO error): report it typed and do
                         // nothing else, the file is untouched.
                         config.error = Some(err.clone());
@@ -411,7 +411,7 @@ impl Workspace {
 
     /// "Open config file": opens the raw file in the OS handler
     /// (`F-CFG-02` AC1); the path is shown regardless so a failed launcher is
-    /// recoverable by hand (`DBL-8608`).
+    /// recoverable by hand (`LTH-8608`).
     pub(crate) fn open_config_raw(&mut self, id: &InstanceId, cx: &mut Context<Self>) {
         if self.config.get(id).is_some_and(|config| config.any_busy()) {
             return;
@@ -430,7 +430,7 @@ impl Workspace {
                 match result {
                     Ok(_command) => {
                         this.toast = Some(SharedString::from(
-                            dblocal_core::config::messages::MSG_OPENED,
+                            localith_core::config::messages::MSG_OPENED,
                         ));
                     }
                     Err(err) => {

@@ -8,9 +8,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use dblocal_core::config::{BackupInfo, ConfigView};
-use dblocal_core::model::{EngineKey, InstanceStatus};
-use dblocal_core::service::UserFacingError;
+use localith_core::config::{BackupInfo, ConfigView};
+use localith_core::model::{EngineKey, InstanceStatus};
+use localith_core::service::UserFacingError;
 use gpui_kit::TestAppContext;
 
 use super::databases_support::{fixture, settle};
@@ -25,7 +25,7 @@ pub(crate) fn open_config(
     view: &gpui_kit::Entity<Workspace>,
     service: &ScriptedService,
     cx: &mut gpui_kit::VisualTestContext,
-) -> dblocal_core::model::InstanceId {
+) -> localith_core::model::InstanceId {
     let id = service.id_with(InstanceStatus::Running);
     view.update(cx, |this, cx| this.open_tab(id.clone(), cx));
     cx.run_until_parked();
@@ -36,9 +36,9 @@ pub(crate) fn open_config(
 
 /// A view with a backup available, so the restore action is enabled.
 pub(crate) fn view_with_backup() -> ConfigView {
-    use dblocal_core::config::{ConfigSetting, ConfigView};
+    use localith_core::config::{ConfigSetting, ConfigView};
     let mut view = ConfigView::new(
-        dblocal_core::model::InstanceId::new(),
+        localith_core::model::InstanceId::new(),
         EngineKey::Postgresql,
         std::path::PathBuf::from("/mock/pg-run/postgresql.conf"),
     );
@@ -80,7 +80,7 @@ fn entering_the_tab_reads_the_config_view(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_failed_read_is_a_typed_error_not_a_panic(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
-    let failure = UserFacingError::new("DBL-8603", "The configuration file could not be read.");
+    let failure = UserFacingError::new("LTH-8603", "The configuration file could not be read.");
     service.set(|script| script.config_view = Err(failure));
     let id = open_config(&view, &service, cx);
     let error = view.read_with(cx, |this, _| {
@@ -91,7 +91,7 @@ fn a_failed_read_is_a_typed_error_not_a_panic(cx: &mut TestAppContext) {
             .or_else(|| config.data.error())
             .map(|e| e.code.clone())
     });
-    assert_eq!(error.as_deref(), Some("DBL-8603"));
+    assert_eq!(error.as_deref(), Some("LTH-8603"));
 }
 
 #[gpui_kit::test]
@@ -115,7 +115,7 @@ fn an_invalid_value_is_refused_locally_with_the_service_message(cx: &mut TestApp
         this.config_state_for(&id)
             .and_then(|config| config.errors.get("max_connections").map(|e| e.code.clone()))
     });
-    assert_eq!(code.as_deref(), Some("DBL-8601"));
+    assert_eq!(code.as_deref(), Some("LTH-8601"));
 }
 
 #[gpui_kit::test]
@@ -126,12 +126,12 @@ fn the_tab_renders_every_engine_from_the_view(cx: &mut TestAppContext) {
     let _ = cx;
     for engine in EngineKey::ALL {
         let mut view = ConfigView::new(
-            dblocal_core::model::InstanceId::new(),
+            localith_core::model::InstanceId::new(),
             engine,
             std::path::PathBuf::from("/mock/conf"),
         );
-        for spec in dblocal_core::config::settings_for(engine) {
-            view.settings.push(dblocal_core::config::ConfigSetting {
+        for spec in localith_core::config::settings_for(engine) {
+            view.settings.push(localith_core::config::ConfigSetting {
                 key: spec.key.to_owned(),
                 current: None,
                 default: spec.default.to_owned(),
@@ -166,8 +166,8 @@ fn the_tab_renders_every_engine_from_the_view(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_restore_available_failure_offers_the_banner_action(cx: &mut TestAppContext) {
-    use dblocal_core::model::StartFailure;
-    use dblocal_core::service::FailureInfo;
+    use localith_core::model::StartFailure;
+    use localith_core::service::FailureInfo;
     // F-CFG-01 AC3: a failure whose config file changed offers the restore from
     // the Overview banner as well as the Config tab.
     let (view, service, cx) = fixture(cx);
@@ -176,7 +176,7 @@ fn a_restore_available_failure_offers_the_banner_action(cx: &mut TestAppContext)
         let mut changed = this.instance(&id).cloned().expect("instance view");
         changed.status = InstanceStatus::Failed;
         changed.failure = Some(FailureInfo {
-            code: "DBL-8601".to_owned(),
+            code: "LTH-8601".to_owned(),
             message: "invalid value".to_owned(),
             diagnosis: StartFailure::Unknown,
             log_tail: Vec::new(),
@@ -256,7 +256,7 @@ fn a_busy_apply_error_is_reported_typed(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
         script.config_apply = Err(UserFacingError::new(
-            "DBL-8604",
+            "LTH-8604",
             "The instance is busy with another operation. Try again when it finishes.",
         ));
     });
@@ -275,7 +275,7 @@ fn a_busy_apply_error_is_reported_typed(cx: &mut TestAppContext) {
     });
     assert_eq!(
         code.as_deref(),
-        Some("DBL-8604"),
+        Some("LTH-8604"),
         "a busy apply says try again"
     );
     assert!(!applied, "a failed apply must not claim success");
@@ -342,7 +342,7 @@ fn a_launcher_failure_is_typed_and_keeps_the_path(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
         script.config_open_raw = Err(UserFacingError::new(
-            "DBL-8608",
+            "LTH-8608",
             "The system's default editor could not be opened. Open the file manually.",
         ));
     });
@@ -359,7 +359,7 @@ fn a_launcher_failure_is_typed_and_keeps_the_path(cx: &mut TestAppContext) {
                 .map(|path| path.display().to_string()),
         )
     });
-    assert_eq!(code.as_deref(), Some("DBL-8608"));
+    assert_eq!(code.as_deref(), Some("LTH-8608"));
     assert!(
         path.as_deref()
             .is_some_and(|p| p.contains("postgresql.conf")),
@@ -577,7 +577,7 @@ fn cancel_changes_drops_every_edit(cx: &mut TestAppContext) {
 fn retry_re_reads_after_a_failed_load(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
-        script.config_view = Err(UserFacingError::new("DBL-8603", "read failed"));
+        script.config_view = Err(UserFacingError::new("LTH-8603", "read failed"));
     });
     let id = open_config(&view, &service, cx);
     let before = service.counts().config_view;
@@ -648,7 +648,7 @@ fn a_failed_restore_is_reported_typed(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
         script.config_view = Ok(view_with_backup());
-        script.config_restore = Err(UserFacingError::new("DBL-8605", "restore failed"));
+        script.config_restore = Err(UserFacingError::new("LTH-8605", "restore failed"));
     });
     let id = open_config(&view, &service, cx);
     view.update(cx, |this, cx| this.restore_and_restart(&id, cx));
@@ -659,7 +659,7 @@ fn a_failed_restore_is_reported_typed(cx: &mut TestAppContext) {
     });
     assert_eq!(
         code.as_deref(),
-        Some("DBL-8605"),
+        Some("LTH-8605"),
         "a failed restore is the service's typed error"
     );
 }

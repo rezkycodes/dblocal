@@ -38,7 +38,7 @@ impl Family {
     }
 }
 
-/// The engines DBLocal can manage.
+/// The engines Localith can manage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum EngineKey {

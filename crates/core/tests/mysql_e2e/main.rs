@@ -4,9 +4,9 @@
 //! Run under the machine-wide e2e lock:
 //!
 //! ```sh
-//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   env DBLOCAL_E2E_MYSQL=1 cargo test -p dblocal-core --test mysql_e2e -- --ignored --nocapture
+//! export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   env LOCALITH_E2E_MYSQL=1 cargo test -p localith-core --test mysql_e2e -- --ignored --nocapture
 //! ```
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -15,15 +15,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use dblocal_core::engine::{EngineAdapter, MysqlAdapter};
-use dblocal_core::model::AuthMode;
+use localith_core::engine::{EngineAdapter, MysqlAdapter};
+use localith_core::model::AuthMode;
 
 mod helpers;
 
 use helpers::*;
 
 #[test]
-#[ignore = "e2e: requires cached MySQL tarball; run with DBLOCAL_E2E_MYSQL=1 under flock"]
+#[ignore = "e2e: requires cached MySQL tarball; run with LOCALITH_E2E_MYSQL=1 under flock"]
 fn mysql_84_full_cycle() {
     require_e2e();
     let cache = cache_dir();
@@ -50,13 +50,13 @@ fn mysql_84_full_cycle() {
     assert!(cnf.contains("mysqlx=OFF"));
     assert!(cnf.contains(&format!("port={port}")));
     assert!(
-        !run.join("dblocal-init.sql").exists(),
+        !run.join("localith-init.sql").exists(),
         "init file must be removed"
     );
 
     // start
     let decoy_dir = std::env::temp_dir();
-    let decoy = decoy_dir.join(format!("dblocal-mysql-decoy-{port}-#sql-decoy"));
+    let decoy = decoy_dir.join(format!("localith-mysql-decoy-{port}-#sql-decoy"));
     fs::write(&decoy, b"decoy").expect("write decoy");
 
     let mut guard = mysql_start(&rt, &data, &logs, &run, port, pw);
@@ -83,7 +83,7 @@ fn mysql_84_full_cycle() {
     // health
     let ctx = run_ctx(&rt, &data, &logs, &run, port, AuthMode::Password, Some(pw));
     let h = MysqlAdapter.health_check(&ctx).expect("health");
-    assert!(matches!(h, dblocal_core::engine::Health::Ready));
+    assert!(matches!(h, localith_core::engine::Health::Ready));
 
     // login with password
     let out = mysql_client(&rt, port, pw, "SELECT @@port, @@bind_address, @@version;");
@@ -102,7 +102,7 @@ fn mysql_84_full_cycle() {
         &rt,
         port,
         pw,
-        "CREATE DATABASE dblocal_e2e; CREATE TABLE dblocal_e2e.t(v INT); INSERT INTO dblocal_e2e.t VALUES (42);",
+        "CREATE DATABASE localith_e2e; CREATE TABLE localith_e2e.t(v INT); INSERT INTO localith_e2e.t VALUES (42);",
     );
     assert!(
         out.status.success(),
@@ -159,8 +159,8 @@ fn mysql_84_full_cycle() {
         read_log_tail(&logs.join("mysql.log"), 80)
     );
     let h2 = MysqlAdapter.health_check(&ctx).expect("health restart");
-    assert!(matches!(h2, dblocal_core::engine::Health::Ready));
-    let out = mysql_client(&rt, port, pw, "SELECT v FROM dblocal_e2e.t;");
+    assert!(matches!(h2, localith_core::engine::Health::Ready));
+    let out = mysql_client(&rt, port, pw, "SELECT v FROM localith_e2e.t;");
     assert!(
         out.status.success(),
         "select after restart failed: {}",
@@ -181,7 +181,7 @@ fn mysql_84_full_cycle() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MySQL tarball; run with DBLOCAL_E2E_MYSQL=1 under flock"]
+#[ignore = "e2e: requires cached MySQL tarball; run with LOCALITH_E2E_MYSQL=1 under flock"]
 fn mysql_84_two_instances_side_by_side() {
     require_e2e();
     let cache = cache_dir();
@@ -226,11 +226,11 @@ fn mysql_84_two_instances_side_by_side() {
     let cb = run_ctx(&rt, &db, &lb, &rb, port_b, AuthMode::Password, Some(pwb));
     assert!(matches!(
         MysqlAdapter.health_check(&ca).unwrap(),
-        dblocal_core::engine::Health::Ready
+        localith_core::engine::Health::Ready
     ));
     assert!(matches!(
         MysqlAdapter.health_check(&cb).unwrap(),
-        dblocal_core::engine::Health::Ready
+        localith_core::engine::Health::Ready
     ));
 
     let oa = mysql_client(&rt, port_a, pwa, "SELECT @@port;");
@@ -257,7 +257,7 @@ fn mysql_84_two_instances_side_by_side() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MySQL tarball; run with DBLOCAL_E2E_MYSQL=1 under flock"]
+#[ignore = "e2e: requires cached MySQL tarball; run with LOCALITH_E2E_MYSQL=1 under flock"]
 fn mysql_84_spawn_argv_has_no_password_canary() {
     require_e2e();
     let cache = cache_dir();
@@ -389,7 +389,7 @@ fn assert_no_password_in_instance_files(instance_dir: &Path, needles: &[(&str, &
 }
 
 #[test]
-#[ignore = "e2e: requires cached MySQL tarball; run with DBLOCAL_E2E_MYSQL=1 under flock"]
+#[ignore = "e2e: requires cached MySQL tarball; run with LOCALITH_E2E_MYSQL=1 under flock"]
 fn mysql_84_no_password_cycle() {
     require_e2e();
     let cache = cache_dir();
@@ -419,7 +419,7 @@ fn mysql_84_no_password_cycle() {
         read_log_tail(&logs.join("mysql.log"), 120)
     );
     let h = MysqlAdapter.health_check(&ctx).expect("health");
-    assert!(matches!(h, dblocal_core::engine::Health::Ready));
+    assert!(matches!(h, localith_core::engine::Health::Ready));
     let out = mysql_client_no_password(&rt, port, "SELECT CURRENT_USER();");
     assert!(
         out.status.success(),
@@ -431,7 +431,7 @@ fn mysql_84_no_password_cycle() {
         "root@127.0.0.1"
     );
 
-    let uri = MysqlAdapter.connection_uri_no_password(&ctx, dblocal_core::service::UriFormat::Uri);
+    let uri = MysqlAdapter.connection_uri_no_password(&ctx, localith_core::service::UriFormat::Uri);
     let expected_uri = format!("mysql://root@127.0.0.1:{port}/");
     assert_eq!(uri.expose(), expected_uri);
     let parsed = url::Url::parse(uri.expose()).expect("parse uri");
@@ -458,7 +458,7 @@ fn mysql_84_no_password_cycle() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MySQL tarball; run with DBLOCAL_E2E_MYSQL=1 under flock"]
+#[ignore = "e2e: requires cached MySQL tarball; run with LOCALITH_E2E_MYSQL=1 under flock"]
 fn mysql_84_hostile_password_works_and_never_reaches_a_file() {
     require_e2e();
     let cache = cache_dir();
@@ -560,7 +560,7 @@ fn mysql_84_hostile_password_works_and_never_reaches_a_file() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MySQL tarball; run with DBLOCAL_E2E_MYSQL=1 under flock"]
+#[ignore = "e2e: requires cached MySQL tarball; run with LOCALITH_E2E_MYSQL=1 under flock"]
 fn mysql_84_deep_socket_path_falls_back_and_cleans_up() {
     require_e2e();
     let cache = cache_dir();
@@ -596,7 +596,7 @@ fn mysql_84_deep_socket_path_falls_back_and_cleans_up() {
     assert_ne!(actual_sock, preferred, "deep path must use fallback socket");
     assert!(
         actual_sock.as_os_str().as_encoded_bytes().len()
-            <= dblocal_core::engine::mysql_socket_path_limit(),
+            <= localith_core::engine::mysql_socket_path_limit(),
         "fallback socket too long: {}",
         actual_sock.display()
     );
@@ -618,7 +618,7 @@ fn mysql_84_deep_socket_path_falls_back_and_cleans_up() {
     );
     let ctx = run_ctx(&rt, &data, &logs, &run, port, AuthMode::Password, Some(pw));
     let h = MysqlAdapter.health_check(&ctx).expect("health");
-    assert!(matches!(h, dblocal_core::engine::Health::Ready));
+    assert!(matches!(h, localith_core::engine::Health::Ready));
     let out = mysql_client(&rt, port, pw, "SELECT 1;");
     assert!(
         out.status.success(),
@@ -642,7 +642,7 @@ fn mysql_84_deep_socket_path_falls_back_and_cleans_up() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MySQL tarball; run with DBLOCAL_E2E_MYSQL=1 under flock"]
+#[ignore = "e2e: requires cached MySQL tarball; run with LOCALITH_E2E_MYSQL=1 under flock"]
 fn mysql_84_deep_socket_restart_after_volatile_dirs_disappear() {
     require_e2e();
     let cache = cache_dir();
@@ -687,7 +687,7 @@ fn mysql_84_deep_socket_restart_after_volatile_dirs_disappear() {
     let ctx = run_ctx(&rt, &data, &logs, &run, port, AuthMode::Password, Some(pw));
     assert!(matches!(
         MysqlAdapter.health_check(&ctx).expect("health"),
-        dblocal_core::engine::Health::Ready
+        localith_core::engine::Health::Ready
     ));
     MysqlAdapter.shutdown(&ctx).expect("shutdown");
     if let Some(mut c) = guard.0.take() {
@@ -698,8 +698,8 @@ fn mysql_84_deep_socket_restart_after_volatile_dirs_disappear() {
     // A reboot wipes /run/user/<uid> and /tmp, and a restored backup may lose
     // run/tmp. Both are volatile: the start path must rebuild them.
     //
-    // The shared fallback directory (`$XDG_RUNTIME_DIR/dblocal` or
-    // `/tmp/dblocal-<uid>`) belongs to every DBLocal instance of this user, so
+    // The shared fallback directory (`$XDG_RUNTIME_DIR/localith` or
+    // `/tmp/localith-<uid>`) belongs to every Localith instance of this user, so
     // this test must never delete it. Point the socket at a private short
     // directory we create under /tmp, delete THAT directory, then run
     // `prepare` and start, which proves the same recreation without touching
@@ -739,7 +739,7 @@ fn mysql_84_deep_socket_restart_after_volatile_dirs_disappear() {
     assert!(!private_tmpdir.exists());
 
     // The service calls prepare, then builds the spawn command.
-    dblocal_core::engine::mysql_prepare_run(&ctx).expect("prepare recreates volatile dirs");
+    localith_core::engine::mysql_prepare_run(&ctx).expect("prepare recreates volatile dirs");
     assert!(private_dir_path.is_dir(), "socket dir must be recreated");
     assert!(private_tmpdir.is_dir(), "private tmpdir must be recreated");
     #[cfg(unix)]
@@ -766,7 +766,7 @@ fn mysql_84_deep_socket_restart_after_volatile_dirs_disappear() {
     );
     assert!(matches!(
         MysqlAdapter.health_check(&ctx).expect("health restart"),
-        dblocal_core::engine::Health::Ready
+        localith_core::engine::Health::Ready
     ));
     let out = mysql_client(&rt, port, pw, "SELECT 1;");
     assert!(

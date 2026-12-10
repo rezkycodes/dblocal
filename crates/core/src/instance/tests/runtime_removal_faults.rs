@@ -70,7 +70,7 @@ fn a_locked_file_before_the_rename_leaves_the_runtime_intact_and_retryable() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("locked");
 
-    assert_eq!(err.code(), "DBL-3004", "{err}");
+    assert_eq!(err.code(), "LTH-3004", "{err}");
     assert!(runtime_is_installed(&dir, ENGINE), "nothing was removed");
     assert!(row_exists(&h));
 
@@ -88,7 +88,7 @@ fn a_deletion_that_stops_half_way_never_blocks_the_next_create() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("partial");
 
-    assert_eq!(err.code(), "DBL-3004", "{err}");
+    assert_eq!(err.code(), "LTH-3004", "{err}");
     assert!(
         !dir.exists(),
         "nothing half-removed sits at the install path"
@@ -137,7 +137,7 @@ fn the_users_are_named_even_while_another_create_holds_the_runtime() {
 
     let err = h.service.remove_runtime(RUNTIME_ID).expect_err("in use");
 
-    assert_eq!(err.code(), "DBL-1006", "{err}");
+    assert_eq!(err.code(), "LTH-1006", "{err}");
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn a_create_gives_up_when_a_removal_never_finishes() {
     });
 
     let failure = run.result().expect("finished").expect_err("busy");
-    assert_eq!(failure.code, "DBL-1007");
+    assert_eq!(failure.code, "LTH-1007");
     assert!(h.instances().is_empty(), "no row was written");
     assert_eq!(hits.load(Ordering::SeqCst), 0);
 }
@@ -174,7 +174,7 @@ fn a_create_waiting_for_a_removal_can_be_cancelled() {
 
     let run = h.run_on(&mut receiver, op);
     let failure = run.result().expect("finished").expect_err("cancelled");
-    assert_eq!(failure.code, "DBL-7001");
+    assert_eq!(failure.code, "LTH-7001");
     assert!(h.instances().is_empty(), "no row was written");
 }
 

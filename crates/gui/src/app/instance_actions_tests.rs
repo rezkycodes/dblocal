@@ -8,9 +8,9 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::{EngineKey, InstanceStatus};
-use dblocal_core::service::{DblService, UriFormat};
-use dblocal_core::strings;
+use localith_core::model::{EngineKey, InstanceStatus};
+use localith_core::service::{DblService, UriFormat};
+use localith_core::strings;
 use gpui_kit::TestAppContext;
 
 use crate::app::test_service::{QuietService, SECRET};
@@ -137,7 +137,7 @@ fn reveal_shows_the_plaintext_and_hide_restores_the_mask(cx: &mut TestAppContext
     let text = view.read_with(cx, |this, _| this.uri_text(&id));
     // The URI carries the percent-encoded password, so the raw secret is
     // not a substring of it; the encoded form is what must appear.
-    let encoded = dblocal_core::engine::uri::encode_userinfo(SECRET);
+    let encoded = localith_core::engine::uri::encode_userinfo(SECRET);
     assert!(revealed, "reveal did not flag the card");
     assert!(
         text.contains(&encoded) || text.contains(SECRET),
@@ -148,7 +148,7 @@ fn reveal_shows_the_plaintext_and_hide_restores_the_mask(cx: &mut TestAppContext
     cx.run_until_parked();
     let text = view.read_with(cx, |this, _| this.uri_text(&id));
     assert!(!view.read_with(cx, |this, _| this.uri_revealed(&id)));
-    let encoded = dblocal_core::engine::uri::encode_userinfo(SECRET);
+    let encoded = localith_core::engine::uri::encode_userinfo(SECRET);
     assert!(
         text.contains(crate::format::SECRET_MASK),
         "hide left it revealed: {text}"
@@ -212,7 +212,7 @@ fn delete_requires_the_name_before_purging(cx: &mut TestAppContext) {
     let id = service.id_with(InstanceStatus::Stopped);
     view.update(cx, |this, _| {
         this.delete_target = Some(id.clone());
-        this.delete_mode = dblocal_core::model::DeleteMode::PurgeData;
+        this.delete_mode = localith_core::model::DeleteMode::PurgeData;
         this.delete_typed_name = Some("wrong".to_owned());
     });
     assert!(!view.read_with(cx, |this, cx| this.delete_confirmation_ok(cx)));
@@ -273,11 +273,11 @@ fn choose_auth_and_cancel_shape_the_form(cx: &mut TestAppContext) {
     let (view, _service, cx) = fixture(cx);
     view.update_in(cx, |this, window, cx| {
         this.open_create_dialog(window, cx);
-        this.choose_auth(dblocal_core::model::AuthMode::None);
+        this.choose_auth(localith_core::model::AuthMode::None);
     });
     assert_eq!(
         view.read_with(cx, |this, _| this.create_form().map(|f| f.auth)),
-        Some(dblocal_core::model::AuthMode::None)
+        Some(localith_core::model::AuthMode::None)
     );
     view.update(cx, |this, _| this.cancel_create());
     assert!(view.read_with(cx, |this, _| this.create_form().is_none()));
@@ -299,7 +299,7 @@ fn open_delete_dialog_reads_the_size_in_the_background(cx: &mut TestAppContext) 
     assert!(view.read_with(cx, |this, _| this.delete_name_input().is_some()));
     assert_eq!(
         view.read_with(cx, |this, _| this.delete_mode()),
-        dblocal_core::model::DeleteMode::ArchiveData
+        localith_core::model::DeleteMode::ArchiveData
     );
 }
 
@@ -406,7 +406,7 @@ fn choosing_mongodb_resets_no_password_back_to_password(cx: &mut TestAppContext)
     let (view, _service, cx) = fixture(cx);
     view.update_in(cx, |this, window, cx| {
         this.open_create_dialog(window, cx);
-        this.choose_auth(dblocal_core::model::AuthMode::None);
+        this.choose_auth(localith_core::model::AuthMode::None);
         this.choose_engine(EngineKey::Mongodb, window, cx);
     });
     cx.run_until_parked();
@@ -418,7 +418,7 @@ fn choosing_mongodb_resets_no_password_back_to_password(cx: &mut TestAppContext)
         form_state,
         Some((
             EngineKey::Mongodb,
-            dblocal_core::model::AuthMode::Password,
+            localith_core::model::AuthMode::Password,
             "9.0.8".to_owned()
         ))
     );
@@ -448,7 +448,7 @@ fn purge_refuses_without_the_typed_name(cx: &mut TestAppContext) {
     let id = service.id_with(InstanceStatus::Stopped);
     view.update_in(cx, |this, window, cx| {
         this.open_delete_dialog(id.clone(), window, cx);
-        this.set_delete_mode(dblocal_core::model::DeleteMode::PurgeData);
+        this.set_delete_mode(localith_core::model::DeleteMode::PurgeData);
         this.delete_typed_name = Some("wrong".to_owned());
         this.confirm_delete(cx);
     });
@@ -474,7 +474,7 @@ fn purge_with_the_right_name_deletes_and_closes(cx: &mut TestAppContext) {
     });
     view.update_in(cx, |this, window, cx| {
         this.open_delete_dialog(id.clone(), window, cx);
-        this.set_delete_mode(dblocal_core::model::DeleteMode::PurgeData);
+        this.set_delete_mode(localith_core::model::DeleteMode::PurgeData);
         // The dialog owns an InputState; it takes precedence over the mirror.
         if let Some(input) = this.delete_name_input.clone() {
             input.update(cx, |state, cx| state.set_value(name.clone(), window, cx));
@@ -497,7 +497,7 @@ fn purge_with_the_right_name_deletes_and_closes(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn latest_only_checkbox_defaults_on_and_toggles_the_filter(cx: &mut TestAppContext) {
-    use dblocal_core::catalog::VersionFilter;
+    use localith_core::catalog::VersionFilter;
     let (view, _service, cx) = fixture(cx);
     view.update_in(cx, |this, window, cx| this.open_create_dialog(window, cx));
     cx.run_until_parked();
@@ -631,7 +631,7 @@ fn dialog_action_wrappers_route_to_their_handlers(cx: &mut TestAppContext) {
         this.open_new_instance(window, cx);
         this.choose_engine_action(EngineKey::Mysql, window, cx);
         this.choose_version_action("8.0".to_owned(), window, cx);
-        this.choose_auth_action(dblocal_core::model::AuthMode::None);
+        this.choose_auth_action(localith_core::model::AuthMode::None);
     });
     cx.run_until_parked();
     let form = view
@@ -639,7 +639,7 @@ fn dialog_action_wrappers_route_to_their_handlers(cx: &mut TestAppContext) {
         .expect("the create dialog is open");
     assert_eq!(form.engine, EngineKey::Mysql);
     assert_eq!(form.version, "8.0");
-    assert_eq!(form.auth, dblocal_core::model::AuthMode::None);
+    assert_eq!(form.auth, localith_core::model::AuthMode::None);
     view.update(cx, |this, _| this.cancel_create_action());
     assert!(view.read_with(cx, |this, _| this.create_form().is_none()));
 
@@ -684,7 +684,7 @@ fn move_to_port_and_start_rejects_a_privileged_port(cx: &mut TestAppContext) {
         view.read_with(cx, |this, _| this.toast_text())
             .as_deref()
             .map(ToString::to_string),
-        Some(dblocal_core::strings::UI_VALIDATE_PORT_LOW.to_owned())
+        Some(localith_core::strings::UI_VALIDATE_PORT_LOW.to_owned())
     );
     let before = service.calls();
     view.update(cx, |this, cx| this.move_to_port_and_start(&id, 5500, cx));

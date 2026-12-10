@@ -9,7 +9,7 @@
 //! while the reuse check looked for a hard-coded `bin/` directory. RustFS ships
 //! a single `rustfs` file at the archive root (no `bin/`), so a second create
 //! never saw the installed runtime, re-downloaded it and collided with the
-//! existing directory (`DBL-1003`).
+//! existing directory (`LTH-1003`).
 
 use std::path::Path;
 

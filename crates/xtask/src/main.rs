@@ -25,7 +25,7 @@ pub(crate) const EXIT_FAILED_CODE: ExitCode = ExitCode::FAILURE;
 
 /// Build, packaging and CI helpers.
 #[derive(Debug, Parser)]
-#[command(name = "xtask", about = "DBLocal developer tasks")]
+#[command(name = "xtask", about = "Localith developer tasks")]
 struct Xtask {
     #[command(subcommand)]
     task: Task,
@@ -95,8 +95,8 @@ fn steps() -> [(&'static str, Vec<&'static str>, Duration); 3] {
             "tests",
             // `--no-fail-fast` keeps the whole workspace run going past the
             // first failing test binary. Cargo otherwise stops at the first
-            // failing crate, so a Windows run that fails in `dblocal-cli` never
-            // reaches `dblocal-core` or `dblocal-gui`; one expensive CI run then
+            // failing crate, so a Windows run that fails in `localith-cli` never
+            // reaches `localith-core` or `localith-gui`; one expensive CI run then
             // hides every other failure behind the first.
             vec!["test", "--workspace", "--no-fail-fast"],
             TESTS_LIMIT,
@@ -141,8 +141,8 @@ mod tests {
     use super::*;
 
     /// The tests gate must keep `--no-fail-fast`: stopping at the first failing
-    /// crate hid the `dblocal-core` and `dblocal-gui` failures behind a
-    /// `dblocal-cli` failure on Windows, wasting a full CI iteration each time.
+    /// crate hid the `localith-core` and `localith-gui` failures behind a
+    /// `localith-cli` failure on Windows, wasting a full CI iteration each time.
     #[test]
     fn the_tests_gate_does_not_fail_fast() {
         let (_, tests_args, _) = steps()

@@ -34,9 +34,9 @@ fn cases() -> Vec<Case> {
         Case {
             name: "pg replaces the one assignment, keeps comments and blanks",
             dialect: Dialect::Postgresql,
-            input: "# managed by dblocal\n\nmax_connections = 100   # tuned later\n\n# trailing note\n",
+            input: "# managed by localith\n\nmax_connections = 100   # tuned later\n\n# trailing note\n",
             edit: edit("max_connections", "200", PG_END),
-            expected: "# managed by dblocal\n\nmax_connections = 200\n\n# trailing note\n",
+            expected: "# managed by localith\n\nmax_connections = 200\n\n# trailing note\n",
         },
         Case {
             name: "pg keeps an unknown key and a key that only exists in a comment",

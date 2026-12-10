@@ -8,7 +8,7 @@ use crate::model::{
 /// Everything a UI needs to explain a failed start (PRD `F-INS-03` AC4, `F-LOG-02`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FailureInfo {
-    /// Stable `DBL-NNNN` code of the error that caused the failure.
+    /// Stable `LTH-NNNN` code of the error that caused the failure.
     pub code: String,
     /// Friendly, non-secret message.
     pub message: String,
@@ -154,7 +154,7 @@ mod tests {
         let view = InstanceView::from_instance(&instance)
             .with_credential_backend(CredentialBackend::File)
             .with_failure(FailureInfo {
-                code: "DBL-4001".to_owned(),
+                code: "LTH-4001".to_owned(),
                 message: "engine failed".to_owned(),
                 diagnosis: StartFailure::PortInUse,
                 log_tail: vec!["line 1".into(), "line 2".into()],

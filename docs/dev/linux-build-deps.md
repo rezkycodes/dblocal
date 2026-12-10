@@ -1,6 +1,6 @@
 # Linux build dependencies
 
-DBLocal's GUI uses `gpui-kit` 0.10.0 (the umbrella crate over `gpui-pre`/wgpu/Vulkan and
+Localith's GUI uses `gpui-kit` 0.10.0 (the umbrella crate over `gpui-pre`/wgpu/Vulkan and
 `gpui-component`). On Linux you need X11/Wayland client libraries and a working Vulkan ICD at
 runtime. This host is Fedora 44 (Wayland, GNOME 50.6); package names differ by distro.
 
@@ -25,7 +25,7 @@ Notes:
   backend links (`cargo build` fails with `cannot find -lxkbcommon-x11` without it). It is
   required now because `gpui-kit` always pulls the X11 backend; verified working on this host
   (`pkg-config --modversion xkbcommon-x11` → 1.13.1).
-- `alsa-lib-devel` is *not* required by DBLocal's current dependency set (no audio crate). Do not add it unless a future dependency needs it.
+- `alsa-lib-devel` is *not* required by Localith's current dependency set (no audio crate). Do not add it unless a future dependency needs it.
 - `libsecret-devel` is intentionally not required: the current keyring backend must build without libsecret-1 (see AGENTS.md environment notes).
 
 ## Debian / Ubuntu

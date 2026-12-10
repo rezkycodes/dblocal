@@ -206,7 +206,7 @@ fn the_in_flight_marker_trusts_identity_not_a_bare_pid() {
 
     // A live process, but the marker names a *different* start time: a PID reused
     // after a reboot. This must read as stale, or the row could never recover.
-    let live = h.procs.spawn("/some/other/dblocal");
+    let live = h.procs.spawn("/some/other/localith");
     let wrong_start = live
         .started_at()
         .duration_since(std::time::UNIX_EPOCH)
@@ -216,7 +216,7 @@ fn the_in_flight_marker_trusts_identity_not_a_bare_pid() {
     std::fs::write(
         &marker,
         format!(
-            "pid={}\nstarted={wrong_start}.0\nexe=/some/other/dblocal\nnonce=other\n",
+            "pid={}\nstarted={wrong_start}.0\nexe=/some/other/localith\nnonce=other\n",
             live.pid()
         ),
     )

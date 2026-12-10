@@ -21,7 +21,7 @@
 //!   invokes it from the AppKit run loop on the main thread
 //!   (`src/platform.rs:527`, `:1312`).
 //!
-//! `dblocal_gui::run()` starts the tray from `AppRuntime::new`, which runs
+//! `localith_gui::run()` starts the tray from `AppRuntime::new`, which runs
 //! inside that callback, so the tray is created on the right thread. The
 //! `TrayBackend` trait is `Send` (the handle lives in a GPUI `Global` and a
 //! `bg` closure may move it), so the `Rc` object itself is not stored in the
@@ -41,7 +41,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, ThreadId};
 
-use dblocal_core::service::InstanceView;
+use localith_core::service::InstanceView;
 use tray_icon::menu::{IconMenuItem, Menu, PredefinedMenuItem};
 use tray_icon::{TrayIcon, TrayIconBuilder};
 
@@ -68,8 +68,8 @@ impl UiTray {
     fn build(spec: &TraySpec) -> Result<Self, tray_icon::Error> {
         let menu = menu_from_spec(spec);
         let icon = TrayIconBuilder::new()
-            .with_id("dblocal")
-            .with_tooltip(dblocal_core::strings::APP_NAME)
+            .with_id("localith")
+            .with_tooltip(localith_core::strings::APP_NAME)
             .with_menu(Box::new(menu.clone()))
             .with_icon(tray_icon_from_rgba(&spec.icon_rgba, TRAY_ICON_SIZE)?)
             .build()?;
@@ -138,7 +138,7 @@ fn menu_icon_from_rgba(rgba: &[u8], size: u32) -> Option<tray_icon::menu::Icon> 
 fn spawn_forwarder(tx: flume::Sender<TrayAction>, map: Arc<Mutex<BTreeMap<String, TrayAction>>>) {
     let events = tray_icon::menu::MenuEvent::receiver().clone();
     let spawned = thread::Builder::new()
-        .name("dblocal-tray-menu".to_owned())
+        .name("localith-tray-menu".to_owned())
         .spawn(move || {
             while let Ok(event) = events.recv() {
                 let action = spec::resolve(&lock(&map), event.id.as_ref());

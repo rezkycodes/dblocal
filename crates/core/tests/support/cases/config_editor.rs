@@ -11,17 +11,17 @@
 //! cache. Run under the machine-wide e2e lock:
 //!
 //! ```sh
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   env DBLOCAL_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/dblocal-target" \
-//!   cargo test -p dblocal-core --test service_e2e -- --ignored --nocapture config
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   env LOCALITH_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/localith-target" \
+//!   cargo test -p localith-core --test service_e2e -- --ignored --nocapture config
 //! ```
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::service::DblService;
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::service::DblService;
 
 use crate::support::cache;
 use crate::support::clients::{PgClient, RedisClient, wait_tcp_gone};
@@ -32,15 +32,15 @@ const PG_ARCHIVE: &str = "postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz";
 const VALKEY_ARCHIVE: &str = "valkey-9.2.0-jammy-x86_64.tar.gz";
 
 #[test]
-#[ignore = "e2e: needs the cached PostgreSQL archive; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached PostgreSQL archive; run with LOCALITH_E2E=1 under flock"]
 fn config_change_restart_observe_restore_postgresql() {
     super::require_e2e();
-    let harness = Harness::new("dblocal-e2e-cfg-pg-");
+    let harness = Harness::new("localith-e2e-cfg-pg-");
     let engine = EngineKey::Postgresql;
     let version = newest_version(&harness.service, engine);
     assert!(
         cache::extract_archive_to_runtime(&harness.paths, engine, &version, PG_ARCHIVE),
-        "this case needs {PG_ARCHIVE} cached in ~/.cache/dblocal-dev"
+        "this case needs {PG_ARCHIVE} cached in ~/.cache/localith-dev"
     );
     let port = ports::reserve();
     let spec = newest_spec(&harness.service, "cfg-pg", engine, port);
@@ -143,15 +143,15 @@ fn config_change_restart_observe_restore_postgresql() {
 }
 
 #[test]
-#[ignore = "e2e: needs the cached Valkey archive; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached Valkey archive; run with LOCALITH_E2E=1 under flock"]
 fn config_change_restart_observe_restore_valkey() {
     super::require_e2e();
-    let harness = Harness::new("dblocal-e2e-cfg-vk-");
+    let harness = Harness::new("localith-e2e-cfg-vk-");
     let engine = EngineKey::Valkey;
     let version = newest_version(&harness.service, engine);
     assert!(
         cache::extract_archive_to_runtime(&harness.paths, engine, &version, VALKEY_ARCHIVE),
-        "this case needs {VALKEY_ARCHIVE} cached in ~/.cache/dblocal-dev"
+        "this case needs {VALKEY_ARCHIVE} cached in ~/.cache/localith-dev"
     );
     let port = ports::reserve();
     let spec = newest_spec(&harness.service, "cfg-vk", engine, port);

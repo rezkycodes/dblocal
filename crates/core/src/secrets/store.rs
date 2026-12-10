@@ -36,7 +36,7 @@ pub struct SecretStore<K = KeyringBackend, F = FileBackend> {
 }
 
 impl SecretStore<KeyringBackend, FileBackend> {
-    /// Builds a store for the configured DBLocal home.
+    /// Builds a store for the configured Localith home.
     pub fn for_paths(paths: &DblPaths) -> Self {
         Self::new(KeyringBackend::new(), FileBackend::from_paths(paths))
     }
@@ -155,7 +155,7 @@ fn absorbed(result: Result<()>) -> Result<()> {
     }
 }
 
-/// Builds a [`CredentialRef`] that follows the `dblocal:<instance-id>` key
+/// Builds a [`CredentialRef`] that follows the `localith:<instance-id>` key
 /// convention, pointing at the backend that actually stored the secret.
 ///
 /// This is the canonical way to produce the reference recorded in
@@ -166,7 +166,7 @@ pub fn credential_ref_for(
     backend: BackendKind,
     username: impl Into<String>,
 ) -> CredentialRef {
-    let key_ref = format!("dblocal:{instance_id}");
+    let key_ref = format!("localith:{instance_id}");
     CredentialRef::new(instance_id.clone(), backend, key_ref, username)
 }
 

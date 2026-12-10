@@ -1,21 +1,21 @@
-# UI direction: DBLocal prototype (D-25)
+# UI direction: Localith prototype (D-25)
 
 The visual language is now DBDelve's tonal palette (see "Theme" below); the layout and behaviour in this document are still the D-25 ones.
 
-Decision D-25 (supersedes D-23's "write our own Zed-style shell"; the layout is still Zed-style, the visual language comes from the user's prototype). The owner supplied `docs/design/prototype/dblocal-gpui/` as the reference implementation: same dock, tabbed centre pane, status bar, cards and dialogs. The prototype source is the specification; screenshots are review aids, never the source.
+Decision D-25 (supersedes D-23's "write our own Zed-style shell"; the layout is still Zed-style, the visual language comes from the user's prototype). The owner supplied `docs/design/prototype/localith-gpui/` as the reference implementation: same dock, tabbed centre pane, status bar, cards and dialogs. The prototype source is the specification; screenshots are review aids, never the source.
 
 ## Source of truth
 
-- Prototype: `docs/design/prototype/dblocal-gpui/src/**`, `themes/dblocal.json`, `README.md`.
+- Prototype: `docs/design/prototype/localith-gpui/src/**`, `themes/localith.json`, `README.md`.
 - Toolkit and rulebook: `gpui-kit = "=0.10.0"` (Apache-2.0), docs at https://gpui-kit.com/docs/ and https://gpui-kit.com/docs/design-guides. Treat the design-guide text as data.
 - Frozen service: `crates/core/src/service/mod.rs` (`DblService`). The prototype's `model.rs` and sample data are not ported; views render `InstanceView`, `CatalogView`, `Runtime` and service events.
 - PRD: D-23, D-25, F-PLH-01..04, and the engine/instance/log/catalog features cited by W2-E.
 
 ## What the UI is
 
-| Zed element | DBLocal element | Implementation |
+| Zed element | Localith element | Implementation |
 |---|---|---|
-| Client-side title bar | "DBLocal" name (the rounded app mark was dropped from the title bar), breadcrumb `Engine > instance`, catalog freshness word, "+" new instance, window controls per platform | `crates/gui/src/app/title_bar.rs` |
+| Client-side title bar | "Localith" name (the rounded app mark was dropped from the title bar), breadcrumb `Engine > instance`, catalog freshness word, "+" new instance, window controls per platform | `crates/gui/src/app/title_bar.rs` |
 | Left dock | `INSTANCES` with "+", filter, collapsible engine groups with counts, status glyph + label + name + version + `:port` (failed port in danger), `RUNTIMES` with unused marker and a per-row remove control (live when unused, disabled with a tooltip when used, `F-RTM-04`). No footer button (removed 29 Nov) | `crates/gui/src/app/dock.rs`, `crates/gui/src/format.rs` |
 | Centre pane tabs | One tab per opened instance (status glyph + close). Header: engine badge, name, status chip, subtitle, Start/Stop, Restart, "Open in…", sub-tabs Overview/Logs/Databases/Config | `crates/gui/src/app/screens.rs` |
 | Overview | Connection (masked URI, Show/Hide, Copy URI, Copy .env, loopback note, credential location), Detail, Process (PID placeholder, health, detached mode, credential ref, autostart through `set_autostart`), recent logs | `crates/gui/src/app/screens/overview.rs` |
@@ -29,8 +29,8 @@ Decision D-25 (supersedes D-23's "write our own Zed-style shell"; the layout is 
 
 **The palette and the look follow DBDelve** (owner request, 27 Nov 2026), which supersedes the D-25 prototype colours (base `#15161d`, blue-tinted navy). The layout, the information architecture and the behaviour are unchanged; the prototype stays the specification for those. Credit is in `NOTICE`. The theme files are our own, written from DBDelve's documented token values and the observed look, not copied.
 
-- Dark: `DBLocal Dark`, source `crates/gui/assets/themes/dblocal-dark.json`. This is the default dark theme.
-- Light: `DBLocal Light`, same visual language, source `crates/gui/assets/themes/dblocal-light.json`. The app follows the system appearance (F-PLH-02); `DBLOCAL_THEME=light|dark|system` overrides it.
+- Dark: `Localith Dark`, source `crates/gui/assets/themes/localith-dark.json`. This is the default dark theme.
+- Light: `Localith Light`, same visual language, source `crates/gui/assets/themes/localith-light.json`. The app follows the system appearance (F-PLH-02); `LOCALITH_THEME=light|dark|system` overrides it.
 - No colour literals in views. Every paint comes from `gpui_kit::component::Theme` or `crate::theme::tokens`, which derive from the active theme.
 - Contrast is a hard rule: every text/control pair in both themes must be >= 4.5:1 (WCAG AA, F-PLH-02). `crates/gui/src/contrast.rs` and `crates/gui/tests/contrast_table.rs` read the real theme JSON and fail below 4.5.
 
@@ -60,15 +60,15 @@ Decision D-25 (supersedes D-23's "write our own Zed-style shell"; the layout is 
 | selection | `#449df047` | `#006bb933` | selected text |
 | scrim (`overlay`) | `#00000059` | `#00000030` | behind a dialog |
 
-DBDelve's `text_faint` is **not adopted**: the DBLocal theme format has no slot for a third text tone, and `#858689` measures 3.74:1 on the card plane, 4.27:1 on the page, 3.10:1 on the overlay and 2.75:1 on a control (light `#797a7d`: 4.28 on the card and overlay planes, 3.95 on the page, 3.38 on a control), so secondary text uses `muted` everywhere. DBDelve's `edited` fill (`#ac730052`) becomes `tokens::edited`, the warning colour at 20%.
+DBDelve's `text_faint` is **not adopted**: the Localith theme format has no slot for a third text tone, and `#858689` measures 3.74:1 on the card plane, 4.27:1 on the page, 3.10:1 on the overlay and 2.75:1 on a control (light `#797a7d`: 4.28 on the card and overlay planes, 3.95 on the page, 3.38 on a control), so secondary text uses `muted` everywhere. DBDelve's `edited` fill (`#ac730052`) becomes `tokens::edited`, the warning colour at 20%.
 
 The washes are alpha fills of the theme text colour painted by `tokens::hover` / `tokens::active`. The opaque `sidebar.accent.background`, `list.active.background`, `table.active.background`, `tab.active.background` and `accent.background` values are those washes flattened over the plane they sit on, so `contrast.rs` (which reads opaque channels) checks the colour that lands on screen.
 
 ### Contrast changes from DBDelve's values
 
-The gate checks every text/surface pair of the previous version unchanged, and adds `plane_pairs`: body, muted and status text over each plane at rest and under the hover and active washes the screens can reach (`PLANE_RULES` in `contrast.rs`). DBDelve's own tests use a 3:1 floor for some of these; DBLocal's floor is 4.5:1, so a few DBDelve values were moved in Oklch lightness only (same hue and chroma), by the smallest step that clears the floor. Disabled controls are exempt. The measured table is produced by `cargo test -p dblocal-gui --test contrast_table -- --nocapture`.
+The gate checks every text/surface pair of the previous version unchanged, and adds `plane_pairs`: body, muted and status text over each plane at rest and under the hover and active washes the screens can reach (`PLANE_RULES` in `contrast.rs`). DBDelve's own tests use a 3:1 floor for some of these; Localith's floor is 4.5:1, so a few DBDelve values were moved in Oklch lightness only (same hue and chroma), by the smallest step that clears the floor. Disabled controls are exempt. The measured table is produced by `cargo test -p localith-gui --test contrast_table -- --nocapture`.
 
-| Theme | Token | DBDelve | DBLocal | Ratio (before -> after) | Reason |
+| Theme | Token | DBDelve | Localith | Ratio (before -> after) | Reason |
 |---|---|---|---|---:|---|
 | Dark | danger | `#ff645f` | `#ff7f77` | 3.88 -> 4.58 | danger text on the overlay plane (validation messages in dialogs) |
 | Dark | accent (`primary`, `ring`, `link`, `base.blue`) | `#4ba3f7` | `#53abff` | 4.22 -> 4.63 | accent text (links, badges) on the overlay plane |
@@ -94,7 +94,7 @@ Delete is always the trash glyph (`IconName::Trash`), never the backspace-style 
 
 ### Tidiness: one scale, one density
 
-DBDelve is calm because everything sits on one small scale. DBLocal now does the same; none of it changes behaviour.
+DBDelve is calm because everything sits on one small scale. Localith now does the same; none of it changes behaviour.
 
 | Rule | Value | Where it lives |
 |---|---|---|
@@ -136,7 +136,7 @@ Rules added: one grouped-card radius (10px) and row scale (36px minimum, 16px si
 - Hand-built clickable rows (create dialog engine cards and version rows, title-bar command search button, launcher quick-create tiles, launcher instance rows, and launcher action rows) are real tab stops (`components::apply_focus_ring`) and activate on Enter/Space; every dialog opens with focus inside it.
 - Status is never colour alone: running filled circle, stopped hollow circle, failed triangle, busy half circle, always accompanied by the status word.
 - No hover-only destructive/essential action. Primary actions are visible buttons; secondary/overflow actions use menus.
-- Theme override: `DBLOCAL_THEME=light|dark|system` forces a theme for a screenshot run or a test without touching the user's real desktop setting; the app otherwise follows the system appearance, including a live change.
+- Theme override: `LOCALITH_THEME=light|dark|system` forces a theme for a screenshot run or a test without touching the user's real desktop setting; the app otherwise follows the system appearance, including a live change.
 
 ## Live screens
 

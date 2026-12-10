@@ -3,12 +3,12 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use dblocal_core::model::{
+use localith_core::model::{
     AuthMode, DeleteMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port,
     Runtime,
 };
-use dblocal_core::service::mock::MockService;
-use dblocal_core::service::{
+use localith_core::service::mock::MockService;
+use localith_core::service::{
     CatalogView, DblService, InstanceView, OperationId, ServiceEvent, UriFormat,
 };
 
@@ -141,84 +141,84 @@ impl ScriptedLogs {
 }
 
 impl DblService for ScriptedLogs {
-    fn tail_logs(&self, _id: &InstanceId, _lines: usize) -> dblocal_core::Result<Vec<String>> {
+    fn tail_logs(&self, _id: &InstanceId, _lines: usize) -> localith_core::Result<Vec<String>> {
         let call = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
         if self.retry_at.contains(&call) {
-            return Err(dblocal_core::DblError::Storage {
+            return Err(localith_core::DblError::Storage {
                 reason: "transient read".to_owned(),
             });
         }
         match self.script.get(call - 1) {
             Some(Some(snapshot)) => Ok(snapshot.clone()),
-            _ => Err(dblocal_core::DblError::NotFound {
+            _ => Err(localith_core::DblError::NotFound {
                 kind: "instance",
                 name: "gone".to_owned(),
             }),
         }
     }
-    fn list_instances(&self) -> dblocal_core::Result<Vec<InstanceView>> {
+    fn list_instances(&self) -> localith_core::Result<Vec<InstanceView>> {
         self.inner.list_instances()
     }
-    fn catalog(&self) -> dblocal_core::Result<CatalogView> {
+    fn catalog(&self) -> localith_core::Result<CatalogView> {
         self.inner.catalog()
     }
-    fn refresh_catalog(&self, force: bool) -> dblocal_core::Result<OperationId> {
+    fn refresh_catalog(&self, force: bool) -> localith_core::Result<OperationId> {
         self.inner.refresh_catalog(force)
     }
-    fn validate_spec(&self, spec: &InstanceSpec) -> dblocal_core::Result<()> {
+    fn validate_spec(&self, spec: &InstanceSpec) -> localith_core::Result<()> {
         self.inner.validate_spec(spec)
     }
-    fn suggest_port(&self, engine: EngineKey) -> dblocal_core::Result<Port> {
+    fn suggest_port(&self, engine: EngineKey) -> localith_core::Result<Port> {
         self.inner.suggest_port(engine)
     }
-    fn create_instance(&self, spec: InstanceSpec) -> dblocal_core::Result<OperationId> {
+    fn create_instance(&self, spec: InstanceSpec) -> localith_core::Result<OperationId> {
         self.inner.create_instance(spec)
     }
-    fn start_instance(&self, id: &InstanceId) -> dblocal_core::Result<OperationId> {
+    fn start_instance(&self, id: &InstanceId) -> localith_core::Result<OperationId> {
         self.inner.start_instance(id)
     }
-    fn stop_instance(&self, id: &InstanceId) -> dblocal_core::Result<OperationId> {
+    fn stop_instance(&self, id: &InstanceId) -> localith_core::Result<OperationId> {
         self.inner.stop_instance(id)
     }
     fn delete_instance(
         &self,
         id: &InstanceId,
         mode: DeleteMode,
-    ) -> dblocal_core::Result<OperationId> {
+    ) -> localith_core::Result<OperationId> {
         self.inner.delete_instance(id, mode)
     }
-    fn change_port(&self, id: &InstanceId, port: Port) -> dblocal_core::Result<()> {
+    fn change_port(&self, id: &InstanceId, port: Port) -> localith_core::Result<()> {
         self.inner.change_port(id, port)
     }
-    fn data_size(&self, id: &InstanceId) -> dblocal_core::Result<u64> {
+    fn data_size(&self, id: &InstanceId) -> localith_core::Result<u64> {
         self.inner.data_size(id)
     }
-    fn set_autostart(&self, id: &InstanceId, enabled: bool) -> dblocal_core::Result<()> {
+    fn set_autostart(&self, id: &InstanceId, enabled: bool) -> localith_core::Result<()> {
         self.inner.set_autostart(id, enabled)
     }
-    fn cancel_operation(&self, id: &OperationId) -> dblocal_core::Result<()> {
+    fn cancel_operation(&self, id: &OperationId) -> localith_core::Result<()> {
         self.inner.cancel_operation(id)
     }
     fn connection_uri(
         &self,
         id: &InstanceId,
         format: UriFormat,
-    ) -> dblocal_core::Result<dblocal_core::secret::SecretString> {
+    ) -> localith_core::Result<localith_core::secret::SecretString> {
         self.inner.connection_uri(id, format)
     }
-    fn watch_logs(&self, id: &InstanceId, enabled: bool) -> dblocal_core::Result<()> {
+    fn watch_logs(&self, id: &InstanceId, enabled: bool) -> localith_core::Result<()> {
         self.inner.watch_logs(id, enabled)
     }
-    fn list_runtimes(&self) -> dblocal_core::Result<Vec<Runtime>> {
+    fn list_runtimes(&self) -> localith_core::Result<Vec<Runtime>> {
         self.inner.list_runtimes()
     }
-    fn remove_runtime(&self, runtime: &str) -> dblocal_core::Result<()> {
+    fn remove_runtime(&self, runtime: &str) -> localith_core::Result<()> {
         self.inner.remove_runtime(runtime)
     }
-    fn list_archives(&self) -> dblocal_core::Result<Vec<dblocal_core::model::ArchivedData>> {
+    fn list_archives(&self) -> localith_core::Result<Vec<localith_core::model::ArchivedData>> {
         self.inner.list_archives()
     }
-    fn purge_archive(&self, archive: &str) -> dblocal_core::Result<()> {
+    fn purge_archive(&self, archive: &str) -> localith_core::Result<()> {
         self.inner.purge_archive(archive)
     }
     fn subscribe(&self) -> tokio::sync::broadcast::Receiver<ServiceEvent> {

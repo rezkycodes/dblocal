@@ -1,6 +1,6 @@
 # Toolchains Catalog (`catalog/toolchains-v1.json`)
 
-DBLocal v0.3.0 adds managed local **Toolchains** (PHP, Node.js, and Composer)
+Localith v0.3.0 adds managed local **Toolchains** (PHP, Node.js, and Composer)
 alongside database engines. Toolchains use their own independent catalog file,
 `catalog/toolchains-v1.json`, so existing engine catalogs (`engines.json`,
 `engines-v2.json`, `engines-v3.json`) remain untouched.
@@ -73,7 +73,7 @@ Never edit `catalog/toolchains-v1.json` by hand. Always regenerate it through
 Two runs against unchanged upstream sources produce byte-identical JSON
 (2-space indent, trailing newline) except for `generated_at`.
 
-Client parsers in `dblocal-core` must be tolerant of unknown fields, unknown
+Client parsers in `localith-core` must be tolerant of unknown fields, unknown
 tools, unknown OS/arch values, and unknown profiles (skip with a warning rather
 than failing the whole file). The generator's own validator remains strict so
 typos fail CI.
@@ -132,7 +132,7 @@ typos fail CI.
 
 - **HTTPS only**: plain HTTP URLs and any redirect to a non-HTTPS scheme are
   refused. Redirects are capped at 5 hops.
-- **Polite client**: `User-Agent: dblocal-catalog-generator` with no host or
+- **Polite client**: `User-Agent: localith-catalog-generator` with no host or
   user metadata; retries up to 3 times with exponential backoff on network
   errors, HTTP 429, and 5xx.
 - **Resource bounds**: free disk check (`df`, minimum 512 MiB) before downloads;

@@ -1,4 +1,4 @@
-//! Embeds the toolchain catalog into `dblocal-core` at build time.
+//! Embeds the toolchain catalog into `localith-core` at build time.
 //!
 //! `catalog/toolchains-v1.json` is generated and owned by the catalog part, so it
 //! may not exist while the core part is built on its own. The embedded snapshot is
@@ -34,14 +34,14 @@ fn main() -> ExitCode {
         .join("toolchains-v1.json");
     let target = PathBuf::from(&out_dir).join("toolchains-v1.json");
     let profile = env::var("PROFILE").unwrap_or_default();
-    let allow_empty = env::var("DBLOCAL_ALLOW_EMPTY_TOOLCHAIN_CATALOG")
+    let allow_empty = env::var("LOCALITH_ALLOW_EMPTY_TOOLCHAIN_CATALOG")
         .map(|v| matches!(v.trim(), "1" | "true" | "TRUE"))
         .unwrap_or(false);
 
     // Rebuild when the generated catalog appears, changes, disappears, or the
     // override env var changes.
     println!("cargo:rerun-if-changed={}", source.display());
-    println!("cargo:rerun-if-env-changed=DBLOCAL_ALLOW_EMPTY_TOOLCHAIN_CATALOG");
+    println!("cargo:rerun-if-env-changed=LOCALITH_ALLOW_EMPTY_TOOLCHAIN_CATALOG");
 
     let bytes = match fs::read(&source) {
         Ok(bytes) => bytes,
@@ -49,7 +49,7 @@ fn main() -> ExitCode {
             eprintln!(
                 "build.rs: {} is missing; refusing to ship an empty toolchain catalog in a release build.\n\
                  Generate it with `cargo xtask toolchains-catalog --output catalog/toolchains-v1.json`,\n\
-                 or set DBLOCAL_ALLOW_EMPTY_TOOLCHAIN_CATALOG=1 to opt into an empty fallback.",
+                 or set LOCALITH_ALLOW_EMPTY_TOOLCHAIN_CATALOG=1 to opt into an empty fallback.",
                 source.display()
             );
             return ExitCode::FAILURE;

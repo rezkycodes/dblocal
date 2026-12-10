@@ -1,4 +1,4 @@
-//! Module-local errors for open-in-client (DBL-8300-8399).
+//! Module-local errors for open-in-client (LTH-8300-8399).
 //!
 //! This module must not leak secrets in `Debug` or `Display`. User messages
 //! are user-facing and live in [`super::messages`].
@@ -9,12 +9,12 @@ use crate::service::UserFacingError;
 
 use super::messages;
 
-pub const CODE_UNSUPPORTED_CLIENT: &str = "DBL-8300";
-pub const CODE_CLIENT_NOT_FOUND: &str = "DBL-8301";
-pub const CODE_LAUNCH_FAILED: &str = "DBL-8302";
-pub const CODE_INVALID_TARGET: &str = "DBL-8303";
-pub const CODE_NO_TERMINAL: &str = "DBL-8304";
-pub const CODE_SCRIPT_ERROR: &str = "DBL-8305";
+pub const CODE_UNSUPPORTED_CLIENT: &str = "LTH-8300";
+pub const CODE_CLIENT_NOT_FOUND: &str = "LTH-8301";
+pub const CODE_LAUNCH_FAILED: &str = "LTH-8302";
+pub const CODE_INVALID_TARGET: &str = "LTH-8303";
+pub const CODE_NO_TERMINAL: &str = "LTH-8304";
+pub const CODE_SCRIPT_ERROR: &str = "LTH-8305";
 
 /// Errors produced by client detection/planning/launch.
 #[derive(Clone, PartialEq, Eq)]
@@ -131,7 +131,7 @@ mod tests {
         let mut seen = BTreeSet::new();
         for err in all_variants() {
             let code = err.code();
-            let num: u16 = code.strip_prefix("DBL-").unwrap().parse().unwrap();
+            let num: u16 = code.strip_prefix("LTH-").unwrap().parse().unwrap();
             assert!((8300..=8399).contains(&num), "code out of range: {code}");
             assert!(seen.insert(code), "duplicate code {code}");
         }

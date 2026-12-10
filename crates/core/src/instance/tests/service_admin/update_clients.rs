@@ -45,7 +45,7 @@ fn check_update_reports_a_newer_release() {
         fetcher,
         installer,
         Some(InstallKind::PortableTarball {
-            exe_path: "/opt/dblocal".into(),
+            exe_path: "/opt/localith".into(),
         }),
         semver::Version::parse("0.1.0").unwrap(),
     );
@@ -79,7 +79,7 @@ fn check_update_reports_up_to_date() {
         fetcher,
         installer,
         Some(InstallKind::PortableTarball {
-            exe_path: "/opt/dblocal".into(),
+            exe_path: "/opt/localith".into(),
         }),
         semver::Version::parse("0.9.0").unwrap(),
     );
@@ -95,7 +95,7 @@ fn check_update_keeps_the_network_code_on_failure() {
         fetcher,
         installer,
         Some(InstallKind::PortableTarball {
-            exe_path: "/opt/dblocal".into(),
+            exe_path: "/opt/localith".into(),
         }),
         semver::Version::parse("0.1.0").unwrap(),
     );
@@ -114,7 +114,7 @@ fn check_update_carries_the_package_manager_hint() {
         fetcher,
         installer,
         Some(InstallKind::DistPackage {
-            exe_path: "/usr/bin/dblocal".into(),
+            exe_path: "/usr/bin/localith".into(),
             hint: PackageManagerHint::Rpm,
         }),
         semver::Version::parse("0.1.0").unwrap(),
@@ -136,7 +136,7 @@ fn apply_update_refuses_a_package_manager_install_before_downloading() {
         Arc::clone(&fetcher) as Arc<dyn UpdateFetcher>,
         Arc::clone(&installer) as Arc<dyn super::super::super::update_ops::UpdateInstaller>,
         Some(InstallKind::Homebrew {
-            exe_path: "/opt/homebrew/bin/dblocal".into(),
+            exe_path: "/opt/homebrew/bin/localith".into(),
         }),
         semver::Version::parse("0.1.0").unwrap(),
     );
@@ -159,7 +159,7 @@ fn apply_update_runs_the_installer_when_self_update_is_allowed() {
         fetcher,
         Arc::clone(&installer) as Arc<dyn super::super::super::update_ops::UpdateInstaller>,
         Some(InstallKind::PortableTarball {
-            exe_path: "/opt/dblocal".into(),
+            exe_path: "/opt/localith".into(),
         }),
         semver::Version::parse("0.1.0").unwrap(),
     );
@@ -313,11 +313,11 @@ fn download_installer_preflight_refuses_a_managed_install_before_downloading() {
     let installer = super::super::super::update_ops::DownloadInstaller::new(
         paths,
         runtime.handle().clone(),
-        std::path::PathBuf::from("/opt/dblocal"),
+        std::path::PathBuf::from("/opt/localith"),
     );
     let asset = crate::update::ReleaseAsset::new(
-        "dblocal-linux-x86_64.tar.gz",
-        "https://github.com/a/b/releases/download/v0.9.0/dblocal-linux-x86_64.tar.gz",
+        "localith-linux-x86_64.tar.gz",
+        "https://github.com/a/b/releases/download/v0.9.0/localith-linux-x86_64.tar.gz",
         100,
         crate::update::UpdateAssetKind::TarGz,
     );
@@ -335,7 +335,7 @@ fn download_installer_preflight_refuses_a_managed_install_before_downloading() {
         checksums,
     );
     let kind = InstallKind::DistPackage {
-        exe_path: "/usr/bin/dblocal".into(),
+        exe_path: "/usr/bin/localith".into(),
         hint: PackageManagerHint::Rpm,
     };
     let err = installer.install(&update, &kind).expect_err("refused");
@@ -484,12 +484,12 @@ fn the_admin_socket_is_resolved_only_on_unix() {
     let calls = Cell::new(0);
     let resolve = || {
         calls.set(calls.get() + 1);
-        Ok(PathBuf::from("/run/dblocal/mysqld-40001.sock"))
+        Ok(PathBuf::from("/run/localith/mysqld-40001.sock"))
     };
     let unix = admin_socket(true, resolve).expect("unix resolves");
     assert_eq!(
         unix.as_deref(),
-        Some(std::path::Path::new("/run/dblocal/mysqld-40001.sock"))
+        Some(std::path::Path::new("/run/localith/mysqld-40001.sock"))
     );
     assert_eq!(calls.get(), 1, "the unix arm resolves the socket once");
 
@@ -601,7 +601,7 @@ fn the_system_host_resolves_a_real_binary_on_path() {
         assert!(host.path_exists(&path));
     }
     // A name that cannot exist resolves to nothing.
-    assert!(host.which("dblocal-definitely-not-installed-xyz").is_none());
+    assert!(host.which("localith-definitely-not-installed-xyz").is_none());
     assert!(host.desktop_entries().is_empty());
 }
 
@@ -662,13 +662,13 @@ fn download_installer_rejects_a_disallowed_asset_host_before_any_request() {
     let installer = super::super::super::update_ops::DownloadInstaller::new(
         paths,
         runtime.handle().clone(),
-        std::path::PathBuf::from("/opt/dblocal"),
+        std::path::PathBuf::from("/opt/localith"),
     );
     // A self-update kind passes preflight, then the download rejects the host
     // synchronously (no network is touched), proving the tail is wired.
     let asset = crate::update::ReleaseAsset::new(
-        "dblocal-linux-x86_64.tar.gz",
-        "https://evil.example.com/dblocal.tar.gz",
+        "localith-linux-x86_64.tar.gz",
+        "https://evil.example.com/localith.tar.gz",
         100,
         crate::update::UpdateAssetKind::TarGz,
     );
@@ -686,7 +686,7 @@ fn download_installer_rejects_a_disallowed_asset_host_before_any_request() {
         checksums,
     );
     let kind = InstallKind::PortableTarball {
-        exe_path: "/opt/dblocal".into(),
+        exe_path: "/opt/localith".into(),
     };
     let err = installer
         .install(&update, &kind)

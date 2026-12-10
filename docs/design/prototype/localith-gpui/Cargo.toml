@@ -1,13 +1,13 @@
 [package]
-name = "dblocal"
+name = "localith"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
 license = "GPL-3.0-only"
-description = "DBLocal — manage local database servers (PostgreSQL, MySQL, MariaDB, Valkey) without containers. UI prototype built with GPUI Kit."
+description = "Localith — manage local database servers (PostgreSQL, MySQL, MariaDB, Valkey) without containers. UI prototype built with GPUI Kit."
 
 [[bin]]
-name = "dblocal"
+name = "localith"
 path = "src/main.rs"
 
 [dependencies]

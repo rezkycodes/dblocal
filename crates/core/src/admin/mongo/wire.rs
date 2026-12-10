@@ -1,6 +1,6 @@
 //! MongoDB OP_MSG wire protocol over a loopback `TcpStream`.
 //!
-//! Every message DBLocal sends is one OP_MSG (opcode 2013) with a single
+//! Every message Localith sends is one OP_MSG (opcode 2013) with a single
 //! kind-0 section carrying the command BSON document. Replies are parsed back
 //! into a [`bson::Document`], including the `saslContinue` conversation and the
 //! `{ok: 0, errmsg, code}` error shape. No compression, no TLS: the engine binds
@@ -22,7 +22,7 @@ use crate::secret::SecretString;
 
 /// OP_MSG opcode.
 const OP_MSG: i32 = 2013;
-/// Maximum message size DBLocal accepts from the server, in bytes.
+/// Maximum message size Localith accepts from the server, in bytes.
 ///
 /// A loopback admin session never receives a large payload; this bound stops a
 /// hostile or confused peer from asking us to allocate without limit.

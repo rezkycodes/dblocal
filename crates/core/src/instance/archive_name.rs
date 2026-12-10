@@ -185,7 +185,7 @@ mod tests {
     #[test]
     fn a_dangling_symlink_still_occupies_the_name() {
         let dir = tempfile::tempdir().expect("tmp");
-        std::os::unix::fs::symlink("/nonexistent-dblocal-target", dir.path().join("pg-1-2"))
+        std::os::unix::fs::symlink("/nonexistent-localith-target", dir.path().join("pg-1-2"))
             .expect("link");
         let target = free_target(dir.path(), "pg", "1-2").expect("free");
         assert_eq!(target, dir.path().join("pg-1-2-2"));

@@ -72,19 +72,19 @@ git diff --stat 5ce8019..HEAD
 - `cargo clippy --workspace --all-targets -- -D warnings`: **PASS** (exit 0)
 - `cargo build --workspace`: **PASS** (`Finished \`dev\` profile [unoptimized + debuginfo] target(s) in 1.33s`)
 - `cargo xtask ci`: **PASS** (`fmt check` + `clippy` + `tests` all green)
-  - `test result: ok. 8 passed; 0 failed` (dblocal-cli)
-  - `test result: ok. 70 passed; 0 failed` (dblocal-core lib)
-  - `test result: ok. 0 passed; 0 failed` (dblocal-gui, xtask, doc-tests)
+  - `test result: ok. 8 passed; 0 failed` (localith-cli)
+  - `test result: ok. 70 passed; 0 failed` (localith-core lib)
+  - `test result: ok. 0 passed; 0 failed` (localith-gui, xtask, doc-tests)
   - `xtask ci: all gates passed`
-- `cargo run -p dblocal-cli` (no args): **RC 0**
-- `cargo run -p dblocal-cli -- --help`: **RC 0**
-- `cargo run -p dblocal-cli -- bogus` (unknown): **RC 2**
-- `cargo run -p dblocal-cli -- list` (stub subcommand): **RC 1**
-- `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p dblocal-core`: **PASS** (exit 0, zero warnings)
-- `cargo check -p dblocal-core --features mock`: **PASS**
+- `cargo run -p localith-cli` (no args): **RC 0**
+- `cargo run -p localith-cli -- --help`: **RC 0**
+- `cargo run -p localith-cli -- bogus` (unknown): **RC 2**
+- `cargo run -p localith-cli -- list` (stub subcommand): **RC 1**
+- `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p localith-core`: **PASS** (exit 0, zero warnings)
+- `cargo check -p localith-core --features mock`: **PASS**
 - `cargo deny check licenses bans`: **FAIL (pre-existing, W0-D ownership)** — `deny.toml` absent; default config rejects many MIT/Apache-2.0 transitives while `bans ok`. Not fixed because W0-D owns `deny.toml`.
 
-## Coverage (`cargo llvm-cov -p dblocal-core --summary-only`)
+## Coverage (`cargo llvm-cov -p localith-core --summary-only`)
 
 ```
 Filename                      Regions    Missed Regions     Cover   Functions  Missed Functions  Executed       Lines      Missed Lines     Cover    Branches   Missed Branches     Cover

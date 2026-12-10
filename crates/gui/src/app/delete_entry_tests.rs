@@ -2,7 +2,7 @@
 //!
 //! The delete dialog, its typed-name check and `confirm_delete` already existed
 //! and were unit-tested, but nothing in the real app could open it: the only
-//! delete was `dblocal delete` in the CLI. These tests prove the two entry
+//! delete was `localith delete` in the CLI. These tests prove the two entry
 //! points the GUI now has — the instance header's "Delete" button and the palette
 //! row "Delete <name>" — reach the same handler, and that the mode and instance
 //! the user chose are what the service is asked to delete.
@@ -12,7 +12,7 @@
 //! these red is in `docs/dev/accessibility-checklist.md`.
 
 use super::*;
-use dblocal_core::model::DeleteMode;
+use localith_core::model::DeleteMode;
 
 /// The dialog open for `id`, with its mode.
 fn dialog_for(view: &Entity<Workspace>, cx: &VisualTestContext) -> Option<String> {

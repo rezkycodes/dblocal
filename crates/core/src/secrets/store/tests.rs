@@ -46,7 +46,7 @@ fn fake_store(keyring_available: bool) -> SecretStore<FakeBackend, FakeBackend> 
 #[test]
 fn set_prefers_the_keychain_when_available() {
     let store = fake_store(true);
-    let ref_ = reference_for(CredentialBackend::Keychain, "dblocal:kc");
+    let ref_ = reference_for(CredentialBackend::Keychain, "localith:kc");
     let backend = store.set(&ref_, &SecretString::from(CANARY)).expect("set");
     assert_eq!(backend, CredentialBackend::Keychain);
     assert_eq!(store.keyring_backend().len(), 1);
@@ -56,7 +56,7 @@ fn set_prefers_the_keychain_when_available() {
 #[test]
 fn set_falls_back_to_file_and_reports_it() {
     let store = fake_store(false);
-    let ref_ = reference_for(CredentialBackend::File, "dblocal:fallback");
+    let ref_ = reference_for(CredentialBackend::File, "localith:fallback");
     let backend = store
         .set(&ref_, &SecretString::from(CANARY))
         .expect("set falls back");
@@ -80,7 +80,7 @@ fn get_routes_by_recorded_backend() {
     // The same key exists in both backends with different values; `get` must
     // return the one named by the reference, not the keychain by default.
     let store = fake_store(true);
-    let base = reference_for(CredentialBackend::Keychain, "dblocal:recorded");
+    let base = reference_for(CredentialBackend::Keychain, "localith:recorded");
     let keychain_ref = with_backend(&base, CredentialBackend::Keychain);
     let file_ref = with_backend(&base, CredentialBackend::File);
     store
@@ -109,7 +109,7 @@ fn file_secret_readable_when_keychain_available_but_empty() {
     // was unavailable must stay readable once the keychain comes back but has
     // no entry. Routing by the record is what makes this work.
     let store = fake_store(true);
-    let ref_ = reference_for(CredentialBackend::File, "dblocal:headless-then-desktop");
+    let ref_ = reference_for(CredentialBackend::File, "localith:headless-then-desktop");
     store
         .file_backend()
         .set(&ref_, &SecretString::from("from-file"))
@@ -126,7 +126,7 @@ fn file_secret_readable_when_keychain_available_but_empty() {
 #[test]
 fn unavailable_recorded_backend_returns_its_error_without_touching_the_other() {
     let store = fake_store(false);
-    let ref_ = reference_for(CredentialBackend::Keychain, "dblocal:locked");
+    let ref_ = reference_for(CredentialBackend::Keychain, "localith:locked");
     store
         .file_backend()
         .set(&ref_, &SecretString::from("stale-file-copy"))
@@ -148,7 +148,7 @@ fn unavailable_recorded_backend_returns_its_error_without_touching_the_other() {
 #[test]
 fn present_keychain_secret_is_read() {
     let store = fake_store(true);
-    let ref_ = reference_for(CredentialBackend::Keychain, "dblocal:present");
+    let ref_ = reference_for(CredentialBackend::Keychain, "localith:present");
     store
         .keyring_backend()
         .set(&ref_, &SecretString::from(CANARY))
@@ -161,13 +161,13 @@ fn present_keychain_secret_is_read() {
 fn missing_recorded_secret_is_not_found_from_that_backend() {
     // Separate stores so each counter reflects exactly one read.
     let file_store = fake_store(true);
-    let file_ref = reference_for(CredentialBackend::File, "dblocal:absent");
+    let file_ref = reference_for(CredentialBackend::File, "localith:absent");
     let err = file_store.get(&file_ref).expect_err("missing");
     assert_eq!(err.code(), CODE_NOT_FOUND);
     assert_eq!(file_store.keyring_backend().get_calls(), 0);
 
     let keychain_store = fake_store(true);
-    let keyring_ref = reference_for(CredentialBackend::Keychain, "dblocal:absent-kc");
+    let keyring_ref = reference_for(CredentialBackend::Keychain, "localith:absent-kc");
     let err = keychain_store.get(&keyring_ref).expect_err("missing");
     assert_eq!(err.code(), CODE_NOT_FOUND);
     assert_eq!(keychain_store.file_backend().get_calls(), 0);
@@ -178,7 +178,7 @@ fn delete_removes_from_every_backend() {
     // `delete` must not depend on the verdict of whichever backend answered
     // first, so a stale copy in the other backend can never survive.
     let store = fake_store(true);
-    let ref_ = reference_for(CredentialBackend::Keychain, "dblocal:del");
+    let ref_ = reference_for(CredentialBackend::Keychain, "localith:del");
     store
         .keyring_backend()
         .set(&ref_, &SecretString::from("kc"))
@@ -196,7 +196,7 @@ fn delete_removes_from_every_backend() {
 #[test]
 fn delete_tolerates_an_unavailable_backend() {
     let store = fake_store(false);
-    let ref_ = reference_for(CredentialBackend::File, "dblocal:del-fallback");
+    let ref_ = reference_for(CredentialBackend::File, "localith:del-fallback");
     store
         .file_backend()
         .set(&ref_, &SecretString::from(CANARY))
@@ -208,7 +208,7 @@ fn delete_tolerates_an_unavailable_backend() {
 #[test]
 fn delete_is_idempotent_and_tolerates_missing_entries() {
     let store = fake_store(true);
-    let ref_ = reference_for(CredentialBackend::Keychain, "dblocal:everywhere");
+    let ref_ = reference_for(CredentialBackend::Keychain, "localith:everywhere");
 
     // Nothing stored anywhere yet: F-CRD-01 AC3 teardown must not fail.
     store.delete(&ref_).expect("delete when absent");
@@ -228,10 +228,10 @@ fn delete_surfaces_an_invalid_key_rather_than_swallowing_it() {
 }
 
 #[test]
-fn credential_ref_for_uses_the_dblocal_prefix_and_backend() {
+fn credential_ref_for_uses_the_localith_prefix_and_backend() {
     let id = InstanceId::new();
     let ref_ = credential_ref_for(&id, CredentialBackend::File, "postgres");
-    assert_eq!(ref_.key_ref(), format!("dblocal:{id}"));
+    assert_eq!(ref_.key_ref(), format!("localith:{id}"));
     assert_eq!(ref_.backend(), CredentialBackend::File);
     assert_eq!(ref_.username(), "postgres");
     assert_eq!(ref_.keychain_key(&id), ref_.key_ref());
@@ -272,7 +272,7 @@ fn real_file_backend_round_trips_through_the_store() {
     keyring.set_available(false);
     let store = SecretStore::new(keyring, file);
 
-    let ref_ = reference_for(CredentialBackend::File, "dblocal:real-file");
+    let ref_ = reference_for(CredentialBackend::File, "localith:real-file");
     let backend = store.set(&ref_, &SecretString::from(CANARY)).expect("set");
     assert_eq!(backend, CredentialBackend::File);
     assert_eq!(store.get(&ref_).expect("get").expose(), CANARY);
@@ -291,7 +291,7 @@ fn concurrent_store_writers_do_not_lose_the_last_value() {
         },
         FileBackend::new(dir.path().join("secrets")),
     ));
-    let ref_ = reference_for(CredentialBackend::File, "dblocal:race");
+    let ref_ = reference_for(CredentialBackend::File, "localith:race");
 
     let mut handles = Vec::new();
     for payload in ["x".repeat(1024), "y".repeat(1024)] {
@@ -330,14 +330,14 @@ fn error_surfaces_never_contain_the_secret() {
     assert!(!text.contains(CANARY));
 
     let missing = store
-        .get(&reference_for(CredentialBackend::File, "dblocal:absent"))
+        .get(&reference_for(CredentialBackend::File, "localith:absent"))
         .expect_err("missing");
     let text = format!("{missing:?} {missing} {}", missing.diagnostic());
     assert!(!text.contains(CANARY));
     assert_eq!(missing.code(), CODE_NOT_FOUND);
 
     let unavailable = fake_store(false)
-        .get(&reference_for(CredentialBackend::Keychain, "dblocal:down"))
+        .get(&reference_for(CredentialBackend::Keychain, "localith:down"))
         .expect_err("keychain down");
     assert_eq!(unavailable.code(), CODE_UNSUPPORTED);
     assert_ne!(unavailable.code(), CODE_SECRET);

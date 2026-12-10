@@ -5,16 +5,16 @@
 //! this needs a window or a live service, so every branch is unit-tested here
 //! and the view only reads it.
 //!
-//! Identifier validation deliberately calls `dblocal_core::admin::Identifier`
+//! Identifier validation deliberately calls `localith_core::admin::Identifier`
 //! instead of re-implementing the allowlist: the form rejects the obvious bad
 //! name with the same rule (and the same message) the service would
 //! apply, without a round trip (`F-DBU-01` AC4).
 
 use std::collections::{BTreeSet, HashMap};
 
-use dblocal_core::admin::Identifier;
-use dblocal_core::model::InstanceId;
-use dblocal_core::service::{DatabaseInfo, PrivilegeLevel, UserFacingError, UserInfo};
+use localith_core::admin::Identifier;
+use localith_core::model::InstanceId;
+use localith_core::service::{DatabaseInfo, PrivilegeLevel, UserFacingError, UserInfo};
 
 /// One read that may not have happened yet.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -204,8 +204,8 @@ pub fn drop_confirmation_matches(typed: &str, name: &str) -> bool {
 /// The label of a privilege level.
 pub fn level_label(level: PrivilegeLevel) -> &'static str {
     match level {
-        PrivilegeLevel::ReadOnly => dblocal_core::strings::UI_DATABASES_LEVEL_READ_ONLY,
-        PrivilegeLevel::ReadWrite => dblocal_core::strings::UI_DATABASES_LEVEL_READ_WRITE,
+        PrivilegeLevel::ReadOnly => localith_core::strings::UI_DATABASES_LEVEL_READ_ONLY,
+        PrivilegeLevel::ReadWrite => localith_core::strings::UI_DATABASES_LEVEL_READ_WRITE,
     }
 }
 
@@ -215,9 +215,9 @@ pub fn level_label(level: PrivilegeLevel) -> &'static str {
 /// level it did not read; the superuser flag is the one fact it does carry.
 pub fn user_label(user: &UserInfo) -> &'static str {
     if user.is_superuser() {
-        dblocal_core::strings::UI_DATABASES_LEVEL_SUPERUSER
+        localith_core::strings::UI_DATABASES_LEVEL_SUPERUSER
     } else {
-        dblocal_core::strings::UI_DATABASES_LEVEL_LOGIN
+        localith_core::strings::UI_DATABASES_LEVEL_LOGIN
     }
 }
 
@@ -268,8 +268,8 @@ mod tests {
         value = Loadable::Ready(7);
         assert_eq!(value.ready(), Some(&7));
 
-        value = Loadable::Failed(UserFacingError::new("DBL-8111", "unsupported"));
-        assert_eq!(value.error().map(|e| e.code.as_str()), Some("DBL-8111"));
+        value = Loadable::Failed(UserFacingError::new("LTH-8111", "unsupported"));
+        assert_eq!(value.error().map(|e| e.code.as_str()), Some("LTH-8111"));
         assert!(value.ready().is_none());
     }
 
@@ -281,12 +281,12 @@ mod tests {
         for bad in ["", "1app", "app-dev", "app dev", "app;drop", "postgres"] {
             let err = validate_database_name(bad).expect_err(bad);
             assert_eq!(
-                err.code, "DBL-8101",
+                err.code, "LTH-8101",
                 "{bad} must be rejected with the identifier code"
             );
             assert_eq!(
                 err.message,
-                dblocal_core::admin::messages::ERR_INVALID_IDENTIFIER,
+                localith_core::admin::messages::ERR_INVALID_IDENTIFIER,
                 "{bad}: the form must show the service's own sentence"
             );
         }
@@ -328,7 +328,7 @@ mod tests {
     #[test]
     fn busy_tracks_one_action_without_affecting_the_others() {
         let mut admin = InstanceAdmin {
-            error: Some(UserFacingError::new("DBL-8104", "exists")),
+            error: Some(UserFacingError::new("LTH-8104", "exists")),
             ..InstanceAdmin::default()
         };
         admin.begin(AdminAction::CreateDatabase);
@@ -357,7 +357,7 @@ mod tests {
         admin.data = Loadable::Ready(AdminData::default());
         assert!(admin.rows().is_empty());
 
-        admin.data = Loadable::Failed(UserFacingError::new("DBL-8111", "no"));
+        admin.data = Loadable::Failed(UserFacingError::new("LTH-8111", "no"));
         assert!(admin.users().is_empty());
     }
 
@@ -380,19 +380,19 @@ mod tests {
     fn level_and_user_labels_are_the_expected_strings() {
         assert_eq!(
             level_label(PrivilegeLevel::ReadOnly),
-            dblocal_core::strings::UI_DATABASES_LEVEL_READ_ONLY
+            localith_core::strings::UI_DATABASES_LEVEL_READ_ONLY
         );
         assert_eq!(
             level_label(PrivilegeLevel::ReadWrite),
-            dblocal_core::strings::UI_DATABASES_LEVEL_READ_WRITE
+            localith_core::strings::UI_DATABASES_LEVEL_READ_WRITE
         );
         assert_eq!(
             user_label(&UserInfo::new("postgres", true, true)),
-            dblocal_core::strings::UI_DATABASES_LEVEL_SUPERUSER
+            localith_core::strings::UI_DATABASES_LEVEL_SUPERUSER
         );
         assert_eq!(
             user_label(&UserInfo::new("app_rw", true, false)),
-            dblocal_core::strings::UI_DATABASES_LEVEL_LOGIN
+            localith_core::strings::UI_DATABASES_LEVEL_LOGIN
         );
     }
 }

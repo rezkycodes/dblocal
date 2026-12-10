@@ -5,10 +5,10 @@
 # normalized before checksum generation.
 # Sourced by release workflow steps and packaging tests. Do not execute directly.
 
-# dblocal_asset_check_name <path-or-basename>
+# localith_asset_check_name <path-or-basename>
 # Returns 0 if the basename contains only [A-Za-z0-9._-], otherwise prints an
 # error to stderr and returns 1.
-dblocal_asset_check_name() {
+localith_asset_check_name() {
   local base="${1##*/}"
   if [ -z "$base" ] || [[ ! "$base" =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "error: release asset filename contains characters outside [A-Za-z0-9._-]: ${base}" >&2
@@ -17,11 +17,11 @@ dblocal_asset_check_name() {
   return 0
 }
 
-# dblocal_asset_normalize_dir <dir>
+# localith_asset_normalize_dir <dir>
 # Renames any regular file in <dir> whose basename contains '~' by replacing '~'
-# with '.', then verifies every file in <dir> passes dblocal_asset_check_name.
+# with '.', then verifies every file in <dir> passes localith_asset_check_name.
 # Does not modify package metadata inside .deb/.rpm files.
-dblocal_asset_normalize_dir() {
+localith_asset_normalize_dir() {
   local dir="$1" f base norm
   if [ ! -d "$dir" ]; then
     echo "error: asset directory not found: $dir" >&2
@@ -40,7 +40,7 @@ dblocal_asset_normalize_dir() {
       echo "info: normalized release asset filename: ${base} -> ${norm}" >&2
       base="$norm"
     fi
-    dblocal_asset_check_name "$base" || return 1
+    localith_asset_check_name "$base" || return 1
   done
   return 0
 }

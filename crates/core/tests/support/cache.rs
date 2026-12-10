@@ -12,10 +12,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use dblocal_core::engine::layout::runtime_is_installed;
-use dblocal_core::model::EngineKey;
-use dblocal_core::paths::DblPaths;
-use dblocal_core::platform::Arch;
+use localith_core::engine::layout::runtime_is_installed;
+use localith_core::model::EngineKey;
+use localith_core::paths::DblPaths;
+use localith_core::platform::Arch;
 
 /// The developer's real `HOME`, captured before any test redirects it.
 static REAL_HOME: OnceLock<PathBuf> = OnceLock::new();
@@ -39,10 +39,10 @@ pub fn real_home() -> PathBuf {
 
 /// Cache root, outside every temp home and outside the repository.
 pub fn cache_root() -> PathBuf {
-    if let Some(dir) = std::env::var_os("DBLOCAL_E2E_RUNTIME_CACHE") {
+    if let Some(dir) = std::env::var_os("LOCALITH_E2E_RUNTIME_CACHE") {
         return PathBuf::from(dir);
     }
-    std::env::temp_dir().join("dblocal-e2e-runtime-cache")
+    std::env::temp_dir().join("localith-e2e-runtime-cache")
 }
 
 fn cached_runtime(engine: EngineKey, version: &str) -> PathBuf {
@@ -119,7 +119,7 @@ pub fn extract_archive_to_runtime(
     if runtime_is_installed(&target, engine) {
         return true;
     }
-    let cache = real_home().join(".cache/dblocal-dev");
+    let cache = real_home().join(".cache/localith-dev");
     let archive = cache.join(archive_name);
     if !archive.is_file() {
         return false;

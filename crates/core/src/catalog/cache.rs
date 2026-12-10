@@ -15,7 +15,7 @@ use crate::catalog::validate::validate_document_tolerant;
 use crate::error::Result;
 use crate::paths::DblPaths;
 
-/// Sub-directory of the DBLocal home that holds refreshed data.
+/// Sub-directory of the Localith home that holds refreshed data.
 pub const DIR_CACHE: &str = "cache";
 /// File name of the cached catalog document.
 pub const CATALOG_CACHE_FILE: &str = "catalog.json";
@@ -62,7 +62,7 @@ impl CachedDocument {
     }
 }
 
-/// Cache file location under a DBLocal home.
+/// Cache file location under a Localith home.
 pub fn catalog_cache_path(paths: &DblPaths) -> PathBuf {
     paths.root().join(DIR_CACHE).join(CATALOG_CACHE_FILE)
 }

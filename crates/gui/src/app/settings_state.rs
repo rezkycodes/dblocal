@@ -6,7 +6,7 @@
 //! remains here is the login item, whose switch must keep showing the machine's
 //! real state through a write and after one fails.
 
-use dblocal_core::service::UserFacingError;
+use localith_core::service::UserFacingError;
 
 use super::login_item::LoginStatus;
 
@@ -92,8 +92,8 @@ impl SettingsState {
 ///
 /// Mirrors `InstallKind` without adding a `Display` impl to the core type: the
 /// GUI is the only consumer that shows a word for it.
-pub fn install_kind_label(kind: &dblocal_core::update::InstallKind) -> &'static str {
-    use dblocal_core::update::InstallKind;
+pub fn install_kind_label(kind: &localith_core::update::InstallKind) -> &'static str {
+    use localith_core::update::InstallKind;
     match kind {
         InstallKind::AppImage { .. } => "AppImage",
         InstallKind::PortableTarball { .. } => "Portable tarball",
@@ -111,7 +111,7 @@ pub fn install_kind_label(kind: &dblocal_core::update::InstallKind) -> &'static 
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use dblocal_core::update::InstallKind;
+    use localith_core::update::InstallKind;
 
     use super::*;
 
@@ -119,7 +119,7 @@ mod tests {
     fn opening_resets_every_previous_answer() {
         let mut state = SettingsState {
             open: false,
-            login: LoginState::Failed(UserFacingError::new("DBL-8504", "no"), None),
+            login: LoginState::Failed(UserFacingError::new("LTH-8504", "no"), None),
         };
         state.open();
         assert!(state.open);
@@ -136,7 +136,7 @@ mod tests {
         assert!(!state.login_enabled());
 
         state.login = LoginState::Failed(
-            UserFacingError::new("DBL-8502", "systemctl"),
+            UserFacingError::new("LTH-8502", "systemctl"),
             Some(off.clone()),
         );
         assert!(!state.login_enabled(), "a failed enable reported enabled");
@@ -147,7 +147,7 @@ mod tests {
             location: off.location.clone(),
         };
         state.login = LoginState::Failed(
-            UserFacingError::new("DBL-8503", "systemctl"),
+            UserFacingError::new("LTH-8503", "systemctl"),
             Some(on.clone()),
         );
         assert!(state.login_enabled(), "a failed disable reported disabled");
@@ -180,29 +180,29 @@ mod tests {
 
     #[test]
     fn every_install_kind_has_a_label() {
-        use dblocal_core::update::PackageManagerHint;
+        use localith_core::update::PackageManagerHint;
         let kinds = [
             InstallKind::AppImage {
                 appimage_path: "/a.AppImage".into(),
             },
             InstallKind::PortableTarball {
-                exe_path: "/opt/dblocal/dblocal".into(),
+                exe_path: "/opt/localith/localith".into(),
             },
             InstallKind::WindowsZip {
-                exe_path: "C:\\dblocal.exe".into(),
+                exe_path: "C:\\localith.exe".into(),
             },
             InstallKind::WindowsMsi {
-                exe_path: "C:\\dblocal.exe".into(),
+                exe_path: "C:\\localith.exe".into(),
             },
             InstallKind::MacApp {
-                bundle_path: "/Applications/DBLocal.app".into(),
+                bundle_path: "/Applications/Localith.app".into(),
             },
             InstallKind::DistPackage {
-                exe_path: "/usr/bin/dblocal".into(),
+                exe_path: "/usr/bin/localith".into(),
                 hint: PackageManagerHint::Dpkg,
             },
             InstallKind::Homebrew {
-                exe_path: "/opt/homebrew/bin/dblocal".into(),
+                exe_path: "/opt/homebrew/bin/localith".into(),
             },
             InstallKind::Unknown {
                 exe_path: "/x".into(),

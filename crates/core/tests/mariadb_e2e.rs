@@ -1,9 +1,9 @@
-//! Real MariaDB integration tests. Gated by DBLOCAL_E2E=1.
+//! Real MariaDB integration tests. Gated by LOCALITH_E2E=1.
 //!
 //! Run under the machine lock:
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" env DBLOCAL_E2E=1 \
-//!   CARGO_TARGET_DIR="$HOME/.cache/dblocal-target" \
-//!   cargo test -p dblocal-core --test mariadb_e2e -- --ignored --nocapture
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" env LOCALITH_E2E=1 \
+//!   CARGO_TARGET_DIR="$HOME/.cache/localith-target" \
+//!   cargo test -p localith-core --test mariadb_e2e -- --ignored --nocapture
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::fs;
@@ -14,9 +14,9 @@ use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dblocal_core::engine::{EngineAdapter, Health, MariaDbAdapter};
-use dblocal_core::model::{AuthMode, Port};
-use dblocal_core::secret::SecretString;
+use localith_core::engine::{EngineAdapter, Health, MariaDbAdapter};
+use localith_core::model::{AuthMode, Port};
+use localith_core::secret::SecretString;
 
 const MDB118_ARCHIVE: &str = "mariadb-11.8.10-linux-systemd-x86_64.tar.gz";
 const MDB114_ARCHIVE: &str = "mariadb-11.4.14-linux-systemd-x86_64.tar.gz";
@@ -38,13 +38,13 @@ const PORT_SIDE_114: u16 = 29019;
 const PORT_BOOTSTRAP_HELD: u16 = 29020;
 
 fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E").ok().as_deref() != Some("1") {
-        panic!("set DBLOCAL_E2E=1 to run real-engine integration tests");
+    if std::env::var("LOCALITH_E2E").ok().as_deref() != Some("1") {
+        panic!("set LOCALITH_E2E=1 to run real-engine integration tests");
     }
 }
 
 fn cache_dir() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/dblocal-dev")
+    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/localith-dev")
 }
 
 fn extract_tar_gz(archive: &Path, dest: &Path) {
@@ -144,8 +144,8 @@ fn init_ctx(
     port: u16,
     auth: AuthMode,
     password: Option<&str>,
-) -> dblocal_core::engine::InitContext {
-    dblocal_core::engine::InitContext {
+) -> localith_core::engine::InitContext {
+    localith_core::engine::InitContext {
         instance_name: "mdb-e2e".into(),
         runtime_dir: runtime.to_path_buf(),
         data_dir: data.to_path_buf(),
@@ -164,8 +164,8 @@ fn run_ctx(
     port: u16,
     auth: AuthMode,
     password: Option<&str>,
-) -> dblocal_core::engine::RunContext {
-    dblocal_core::engine::RunContext {
+) -> localith_core::engine::RunContext {
+    localith_core::engine::RunContext {
         instance_name: "mdb-e2e".into(),
         runtime_dir: runtime.to_path_buf(),
         data_dir: data.to_path_buf(),
@@ -176,7 +176,7 @@ fn run_ctx(
         superuser: "root".into(),
         auth,
         credential: password
-            .map(|p| dblocal_core::engine::Credential::new("root", SecretString::from(p))),
+            .map(|p| localith_core::engine::Credential::new("root", SecretString::from(p))),
     }
 }
 
@@ -387,7 +387,7 @@ fn shared_runtime_118() -> PathBuf {
     RUNTIME
         .get_or_init(|| {
             let base = PathBuf::from(std::env::var_os("HOME").expect("HOME"))
-                .join(".cache/dblocal-e2e-shared");
+                .join(".cache/localith-e2e-shared");
             fs::create_dir_all(&base).expect("shared base");
             maybe_install_libcrypt_shim(&base);
             let cache = cache_dir();
@@ -407,7 +407,7 @@ fn shared_runtime_114() -> Option<PathBuf> {
     RUNTIME
         .get_or_init(|| {
             let base = PathBuf::from(std::env::var_os("HOME").expect("HOME"))
-                .join(".cache/dblocal-e2e-shared");
+                .join(".cache/localith-e2e-shared");
             fs::create_dir_all(&base).expect("shared base");
             maybe_install_libcrypt_shim(&base);
             let cache = cache_dir();
@@ -517,7 +517,7 @@ fn scan_dir_for_secrets(root: &Path, needles: &[&str]) -> Vec<(PathBuf, String)>
 }
 
 #[test]
-#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with DBLOCAL_E2E=1 under flock $HOME/.cache/dblocal-e2e.lock"]
+#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with LOCALITH_E2E=1 under flock $HOME/.cache/localith-e2e.lock"]
 fn mariadb_118_password_cycle() {
     require_e2e();
     let tmp = tempfile::tempdir().expect("tmp");
@@ -555,7 +555,7 @@ fn mariadb_118_password_cycle() {
             Some(pw),
         ))
         .expect("health");
-    assert!(matches!(h, dblocal_core::engine::Health::Ready));
+    assert!(matches!(h, localith_core::engine::Health::Ready));
 
     let ver = sql_query(&rt, port, "root", Some(pw), "SELECT VERSION();");
     assert!(ver.contains("11.8.10-MariaDB"), "version: {ver}");
@@ -619,7 +619,7 @@ fn mariadb_118_password_cycle() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with DBLOCAL_E2E=1 under flock $HOME/.cache/dblocal-e2e.lock"]
+#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with LOCALITH_E2E=1 under flock $HOME/.cache/localith-e2e.lock"]
 fn mariadb_118_no_password_cycle() {
     require_e2e();
     let tmp = tempfile::tempdir().expect("tmp");
@@ -655,7 +655,7 @@ fn mariadb_118_no_password_cycle() {
             None,
         ))
         .expect("health");
-    assert!(matches!(h, dblocal_core::engine::Health::Ready));
+    assert!(matches!(h, localith_core::engine::Health::Ready));
 
     let who = sql_query(&rt, port, "root", None, "SELECT CURRENT_USER();");
     assert!(
@@ -678,12 +678,12 @@ fn mariadb_118_no_password_cycle() {
 
     let uri = MariaDbAdapter.connection_uri_no_password(
         &run_ctx(&rt, &data, &logs, &run, port, AuthMode::None, None),
-        dblocal_core::service::UriFormat::Uri,
+        localith_core::service::UriFormat::Uri,
     );
     assert_eq!(uri.expose(), format!("mysql://root@127.0.0.1:{port}/"));
     let env = MariaDbAdapter.connection_uri_no_password(
         &run_ctx(&rt, &data, &logs, &run, port, AuthMode::None, None),
-        dblocal_core::service::UriFormat::DotEnv,
+        localith_core::service::UriFormat::DotEnv,
     );
     assert!(
         !env.expose().contains("DB_PASSWORD"),
@@ -714,7 +714,7 @@ fn mariadb_118_no_password_cycle() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with DBLOCAL_E2E=1 under flock $HOME/.cache/dblocal-e2e.lock"]
+#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with LOCALITH_E2E=1 under flock $HOME/.cache/localith-e2e.lock"]
 fn mariadb_118_hostile_password_and_no_file_leak() {
     require_e2e();
     let tmp = tempfile::tempdir().expect("tmp");
@@ -861,7 +861,7 @@ fn resolve_socket_path(data_dir: &Path, port: u16) -> PathBuf {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with DBLOCAL_E2E=1 under flock $HOME/.cache/dblocal-e2e.lock"]
+#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with LOCALITH_E2E=1 under flock $HOME/.cache/localith-e2e.lock"]
 fn mariadb_118_restart_after_volatile_dirs_removed() {
     require_e2e();
     let tmp = tempfile::tempdir().expect("tmp");
@@ -921,7 +921,7 @@ fn mariadb_118_restart_after_volatile_dirs_removed() {
     assert!(wait_tcp_gone(port, Duration::from_secs(30)));
 
     // Remove only this instance's own stale socket file. The fallback socket
-    // directory is shared per user and holds the live sockets of other DBLocal
+    // directory is shared per user and holds the live sockets of other Localith
     // instances, so a test must never delete it.
     if sock.exists() {
         fs::remove_file(&sock).expect("remove stale socket file");
@@ -958,7 +958,7 @@ fn mariadb_118_restart_after_volatile_dirs_removed() {
     assert!(!private_dir_path.exists());
 
     let run_ctx_v = run_ctx(&rt, &data, &logs, &run, port, AuthMode::Password, Some(pw));
-    dblocal_core::engine::prepare_mariadb_run(&run_ctx_v).expect("prepare_run");
+    localith_core::engine::prepare_mariadb_run(&run_ctx_v).expect("prepare_run");
     assert!(
         private_dir_path.is_dir(),
         "prepare_run recreates the private socket dir"
@@ -1000,7 +1000,7 @@ fn mariadb_118_restart_after_volatile_dirs_removed() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with DBLOCAL_E2E=1 under flock $HOME/.cache/dblocal-e2e.lock"]
+#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with LOCALITH_E2E=1 under flock $HOME/.cache/localith-e2e.lock"]
 fn mariadb_118_shared_tmpdir_isolated() {
     require_e2e();
     // The default process TMPDIR is already shared by every e2e test that runs in
@@ -1083,7 +1083,7 @@ fn mariadb_118_shared_tmpdir_isolated() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with DBLOCAL_E2E=1 under flock $HOME/.cache/dblocal-e2e.lock"]
+#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with LOCALITH_E2E=1 under flock $HOME/.cache/localith-e2e.lock"]
 fn mariadb_118_long_socket_path_fallback() {
     require_e2e();
     let tmp = tempfile::tempdir().expect("tmp");
@@ -1175,7 +1175,7 @@ fn mariadb_118_long_socket_path_fallback() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MariaDB 11.8 and 11.4 tarballs; run with DBLOCAL_E2E=1 under flock $HOME/.cache/dblocal-e2e.lock"]
+#[ignore = "e2e: requires cached MariaDB 11.8 and 11.4 tarballs; run with LOCALITH_E2E=1 under flock $HOME/.cache/localith-e2e.lock"]
 fn mariadb_two_instances_side_by_side() {
     require_e2e();
     let cache = cache_dir();
@@ -1365,7 +1365,7 @@ fn mariadb_two_instances_side_by_side() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with DBLOCAL_E2E=1 under flock $HOME/.cache/dblocal-e2e.lock"]
+#[ignore = "e2e: requires cached MariaDB 11.8 tarball; run with LOCALITH_E2E=1 under flock $HOME/.cache/localith-e2e.lock"]
 fn mariadb_118_bootstrap_init_succeeds_with_foreign_listener_on_instance_port() {
     // E2: the password bootstrap must not bind the instance TCP port, so
     // initialize must not depend on that port being free.

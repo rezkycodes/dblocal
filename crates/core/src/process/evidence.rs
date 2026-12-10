@@ -52,7 +52,7 @@ fn detached_survival_evidence() {
 fn a_grandchild_survives_its_parent_exiting() {
     // Stronger survival proof: a helper process starts the future engine and
     // exits. The engine is reparented to init/systemd, exactly what happens when
-    // DBLocal quits, and must still validate as ours afterwards.
+    // Localith quits, and must still validate as ours afterwards.
     let dir = tempdir().expect("tempdir");
     let pidfile = dir.path().join("engine.pid");
     let log = dir.path().join("helper.log");

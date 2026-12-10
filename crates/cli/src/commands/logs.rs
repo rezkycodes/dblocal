@@ -1,8 +1,8 @@
 use std::time::Duration;
 
-use dblocal_core::DblError;
-use dblocal_core::model::InstanceId;
-use dblocal_core::service::DblService;
+use localith_core::DblError;
+use localith_core::model::InstanceId;
+use localith_core::service::DblService;
 
 use crate::cli::EXIT_OK;
 use crate::commands::{Ctx, find_instance};

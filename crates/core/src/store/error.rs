@@ -15,7 +15,7 @@ pub(crate) enum Constraint {
     PrimaryKey,
 }
 
-/// Maps any SQLite failure to [`DblError::Storage`] (`DBL-3003`).
+/// Maps any SQLite failure to [`DblError::Storage`] (`LTH-3003`).
 pub(crate) fn map_sql(err: rusqlite::Error) -> DblError {
     DblError::Storage {
         reason: err.to_string(),

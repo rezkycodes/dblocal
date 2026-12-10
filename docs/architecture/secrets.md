@@ -1,6 +1,6 @@
 # Credential storage (W1-E)
 
-This document records how DBLocal stores instance passwords, which OS keychain
+This document records how Localith stores instance passwords, which OS keychain
 backends it compiles and which ones were actually exercised on the build
 machine. It is the reference for PRD `F-CRD-01`, `F-CRD-03` and decision D-17.
 
@@ -11,9 +11,9 @@ Hard invariants: AGENTS.md §3 items 4 and 5.
 
 | Item | Where it lives |
 |---|---|
-| The password itself | OS keychain, or `~/.dblocal/secrets/<ref>` |
+| The password itself | OS keychain, or `~/.localith/secrets/<ref>` |
 | `CredentialBackend` (which one) | `state.db`, `instances.credential_backend` |
-| Key reference (`dblocal:<instance-id>`) | `state.db`, computed by `credential_ref_for` |
+| Key reference (`localith:<instance-id>`) | `state.db`, computed by `credential_ref_for` |
 | Username | `state.db` (**not** a secret) |
 | The password in a log/error/argv/`Debug` | never |
 
@@ -69,8 +69,8 @@ the wire protocol in Rust, so it builds and links with no `pkg-config` dependenc
 instead of `crypto-openssl`, which also keeps `cargo deny check bans`
 (openssl/native-tls forbidden) green.
 
-Linux keyring keys are the `service` = `dblocal` and `user` = the reference's
-`key_ref` (`dblocal:<instance-id>`), matching `F-CRD-01` AC1.
+Linux keyring keys are the `service` = `localith` and `user` = the reference's
+`key_ref` (`localith:<instance-id>`), matching `F-CRD-01` AC1.
 
 **Rejected alternatives**
 
@@ -82,11 +82,11 @@ Linux keyring keys are the `service` = `dblocal` and `user` = the reference's
 
 **Error classification.** `keyring` errors are mapped in one place:
 
-| `keyring` error | DBLocal error | Meaning |
+| `keyring` error | Localith error | Meaning |
 |---|---|---|
-| `NoEntry` | `DblError::NotFound` (DBL-1002) | Nothing stored; normal |
-| `NoDefaultStore`, `NoStorageAccess`, `PlatformFailure` | `DblError::Unsupported` (DBL-6001) | Keychain unusable **now** → fall back |
-| `BadEncoding`, `BadStoreFormat`, `TooLong`, `Invalid`, `Ambiguous`, `NotSupportedByStore` | `DblError::Secret` (DBL-5001) | Store rejected the value; do not fall back |
+| `NoEntry` | `DblError::NotFound` (LTH-1002) | Nothing stored; normal |
+| `NoDefaultStore`, `NoStorageAccess`, `PlatformFailure` | `DblError::Unsupported` (LTH-6001) | Keychain unusable **now** → fall back |
+| `BadEncoding`, `BadStoreFormat`, `TooLong`, `Invalid`, `Ambiguous`, `NotSupportedByStore` | `DblError::Secret` (LTH-5001) | Store rejected the value; do not fall back |
 | unknown (`#[non_exhaustive]`) | `DblError::Unsupported` | Fall back rather than hard-fail |
 
 Only `Unsupported` triggers the file fallback. A `NotFound` from a healthy
@@ -100,12 +100,12 @@ message; only a debug-level log line records the mapping.
 Path: `<root>/secrets/<file-name>`, where `<file-name>` is derived from the key
 reference by `file_name_for`. Every allowed character (`A-Za-z0-9`, `.`, `-`,
 `_`) is kept, every `:` becomes `%3A`, and the whole name is prefixed `cred-`.
-So `dblocal:<instance-id>` lives at `~/.dblocal/secrets/cred-dblocal%3A<id>`
-(production) or `<DBLOCAL_HOME>/secrets/cred-dblocal%3A<id>` (tests).
+So `localith:<instance-id>` lives at `~/.localith/secrets/cred-localith%3A<id>`
+(production) or `<LOCALITH_HOME>/secrets/cred-localith%3A<id>` (tests).
 
-Why encode at all: `:` is legal in the key (`dblocal:<instance-id>`) but on
-NTFS `secrets\cred-dblocal:<id>` would name an *alternate data stream* of a file
-called `cred-dblocal`, and renaming the temp file onto it fails, so the fallback
+Why encode at all: `:` is legal in the key (`localith:<instance-id>`) but on
+NTFS `secrets\cred-localith:<id>` would name an *alternate data stream* of a file
+called `cred-localith`, and renaming the temp file onto it fails, so the fallback
 would not work on Windows at all. `%` is not a legal key character, so `%3A` can
 only ever come from a `:`, which makes the mapping injective: two distinct keys
 can never share a file name. The `cred-` prefix means a key that happens to be a
@@ -135,7 +135,7 @@ atomic counter and the PID; the rename is atomic, so a reader sees the old value
 or the new one, never a torn file (covered by a two-writer test).
 
 Windows: `std::fs` cannot apply a POSIX mode. The file inherits the ACL of
-`%USERPROFILE%\.dblocal\secrets`, which is normally user-only. A full ACL
+`%USERPROFILE%\.localith\secrets`, which is normally user-only. A full ACL
 restriction would need `windows-sys` ACL APIs; that is documented here as
 best-effort rather than implemented.
 
@@ -222,8 +222,8 @@ mode without a password, or no-auth mode carrying one).
 Run the ignored smoke test with:
 
 ```sh
-export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
-cargo test -p dblocal-core --lib secrets::keyring -- --ignored
+export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
+cargo test -p localith-core --lib secrets::keyring -- --ignored
 ```
 
 ## What was compiled and what was run on this machine
@@ -231,7 +231,7 @@ cargo test -p dblocal-core --lib secrets::keyring -- --ignored
 Measured on the W1-E build host (Linux, no `libsecret-1`, no `libdbus` dev
 packages):
 
-**Compiled** (`cargo build -p dblocal-core`, target `x86_64-unknown-linux-gnu`):
+**Compiled** (`cargo build -p localith-core`, target `x86_64-unknown-linux-gnu`):
 
 - `keyring` 4.2.0 with `v1`
 - `zbus-secret-service-keyring-store` 1.0.1
@@ -268,4 +268,4 @@ packages):
 3. The file fallback is never world-readable and never follows a symlink.
 4. A credential lives in exactly one backend; the backend is recorded and
    reported, never guessed.
-5. No elevation, no writes outside `~/.dblocal`.
+5. No elevation, no writes outside `~/.localith`.

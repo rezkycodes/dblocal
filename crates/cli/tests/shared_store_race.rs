@@ -9,9 +9,9 @@
 
 use std::sync::{Arc, Barrier};
 
-use dblocal_core::model::{AuthMode, EngineKey, InstanceName, InstanceSpec, InstanceStatus, Port};
-use dblocal_core::paths::DblPaths;
-use dblocal_core::service::{DblService, LocalService, ServiceOptions};
+use localith_core::model::{AuthMode, EngineKey, InstanceName, InstanceSpec, InstanceStatus, Port};
+use localith_core::paths::DblPaths;
+use localith_core::service::{DblService, LocalService, ServiceOptions};
 
 const ROUNDS: usize = 20;
 
@@ -38,7 +38,7 @@ fn race_one_round(round: usize) {
     let b = Arc::new(second);
 
     let run =
-        |service: Arc<LocalService>, barrier: Arc<Barrier>, id: dblocal_core::model::InstanceId| {
+        |service: Arc<LocalService>, barrier: Arc<Barrier>, id: localith_core::model::InstanceId| {
             std::thread::spawn(move || {
                 barrier.wait();
                 service.start_instance(&id).map(|op| op.as_str().to_owned())
@@ -60,7 +60,7 @@ fn race_one_round(round: usize) {
         .find(|r| r.is_err())
         .expect("a loser");
     let err = loser.as_ref().expect_err("loser error");
-    assert_eq!(err.code(), "DBL-1004");
+    assert_eq!(err.code(), "LTH-1004");
     // `busy` is what a loser sees when the row moved between its read and the
     // write; a loser that read the row just after the winner persisted
     // `Starting` sees `starting -> starting`. Both are refusals, and the CLI
@@ -74,7 +74,7 @@ fn race_one_round(round: usize) {
 
 /// Inserts the row directly as `Stopped`, bypassing create so the round needs no
 /// runtime, adapter or network. This is the row shape a real create leaves.
-fn seed_stopped_row(paths: &DblPaths, round: usize) -> dblocal_core::model::InstanceId {
+fn seed_stopped_row(paths: &DblPaths, round: usize) -> localith_core::model::InstanceId {
     let spec = InstanceSpec::new(
         InstanceName::new(format!("shared-{round:02}")).expect("name"),
         EngineKey::Postgresql,
@@ -83,13 +83,13 @@ fn seed_stopped_row(paths: &DblPaths, round: usize) -> dblocal_core::model::Inst
         AuthMode::None,
     )
     .expect("spec");
-    let instance = dblocal_core::model::Instance::new(
+    let instance = localith_core::model::Instance::new(
         &spec,
-        dblocal_core::model::InstanceId::new(),
+        localith_core::model::InstanceId::new(),
         InstanceStatus::Stopped,
         std::time::SystemTime::now(),
     );
-    dblocal_core::store::Store::open(paths)
+    localith_core::store::Store::open(paths)
         .expect("store")
         .insert_instance(&instance)
         .expect("insert row");

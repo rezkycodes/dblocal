@@ -1,7 +1,7 @@
-//! `dblocal_gui` — the DBLocal desktop shell.
+//! `localith_gui` — the Localith desktop shell.
 //!
 //! A Zed-style workspace that talks only to `dyn DblService`. The production
-//! entry builds a real [`dblocal_core::service::LocalService`]; the in-memory
+//! entry builds a real [`localith_core::service::LocalService`]; the in-memory
 //! mock stays behind the `demo` feature for previews and tests.
 
 pub mod app;
@@ -18,11 +18,11 @@ pub mod vulkan;
 
 use std::sync::Arc;
 
-use dblocal_core::Result;
-use dblocal_core::paths::DblPaths;
-use dblocal_core::service::{DblService, LocalService, ServiceOptions};
-use dblocal_core::single_instance;
-use dblocal_core::strings;
+use localith_core::Result;
+use localith_core::paths::DblPaths;
+use localith_core::service::{DblService, LocalService, ServiceOptions};
+use localith_core::single_instance;
+use localith_core::strings;
 use gpui_kit::AppContext as _;
 
 /// Outcome of a GUI launch, so the CLI can pick an exit code.
@@ -52,15 +52,15 @@ pub fn verify_theme_contrast() -> std::result::Result<String, String> {
     }
 }
 
-/// Launches the DBLocal GUI.
+/// Launches the Localith GUI.
 ///
 /// Production builds start the real `LocalService` over `DblPaths::from_env()`.
-/// Demo builds may opt into the in-memory mock with `DBLOCAL_DEMO=1`.
+/// Demo builds may opt into the in-memory mock with `LOCALITH_DEMO=1`.
 ///
 /// `F-TRY`: the GUI owns an event loop that must run on the process main
 /// thread and needs a display. When either is missing — a headless build box, a
 /// test harness thread, or a terminal-only session — this returns `Ok` instead
-/// of blocking, so `dblocal` with no arguments stays usable everywhere the
+/// of blocking, so `localith` with no arguments stays usable everywhere the
 /// window cannot open. The reason is logged so it is never silently swallowed.
 ///
 /// This is the *unguarded* entry: previews, the demo and tests use it. The real
@@ -69,7 +69,7 @@ pub fn run() -> Result<()> {
     run_inner().map(|_| ())
 }
 
-/// Launches the DBLocal GUI as the single app for its data home.
+/// Launches the Localith GUI as the single app for its data home.
 ///
 /// A second launch never opens a second window, tray or service: it asks the
 /// running app to show itself and reports [`RunOutcome::HandedOff`] (exit 0), or
@@ -80,11 +80,11 @@ pub fn run_guarded(restart: bool) -> RunOutcome {
     // A headless or demo launch never takes the app lock, so it cannot block a
     // real window elsewhere and a test's throwaway HOME never talks to it.
     if let Some(reason) = gui_unavailable_reason() {
-        tracing::warn!("dblocal-gui: not starting the window: {reason}");
+        tracing::warn!("localith-gui: not starting the window: {reason}");
         return RunOutcome::Ran;
     }
     #[cfg(feature = "demo")]
-    if std::env::var_os("DBLOCAL_DEMO").is_some() {
+    if std::env::var_os("LOCALITH_DEMO").is_some() {
         return match run_inner() {
             Ok(outcome) => outcome,
             Err(err) => RunOutcome::Failed(err.diagnostic()),
@@ -112,7 +112,7 @@ pub fn run_guarded(restart: bool) -> RunOutcome {
     }
 }
 
-/// Launches the DBLocal GUI as a login item (F-AUT-01 AC3).
+/// Launches the Localith GUI as a login item (F-AUT-01 AC3).
 ///
 /// Opens straight to the tray with no window when a tray host is present; with
 /// no tray it runs headless only while flagged instances need starting, and
@@ -126,11 +126,11 @@ pub fn run_autostart() -> Result<()> {
 /// no second app and pops no window.
 pub fn run_autostart_guarded() -> RunOutcome {
     if let Some(reason) = gui_unavailable_reason() {
-        tracing::warn!("dblocal-gui: not starting the window in autostart mode: {reason}");
+        tracing::warn!("localith-gui: not starting the window in autostart mode: {reason}");
         return RunOutcome::Ran;
     }
     #[cfg(feature = "demo")]
-    if std::env::var_os("DBLOCAL_DEMO").is_some() {
+    if std::env::var_os("LOCALITH_DEMO").is_some() {
         return match run_autostart_inner() {
             Ok(outcome) => outcome,
             Err(err) => RunOutcome::Failed(err.diagnostic()),
@@ -150,7 +150,7 @@ pub fn run_autostart_guarded() -> RunOutcome {
             // pop no window, and tell the running app to run its flagged-instance
             // pass, so the single running app owns every engine it starts and the
             // login item stays short-lived.
-            eprintln!("{}", dblocal_core::autostart::messages::GUI_ALREADY_RUNNING);
+            eprintln!("{}", localith_core::autostart::messages::GUI_ALREADY_RUNNING);
             RunOutcome::HandedOff
         }
         guard::GuardDecision::Unreachable(err) => RunOutcome::Unreachable(err),
@@ -163,7 +163,7 @@ pub fn run_autostart_guarded() -> RunOutcome {
 
 fn run_inner() -> Result<RunOutcome> {
     if let Some(reason) = gui_unavailable_reason() {
-        tracing::warn!("dblocal-gui: not starting the window: {reason}");
+        tracing::warn!("localith-gui: not starting the window: {reason}");
         return Ok(RunOutcome::Ran);
     }
     if let Err(report) = vulkan::preflight() {
@@ -171,7 +171,7 @@ fn run_inner() -> Result<RunOutcome> {
         std::process::exit(vulkan::EXIT_VULKAN as i32);
     }
     #[cfg(feature = "demo")]
-    if std::env::var_os("DBLOCAL_DEMO").is_some() {
+    if std::env::var_os("LOCALITH_DEMO").is_some() {
         app::run_with_mock()?;
         return Ok(RunOutcome::Ran);
     }
@@ -182,7 +182,7 @@ fn run_inner() -> Result<RunOutcome> {
 
 fn run_autostart_inner() -> Result<RunOutcome> {
     if let Some(reason) = gui_unavailable_reason() {
-        tracing::warn!("dblocal-gui: not starting the window in autostart mode: {reason}");
+        tracing::warn!("localith-gui: not starting the window in autostart mode: {reason}");
         return Ok(RunOutcome::Ran);
     }
     if let Err(report) = vulkan::preflight() {
@@ -190,9 +190,9 @@ fn run_autostart_inner() -> Result<RunOutcome> {
         std::process::exit(vulkan::EXIT_VULKAN as i32);
     }
     #[cfg(feature = "demo")]
-    if std::env::var_os("DBLOCAL_DEMO").is_some() {
+    if std::env::var_os("LOCALITH_DEMO").is_some() {
         app::run_autostart_with_service(std::sync::Arc::new(
-            dblocal_core::service::mock::MockService::demo(),
+            localith_core::service::mock::MockService::demo(),
         ))?;
         return Ok(RunOutcome::Ran);
     }
@@ -257,7 +257,7 @@ fn show_startup_failure(message: &str) {
         let options = gpui_kit::WindowOptions {
             window_bounds: Some(gpui_kit::WindowBounds::Windowed(bounds)),
             window_min_size: Some(gpui_kit::size(gpui_kit::px(420.), gpui_kit::px(180.))),
-            app_id: Some("dev.dblocal.DBLocal.StartupFailure".to_owned()),
+            app_id: Some("dev.localith.Localith.StartupFailure".to_owned()),
             is_movable: true,
             ..Default::default()
         };
@@ -317,7 +317,7 @@ impl gpui_kit::Render for StartupFailureView {
 /// workaround for a test.
 pub fn gui_unavailable_reason() -> Option<String> {
     gui_unavailable_reason_for(
-        std::env::var_os("DBLOCAL_GUI_HEADLESS").is_some(),
+        std::env::var_os("LOCALITH_GUI_HEADLESS").is_some(),
         is_main_thread(),
         std::env::consts::OS,
         std::env::var_os("WAYLAND_DISPLAY").is_some(),
@@ -334,7 +334,7 @@ pub fn gui_unavailable_reason_for(
     x11: bool,
 ) -> Option<String> {
     if headless_flag {
-        return Some("DBLOCAL_GUI_HEADLESS is set".to_owned());
+        return Some("LOCALITH_GUI_HEADLESS is set".to_owned());
     }
     if !on_main_thread {
         return Some("the GPUI event loop requires the process main thread".to_owned());
@@ -422,7 +422,7 @@ mod tests {
         );
         assert!(
             gui_unavailable_reason_for(true, true, "windows", false, false)
-                .is_some_and(|r| r.contains("DBLOCAL_GUI_HEADLESS"))
+                .is_some_and(|r| r.contains("LOCALITH_GUI_HEADLESS"))
         );
         assert!(
             gui_unavailable_reason_for(false, false, "windows", false, false)

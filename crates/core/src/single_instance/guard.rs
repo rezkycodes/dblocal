@@ -284,7 +284,7 @@ fn send_request(ipc_dir: &Path, request: ShowRequest) -> Result<(), SingleInstan
     let channel = Channel::for_home(ipc_dir)?;
     let (tx, rx) = std::sync::mpsc::channel();
     let spawned = std::thread::Builder::new()
-        .name("dblocal-show-client".to_owned())
+        .name("localith-show-client".to_owned())
         .spawn(move || {
             let _ = tx.send(deliver(&channel, &request));
         });
@@ -318,7 +318,7 @@ fn deliver(channel: &Channel, request: &ShowRequest) -> Result<(), SingleInstanc
         .write_all(&request.encode())
         .and_then(|()| writer.flush())
         .map_err(|_| no_answer())?;
-    // Wait for the reply within the same bound the `DBL-8703` message names, so a
+    // Wait for the reply within the same bound the `LTH-8703` message names, so a
     // frozen owner that accepts the connection and never answers is reported as
     // 3000 ms after 3000 ms, not 2 s (the server's request-read timeout).
     match read_bounded(&stream, SHOW_REQUEST_TIMEOUT) {
@@ -692,7 +692,7 @@ pub(super) fn connect_stream(channel: &Channel) -> std::io::Result<Stream> {
 /// The bound is a parameter, not a constant: the server reads a *request* within
 /// [`RECEIVE_TIMEOUT`](super::protocol::RECEIVE_TIMEOUT), while a second launch waits for the *reply* within
 /// [`SHOW_REQUEST_TIMEOUT`]. Using one for the other made the client give up after
-/// 2 s while its `DBL-8703` message claimed 3000 ms (round-3 cosmetic bug).
+/// 2 s while its `LTH-8703` message claimed 3000 ms (round-3 cosmetic bug).
 pub(super) fn read_bounded(stream: &Stream, timeout: Duration) -> Option<Vec<u8>> {
     #[cfg(unix)]
     {

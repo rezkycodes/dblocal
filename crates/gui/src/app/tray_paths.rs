@@ -3,12 +3,12 @@
 //! When no `Workspace` exists the app-level pump routes tray actions here: Open
 //! opens/focuses the window, Quit loads the instance list off the GPUI thread
 //! and then asks in the new window, and Start/Stop call the service directly,
-//! logging every failure with its `DBL-NNNN` code and instance id (never a
+//! logging every failure with its `LTH-NNNN` code and instance id (never a
 //! secret).
 
 use std::sync::Arc;
 
-use dblocal_core::service::DblService;
+use localith_core::service::DblService;
 use gpui_kit::{App, AppContext as _};
 
 use super::bootstrap::{AppRuntime, clear_main_window, open_main_window, request_app_quit};
@@ -96,7 +96,7 @@ fn handle_tray_quit_no_window(service: Arc<dyn DblService>, cx: &mut App) {
                     tracing::warn!("tray quit could not open error window: {open_err:#}");
                     return;
                 }
-                let facing = dblocal_core::service::UserFacingError::from(&err);
+                let facing = localith_core::service::UserFacingError::from(&err);
                 if let Some(ws) = cx
                     .try_global::<AppRuntime>()
                     .and_then(|r| r.workspace.clone())
@@ -117,7 +117,7 @@ fn handle_tray_quit_no_window(service: Arc<dyn DblService>, cx: &mut App) {
 }
 
 fn handle_tray_start_no_window(service: Arc<dyn DblService>, id: String, cx: &mut App) {
-    let Ok(id) = id.parse::<dblocal_core::model::InstanceId>() else {
+    let Ok(id) = id.parse::<localith_core::model::InstanceId>() else {
         tracing::warn!("tray start: invalid instance id");
         return;
     };
@@ -134,7 +134,7 @@ fn handle_tray_start_no_window(service: Arc<dyn DblService>, id: String, cx: &mu
 }
 
 fn handle_tray_stop_no_window(service: Arc<dyn DblService>, id: String, cx: &mut App) {
-    let Ok(id) = id.parse::<dblocal_core::model::InstanceId>() else {
+    let Ok(id) = id.parse::<localith_core::model::InstanceId>() else {
         tracing::warn!("tray stop: invalid instance id");
         return;
     };

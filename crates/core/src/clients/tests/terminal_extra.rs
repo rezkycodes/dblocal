@@ -115,12 +115,12 @@ fn linux_launcher_dir_uses_xdg_then_home() {
         Some(OsString::from("/home/u")),
     )
     .unwrap();
-    assert_eq!(xdg, PathBuf::from("/run/user/1/dblocal"));
+    assert_eq!(xdg, PathBuf::from("/run/user/1/localith"));
     let home = linux_launcher_dir_from(None, Some(OsString::from("/home/u"))).unwrap();
-    assert_eq!(home, PathBuf::from("/home/u/.dblocal/run"));
+    assert_eq!(home, PathBuf::from("/home/u/.localith/run"));
     let empty_xdg =
         linux_launcher_dir_from(Some(OsString::new()), Some(OsString::from("/h"))).unwrap();
-    assert_eq!(empty_xdg, PathBuf::from("/h/.dblocal/run"));
+    assert_eq!(empty_xdg, PathBuf::from("/h/.localith/run"));
     let missing = linux_launcher_dir_from(None, None);
     assert!(matches!(missing, Err(ClientError::ScriptError { .. })));
 }
@@ -128,9 +128,9 @@ fn linux_launcher_dir_uses_xdg_then_home() {
 #[test]
 fn macos_launcher_dir_defaults_to_tmp() {
     let with = macos_launcher_dir_from(Some(OsString::from("/var/t"))).unwrap();
-    assert_eq!(with, PathBuf::from("/var/t/dblocal"));
+    assert_eq!(with, PathBuf::from("/var/t/localith"));
     let default = macos_launcher_dir_from(None).unwrap();
-    assert_eq!(default, PathBuf::from("/tmp/dblocal"));
+    assert_eq!(default, PathBuf::from("/tmp/localith"));
 }
 
 #[test]
@@ -140,9 +140,9 @@ fn windows_launcher_dir_prefers_local_app_data() {
         Some(OsString::from("C:/UP")),
     )
     .unwrap();
-    assert_eq!(local, PathBuf::from("C:/LAD/dblocal/run"));
+    assert_eq!(local, PathBuf::from("C:/LAD/localith/run"));
     let profile = windows_launcher_dir_from(None, Some(OsString::from("C:/UP"))).unwrap();
-    assert_eq!(profile, PathBuf::from("C:/UP/dblocal/run"));
+    assert_eq!(profile, PathBuf::from("C:/UP/localith/run"));
     let missing = windows_launcher_dir_from(None, None);
     assert!(matches!(missing, Err(ClientError::ScriptError { .. })));
 }

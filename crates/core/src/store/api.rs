@@ -23,7 +23,7 @@ use super::error::map_sql;
 use super::migrations::apply;
 use super::schema::{WAL_SWITCH_ATTEMPTS, WAL_SWITCH_BACKOFF_MS};
 
-/// Synchronous persistence for DBLocal state.
+/// Synchronous persistence for Localith state.
 ///
 /// One instance owns one SQLite connection. Share it behind the service's own
 /// lock; do not open a second writer while the first is in a transaction.
@@ -35,7 +35,7 @@ pub struct Store {
 impl Store {
     /// Opens, creates and migrates the state database under `paths`.
     ///
-    /// The `~/.dblocal` root is created with mode `0700` on Unix. Every
+    /// The `~/.localith` root is created with mode `0700` on Unix. Every
     /// connection gets `journal_mode=WAL`, `foreign_keys=ON`,
     /// `synchronous=NORMAL` and a fixed `busy_timeout`.
     pub fn open(paths: &DblPaths) -> crate::Result<Self> {

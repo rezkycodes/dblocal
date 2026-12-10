@@ -1,10 +1,10 @@
 //! Linux login items: a `systemd --user` unit with an XDG autostart fallback.
 //!
 //! PRD `F-AUT-01` AC1 asks for a user-level mechanism with no sudo. The primary
-//! path is `$XDG_CONFIG_HOME/systemd/user/dblocal.service` enabled through
+//! path is `$XDG_CONFIG_HOME/systemd/user/localith.service` enabled through
 //! `systemctl --user`; when the machine has no user systemd (containers, some
 //! WMs, WSL without systemd) the same login item is written as
-//! `$XDG_CONFIG_HOME/autostart/dblocal.desktop`, which every XDG autostart
+//! `$XDG_CONFIG_HOME/autostart/localith.desktop`, which every XDG autostart
 //! implementation understands.
 //!
 //! Nothing here touches a real file outside the injected `config_home`, and
@@ -264,7 +264,7 @@ impl LinuxBackend {
             "[Desktop Entry]\n\
              Type=Application\n\
              Name={}\n\
-             Comment=DBLocal local database manager\n\
+             Comment=Localith local database manager\n\
              Exec={exec}\n\
              Terminal=false\n\
              X-GNOME-Autostart-enabled=true\n",

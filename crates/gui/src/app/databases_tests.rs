@@ -7,9 +7,9 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use dblocal_core::admin::PrivilegeLevel;
-use dblocal_core::model::{EngineKey, InstanceStatus};
-use dblocal_core::service::UserFacingError;
+use localith_core::admin::PrivilegeLevel;
+use localith_core::model::{EngineKey, InstanceStatus};
+use localith_core::service::UserFacingError;
 use gpui_kit::TestAppContext;
 
 use super::databases_support::{
@@ -61,7 +61,7 @@ fn an_empty_list_renders_no_rows_and_no_error(cx: &mut TestAppContext) {
 fn a_failed_read_is_a_typed_error_not_a_panic(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     let failure = UserFacingError::new(
-        "DBL-8111",
+        "LTH-8111",
         "This operation is not supported for that engine yet.",
     );
     service.set(|script| script.databases = Err(failure.clone()));
@@ -70,7 +70,7 @@ fn a_failed_read_is_a_typed_error_not_a_panic(cx: &mut TestAppContext) {
         let admin = this.admin_state_for(&id).expect("admin state");
         (admin.error.clone(), admin.data.error().is_some())
     });
-    assert_eq!(error.map(|e| e.code), Some("DBL-8111".to_owned()));
+    assert_eq!(error.map(|e| e.code), Some("LTH-8111".to_owned()));
     assert!(is_failed, "the read must land as a typed failure");
 }
 
@@ -123,7 +123,7 @@ fn create_database_rejects_a_bad_name_without_a_round_trip(cx: &mut TestAppConte
         this.admin_state_for(&id)
             .and_then(|admin| admin.error.as_ref().map(|e| e.code.clone()))
     });
-    assert_eq!(code.as_deref(), Some("DBL-8101"));
+    assert_eq!(code.as_deref(), Some("LTH-8101"));
 }
 
 #[gpui_kit::test]
@@ -178,7 +178,7 @@ fn a_postgres_database_ignores_the_collection_field(cx: &mut TestAppContext) {
     assert_eq!(creates[0].1, "shop_db");
     assert_eq!(
         creates[0].2,
-        dblocal_core::admin::mongo::ops::DEFAULT_COLLECTION,
+        localith_core::admin::mongo::ops::DEFAULT_COLLECTION,
         "only MongoDB reads the collection field"
     );
     assert_ne!(creates[0].2, "orders", "the typed collection must not leak");
@@ -259,7 +259,7 @@ fn a_reset_shows_the_new_uri_once_and_updates_the_card(cx: &mut TestAppContext) 
 fn a_failed_reset_keeps_the_old_password_and_says_so(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     let failure = UserFacingError::new(
-        "DBL-8112",
+        "LTH-8112",
         "The new password cannot be used to log in; the old password was restored.",
     );
     service.set(|script| script.reset_password = Err(failure));
@@ -344,7 +344,7 @@ fn escape_closes_the_top_dialog_and_leaves_the_one_under_it(cx: &mut TestAppCont
         this.secret_dialog = Some(crate::app::admin_dialogs::SecretDialog {
             instance: id.clone(),
             kind: crate::app::admin_dialogs::SecretKind::ResetUri,
-            value: dblocal_core::secret::SecretString::new("postgresql://x"),
+            value: localith_core::secret::SecretString::new("postgresql://x"),
         });
     });
     view.update(cx, |this, _| this.close_modals());

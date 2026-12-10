@@ -544,9 +544,9 @@ fn part_path_sanitises_hostile_labels() {
 #[test]
 fn user_agent_is_generic() {
     // The UA must identify the app and its version only, nothing about the host.
-    let ua = format!("dblocal/{}", env!("CARGO_PKG_VERSION"));
-    assert!(ua.starts_with("dblocal/"));
-    assert!(!ua.contains(std::env::consts::OS) || ua.contains("dblocal"));
+    let ua = format!("localith/{}", env!("CARGO_PKG_VERSION"));
+    assert!(ua.starts_with("localith/"));
+    assert!(!ua.contains(std::env::consts::OS) || ua.contains("localith"));
 }
 
 #[tokio::test]

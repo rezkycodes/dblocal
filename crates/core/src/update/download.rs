@@ -30,7 +30,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 /// Read timeout.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 /// Fixed staged file name; never derived from release JSON.
-const STAGED_ASSET_NAME: &str = "dblocal-update.bin";
+const STAGED_ASSET_NAME: &str = "localith-update.bin";
 /// Fixed staged checksums file name.
 const STAGED_CHECKSUMS_NAME: &str = "checksums.txt";
 /// Fixed staged signature file name.
@@ -492,7 +492,7 @@ fn build_client(options: &UpdateDownloadOptions) -> UpdateResult<reqwest::Client
         .https_only(!allow_loopback)
         .connect_timeout(CONNECT_TIMEOUT)
         .read_timeout(READ_TIMEOUT)
-        .user_agent(format!("dblocal/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("localith/{}", env!("CARGO_PKG_VERSION")))
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {
             if attempt.previous().len() >= 5 {
                 return attempt.error("too many redirects");

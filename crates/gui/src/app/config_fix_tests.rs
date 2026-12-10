@@ -6,8 +6,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::UserFacingError;
+use localith_core::model::InstanceStatus;
+use localith_core::service::UserFacingError;
 use gpui_kit::{Focusable, TestAppContext};
 
 use super::config_tests::{open_config, view_with_backup};
@@ -24,7 +24,7 @@ fn a_failed_restore_is_typed_and_does_not_start_the_instance(cx: &mut TestAppCon
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
         script.config_view = Ok(view_with_backup());
-        script.config_restore = Err(UserFacingError::new("DBL-8605", "restore failed"));
+        script.config_restore = Err(UserFacingError::new("LTH-8605", "restore failed"));
     });
     let id = open_config(&view, &service, cx);
     let starts_before = service.counts().start_instance;
@@ -39,7 +39,7 @@ fn a_failed_restore_is_typed_and_does_not_start_the_instance(cx: &mut TestAppCon
         this.config_state_for(&id)
             .and_then(|c| c.error.as_ref().map(|e| e.code.clone()))
     });
-    assert_eq!(code.as_deref(), Some("DBL-8605"));
+    assert_eq!(code.as_deref(), Some("LTH-8605"));
 }
 
 /// `F1` mirror: a good restore then a failing start reports the start's own
@@ -50,7 +50,7 @@ fn a_good_restore_then_a_failed_start_reports_the_start(cx: &mut TestAppContext)
     service.set(|script| {
         script.config_view = Ok(view_with_backup());
         script.config_restore = Ok(());
-        script.start_instance = Err(UserFacingError::new("DBL-4001", "engine failed to start"));
+        script.start_instance = Err(UserFacingError::new("LTH-4001", "engine failed to start"));
     });
     let id = open_config(&view, &service, cx);
     view.update(cx, |this, cx| this.restore_and_restart(&id, cx));
@@ -71,7 +71,7 @@ fn a_good_restore_then_a_failed_start_reports_the_start(cx: &mut TestAppContext)
     });
     assert_eq!(
         code.as_deref(),
-        Some("DBL-4001"),
+        Some("LTH-4001"),
         "F1: the start's failure is the reported one, not the restore's"
     );
 }
@@ -90,8 +90,8 @@ fn a_failed_stop_after_restart_now_leaves_no_pending_restart(cx: &mut TestAppCon
     view.update(cx, |this, cx| {
         this.apply_event_with_cx(
             UiEvent::OperationFinished {
-                id: dblocal_core::service::OperationId::new("op-stop"),
-                result: Err(UserFacingError::new("DBL-4002", "stop failed")),
+                id: localith_core::service::OperationId::new("op-stop"),
+                result: Err(UserFacingError::new("LTH-4002", "stop failed")),
             },
             cx,
         );
@@ -125,8 +125,8 @@ fn a_pending_restart_matches_only_its_own_stop_and_instance(cx: &mut TestAppCont
     view.update(cx, |this, cx| {
         this.apply_event_with_cx(
             UiEvent::OperationFinished {
-                id: dblocal_core::service::OperationId::new("op-unrelated"),
-                result: Err(UserFacingError::new("DBL-4002", "other failure")),
+                id: localith_core::service::OperationId::new("op-unrelated"),
+                result: Err(UserFacingError::new("LTH-4002", "other failure")),
             },
             cx,
         );
@@ -306,7 +306,7 @@ fn apply_is_disabled_and_enter_is_inert_while_a_field_has_an_error(cx: &mut Test
             config.errors.contains_key("max_connections"),
         )
     });
-    assert!(has_error, "F5: the field shows its DBL-8601 error");
+    assert!(has_error, "F5: the field shows its LTH-8601 error");
     assert!(
         !can_apply,
         "F5: Apply is disabled while a field has an error"
@@ -450,7 +450,7 @@ fn a_re_read_keeps_the_typed_text_and_the_rows(cx: &mut TestAppContext) {
     let _ = service;
 }
 
-/// `M9`: typing an invalid value shows the `DBL-8601` sentence under the field
+/// `M9`: typing an invalid value shows the `LTH-8601` sentence under the field
 /// immediately, before any Apply — the real window does, and only the apply
 /// path was tested before.
 #[gpui_kit::test]
@@ -467,7 +467,7 @@ fn typing_an_invalid_value_shows_the_error_before_apply(cx: &mut TestAppContext)
     });
     assert_eq!(
         code.as_deref(),
-        Some("DBL-8601"),
+        Some("LTH-8601"),
         "M9: typing validates with the service's message before apply"
     );
     assert_eq!(
@@ -559,7 +559,7 @@ fn an_invalid_edit_keeps_its_error_across_a_re_read(cx: &mut TestAppContext) {
             config.can_apply(),
         )
     });
-    assert!(before.0, "F8: the invalid field shows DBL-8601");
+    assert!(before.0, "F8: the invalid field shows LTH-8601");
     assert!(!before.1, "F8: Apply is disabled before the re-read");
 
     // Leave and come back: every entry re-reads, which re-bases the edits.
@@ -581,7 +581,7 @@ fn an_invalid_edit_keeps_its_error_across_a_re_read(cx: &mut TestAppContext) {
     );
     assert_eq!(
         after.1.as_deref(),
-        Some("DBL-8601"),
+        Some("LTH-8601"),
         "F8: the surviving invalid edit keeps its error"
     );
     assert!(
@@ -629,7 +629,7 @@ fn a_refused_stop_leaves_no_pending_restart(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     let id = service.id_with(InstanceStatus::Running);
     service.set(|script| {
-        script.stop_instance = Err(UserFacingError::new("DBL-4002", "stop rejected"));
+        script.stop_instance = Err(UserFacingError::new("LTH-4002", "stop rejected"));
     });
     let starts_before = service.counts().start_instance;
     view.update(cx, |this, cx| this.restart_after_apply(&id, cx));
@@ -641,7 +641,7 @@ fn a_refused_stop_leaves_no_pending_restart(cx: &mut TestAppContext) {
         )
     });
     assert!(
-        toast.as_deref().is_some_and(|t| t.contains("DBL-")),
+        toast.as_deref().is_some_and(|t| t.contains("LTH-")),
         "N14: the refused stop is reported typed: {toast:?}"
     );
     assert!(!pending, "N14: no restart is left pending");
@@ -668,7 +668,7 @@ fn retry_dismisses_a_failed_apply_error_and_re_reads(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
         script.config_apply = Err(UserFacingError::new(
-            "DBL-8604",
+            "LTH-8604",
             "The instance is busy with another operation. Try again when it finishes.",
         ));
     });
@@ -685,7 +685,7 @@ fn retry_dismisses_a_failed_apply_error_and_re_reads(cx: &mut TestAppContext) {
     });
     assert_eq!(
         code.as_deref(),
-        Some("DBL-8604"),
+        Some("LTH-8604"),
         "F10c: the failed apply set the card error first"
     );
 

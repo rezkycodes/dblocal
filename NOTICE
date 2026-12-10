@@ -10,25 +10,25 @@ the public domain under **CC0 1.0 Universal (CC0-1.0)**.
 
 ## Third-Party Trademarks
 
-Product names, logos, and brands shown in DBLocal are the property of their
+Product names, logos, and brands shown in Localith are the property of their
 respective trademark owners and are used solely to identify the corresponding
-local database and storage services managed by DBLocal:
+local database and storage services managed by Localith:
 
 - **PostgreSQL** and the PostgreSQL elephant logo are registered trademarks of
   the PostgreSQL Community Association of Canada.
 - **MySQL** is a registered trademark of Oracle Corporation.
 - **MariaDB** is a registered trademark of MariaDB Corporation Ab.
 - **Redis** is a registered trademark of Redis Ltd.
-- **Valkey** and the Valkey logo are trademarks of LF Projects, LLC. (DBLocal
+- **Valkey** and the Valkey logo are trademarks of LF Projects, LLC. (Localith
   displays a `VK` monogram badge for Valkey rather than the Valkey logo.)
 - **RustFS** is a trademark of the RustFS project (Apache-2.0).
 - **MongoDB** and the MongoDB leaf logo are registered trademarks of MongoDB,
   Inc. MongoDB Community Server is licensed under the Server Side Public License
-  (SSPL); DBLocal does not redistribute it and downloads it from
+  (SSPL); Localith does not redistribute it and downloads it from
   `downloads.mongodb.org` only on the user's request.
 
 ## DBDelve
 
 Colour palette and look inspired by DBDelve, GPL-3.0, https://github.com/ShayanAbbas1/dbdelve
 
-The DBLocal theme files (`crates/gui/assets/themes/`) are written from DBDelve's documented token values and the observed look; no DBDelve source file or theme file is copied. Where a DBDelve value is moved to meet DBLocal's 4.5:1 contrast floor, the change is recorded in `docs/design/UI-DIRECTION.md`.
+The Localith theme files (`crates/gui/assets/themes/`) are written from DBDelve's documented token values and the observed look; no DBDelve source file or theme file is copied. Where a DBDelve value is moved to meet Localith's 4.5:1 contrast floor, the change is recorded in `docs/design/UI-DIRECTION.md`.

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use dblocal_core::catalog::{CATALOG_SCHEMA_VERSION, CatalogDocument, validate_document};
+use localith_core::catalog::{CATALOG_SCHEMA_VERSION, CatalogDocument, validate_document};
 
 /// Schema version supported by released `v0.1.3`/`v0.1.4` clients.
 pub const COMPAT_V2_SCHEMA_VERSION: u32 = 2;
@@ -118,7 +118,7 @@ mod tests {
         let mut with_redis = base;
         with_redis
             .versions
-            .push(dblocal_core::catalog::CatalogVersion {
+            .push(localith_core::catalog::CatalogVersion {
                 engine: "redis".to_owned(),
                 version: "7.4.12".to_owned(),
                 major_line: "7".to_owned(),

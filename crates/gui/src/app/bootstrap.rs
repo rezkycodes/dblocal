@@ -3,11 +3,11 @@
 //! The app-level runtime (service, tray, event bridge, quit state) outlives any
 //! single window so F-TRY-02 works on Linux where `cx.hide()` is a no-op: closing
 //! the window with a tray present closes the window but keeps the process alive,
-//! and "Open DBLocal" opens a fresh window attached to the same service.
+//! and "Open Localith" opens a fresh window attached to the same service.
 
 use std::sync::Arc;
 
-use dblocal_core::service::DblService;
+use localith_core::service::DblService;
 use gpui_kit::component::{Root, TitleBar};
 use gpui_kit::{
     App, AppContext as _, BorrowAppContext, Global, QuitMode, WindowAppearance, WindowBounds,
@@ -126,7 +126,7 @@ impl AppRuntime {
         self.tray.is_available()
     }
 
-    pub fn refresh_tray(&mut self, views: &[dblocal_core::service::InstanceView]) -> bool {
+    pub fn refresh_tray(&mut self, views: &[localith_core::service::InstanceView]) -> bool {
         self.tray.refresh(views)
     }
 
@@ -138,13 +138,13 @@ impl AppRuntime {
 
 /// Opens the GUI with the in-memory demo service.
 #[cfg(feature = "demo")]
-pub(crate) fn run_with_mock() -> dblocal_core::Result<()> {
-    let service: Arc<dyn DblService> = Arc::new(dblocal_core::service::mock::MockService::demo());
+pub(crate) fn run_with_mock() -> localith_core::Result<()> {
+    let service: Arc<dyn DblService> = Arc::new(localith_core::service::mock::MockService::demo());
     run_with_service(service)
 }
 
 /// Opens the GUI against any [`DblService`] implementation.
-pub fn run_with_service(service: Arc<dyn DblService>) -> dblocal_core::Result<()> {
+pub fn run_with_service(service: Arc<dyn DblService>) -> localith_core::Result<()> {
     run_with_service_mode(service, LaunchMode::Normal, None)
 }
 
@@ -152,7 +152,7 @@ pub fn run_with_service(service: Arc<dyn DblService>) -> dblocal_core::Result<()
 pub fn run_with_service_guarded(
     service: Arc<dyn DblService>,
     guard: Arc<crate::guard::AppGuardHandle>,
-) -> dblocal_core::Result<()> {
+) -> localith_core::Result<()> {
     run_with_service_mode(service, LaunchMode::Normal, Some(guard))
 }
 
@@ -167,7 +167,7 @@ enum LaunchMode {
 /// If no tray is available the process keeps running headless only while at
 /// least one flagged instance was started; otherwise it exits with a clear
 /// message instead of surprising the user with a window.
-pub fn run_autostart_with_service(service: Arc<dyn DblService>) -> dblocal_core::Result<()> {
+pub fn run_autostart_with_service(service: Arc<dyn DblService>) -> localith_core::Result<()> {
     run_with_service_mode(service, LaunchMode::LoginAutostart, None)
 }
 
@@ -175,7 +175,7 @@ pub fn run_autostart_with_service(service: Arc<dyn DblService>) -> dblocal_core:
 pub fn run_autostart_with_service_guarded(
     service: Arc<dyn DblService>,
     guard: Arc<crate::guard::AppGuardHandle>,
-) -> dblocal_core::Result<()> {
+) -> localith_core::Result<()> {
     run_with_service_mode(service, LaunchMode::LoginAutostart, Some(guard))
 }
 
@@ -192,13 +192,13 @@ pub fn run_autostart_with_service_guarded(
 /// what the development rules forbid.
 #[cfg(not(test))]
 fn spawn_login_item_refresh() {
-    let builder = std::thread::Builder::new().name("dblocal-login-item-refresh".to_owned());
+    let builder = std::thread::Builder::new().name("localith-login-item-refresh".to_owned());
     let spawned = builder.spawn(
-        || match dblocal_core::autostart::refresh_host_login_item() {
-            Ok(dblocal_core::autostart::UpgradeOutcome::Upgraded) => {
+        || match localith_core::autostart::refresh_host_login_item() {
+            Ok(localith_core::autostart::UpgradeOutcome::Upgraded) => {
                 tracing::info!("login item refreshed to the current unit body");
             }
-            Ok(dblocal_core::autostart::UpgradeOutcome::Unrecognised) => {
+            Ok(localith_core::autostart::UpgradeOutcome::Unrecognised) => {
                 tracing::warn!(
                     "the existing login item was not written by this version; it was left unchanged"
                 );
@@ -220,9 +220,9 @@ fn run_with_service_mode(
     service: Arc<dyn DblService>,
     mode: LaunchMode,
     guard: Option<Arc<crate::guard::AppGuardHandle>>,
-) -> dblocal_core::Result<()> {
+) -> localith_core::Result<()> {
     gpui_kit::platform::application()
-        .with_assets(crate::assets::DblocalAssets)
+        .with_assets(crate::assets::LocalithAssets)
         .run(move |cx: &mut App| {
             gpui_kit::init(cx);
             crate::theme::init(cx);
@@ -263,7 +263,7 @@ fn run_with_service_mode(
 ///
 /// - `show`: open the window (if it was closed to the tray) and activate it. When
 ///   the sender's version is newer than this binary (the file was replaced from
-///   outside the app), the window also carries a one-time notice that DBLocal must
+///   outside the app), the window also carries a one-time notice that Localith must
 ///   be restarted to use the new version — never a remote quit, never a second
 ///   process.
 /// - `autostart`: run the login-instance pass for the flagged instances **without
@@ -294,16 +294,16 @@ fn start_show_loop(cx: &mut App) {
 /// Choosing by verb keeps a `show` from ever starting engines and an `autostart`
 /// from ever popping a window.
 pub(crate) fn handle_show_request(
-    request: &dblocal_core::single_instance::ShowRequest,
+    request: &localith_core::single_instance::ShowRequest,
     service: Arc<dyn DblService>,
     cx: &mut App,
 ) {
     match request {
-        dblocal_core::single_instance::ShowRequest::Autostart { version } => {
+        localith_core::single_instance::ShowRequest::Autostart { version } => {
             eprintln!("single-instance: autostart request received (peer {version})");
             start_flagged_instances(service, cx);
         }
-        dblocal_core::single_instance::ShowRequest::Show { version } => {
+        localith_core::single_instance::ShowRequest::Show { version } => {
             show_for_peer(version, cx);
         }
     }
@@ -318,7 +318,7 @@ fn show_for_peer(peer_version: &str, cx: &mut App) {
         tracing::warn!("could not show the window for a second launch: {err:#}");
     }
     // A newer launcher means the file was replaced from outside the app.
-    if dblocal_core::single_instance::newer_version(peer_version, env!("CARGO_PKG_VERSION"))
+    if localith_core::single_instance::newer_version(peer_version, env!("CARGO_PKG_VERSION"))
         && let Some(ws) = cx
             .try_global::<AppRuntime>()
             .and_then(|runtime| runtime.workspace.clone())
@@ -336,17 +336,17 @@ fn handle_login_autostart(service: Arc<dyn DblService>, tray_available: bool, cx
     // only UI, so open it (the PRD F-TRY-01 AC3 fallback) — never leave an
     // invisible process that nothing can quit. The decision is written to stderr
     // so a login-mode run leaves a trace in the journal (`journalctl --user -u
-    // dblocal`) before any tracing subscriber is installed.
-    match dblocal_core::autostart::decide_gui_presentation(tray_available) {
-        dblocal_core::autostart::GuiPresentation::TrayOnly => {
-            eprintln!("{}", dblocal_core::autostart::messages::GUI_TRAY_ONLY);
+    // localith`) before any tracing subscriber is installed.
+    match localith_core::autostart::decide_gui_presentation(tray_available) {
+        localith_core::autostart::GuiPresentation::TrayOnly => {
+            eprintln!("{}", localith_core::autostart::messages::GUI_TRAY_ONLY);
         }
-        dblocal_core::autostart::GuiPresentation::Window => match open_main_window(cx) {
-            Ok(_) => eprintln!("{}", dblocal_core::autostart::messages::GUI_WINDOW_OPENED),
+        localith_core::autostart::GuiPresentation::Window => match open_main_window(cx) {
+            Ok(_) => eprintln!("{}", localith_core::autostart::messages::GUI_WINDOW_OPENED),
             Err(err) => {
                 eprintln!(
                     "{}: {err:#}",
-                    dblocal_core::autostart::messages::GUI_WINDOW_FAILED
+                    localith_core::autostart::messages::GUI_WINDOW_FAILED
                 );
                 request_app_quit(cx);
             }
@@ -366,7 +366,7 @@ fn start_flagged_instances(service: Arc<dyn DblService>, cx: &mut App) {
                 async move { svc.list_instances().unwrap_or_default() }
             })
             .await;
-        let targets = dblocal_core::autostart::flagged_targets(&views);
+        let targets = localith_core::autostart::flagged_targets(&views);
         if targets.is_empty() {
             return;
         }
@@ -375,7 +375,7 @@ fn start_flagged_instances(service: Arc<dyn DblService>, cx: &mut App) {
         // arrives as the ordinary `failed` status the tray and window render.
         let _ = cx
             .background_spawn(async move {
-                if let Err(err) = dblocal_core::autostart::start_targets(&svc, &targets) {
+                if let Err(err) = localith_core::autostart::start_targets(&svc, &targets) {
                     tracing::warn!(
                         "autostart pass could not run: [{}] {}",
                         err.code(),
@@ -492,7 +492,7 @@ pub(crate) fn open_main_window(cx: &mut App) -> anyhow::Result<WindowHandle<Root
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(900.), px(600.))),
-        app_id: Some("dev.dblocal.DBLocal".to_owned()),
+        app_id: Some("dev.localith.Localith".to_owned()),
         ..TitleBar::window_options()
     };
     let _ = WindowKind::Normal;

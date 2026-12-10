@@ -449,7 +449,7 @@ fn reconciliation_skips_a_deleting_row_owned_by_a_live_delete() {
     // A live process that is *not* ours owns the delete, exactly like the other
     // service sharing the home. The marker records its full identity, because a
     // bare PID is not proof of ownership.
-    let owner = h.procs.spawn("/some/other/dblocal");
+    let owner = h.procs.spawn("/some/other/localith");
     let marker = super::super::delete::marker_path(&h.paths, &id);
     let started = owner
         .started_at()
@@ -527,7 +527,7 @@ fn an_unverifiable_marker_identity_is_treated_as_interrupted_and_never_purges() 
     // A marker that names a live process, but with a start time the probe will
     // never match (a foreign instant) — the same shape `own_identity`'s `now()`
     // fallback leaves behind.
-    let owner = h.procs.spawn("/some/other/dblocal");
+    let owner = h.procs.spawn("/some/other/localith");
     let marker = super::super::delete::marker_path(&h.paths, &id);
     std::fs::write(
         &marker,
@@ -752,10 +752,10 @@ fn a_terminal_status_is_never_observed_with_a_stale_identity() {
 /// Item 0: a user command that arrives while STARTUP RECONCILIATION owns the
 /// instance must wait for reconciliation, not be refused as busy.
 ///
-/// The one-shot CLI (`dblocal stop x`) issues its command within milliseconds of
+/// The one-shot CLI (`localith stop x`) issues its command within milliseconds of
 /// `LocalService::new`, which spawned reconciliation; since round 5 reconciliation
 /// holds the instance guard across its probe and persist, so a plain
-/// `lock_instance` refused the stop with DBL-1004 ("busy") up to 15/20 times on
+/// `lock_instance` refused the stop with LTH-1004 ("busy") up to 15/20 times on
 /// the real binary.
 ///
 /// `on_guard_held` parks reconciliation in phase 3 while it holds the guard of a
@@ -874,7 +874,7 @@ fn a_stop_arriving_during_reconciliation_waits_instead_of_refusing() {
 /// Stopping` from the stale `Running`, which now matches nothing, so it is refused
 /// and the row stays `Stopped` — never `Stopping` (which would strand a bogus
 /// in-flight stop) and never `Running` again. The refusal surfaces as a typed
-/// transition error (`DBL-1004`), not a corruption.
+/// transition error (`LTH-1004`), not a corruption.
 #[test]
 fn a_stop_that_waited_on_reconciliation_never_clobbers_the_settled_status() {
     let h = Harness::paused(EngineKey::Postgresql);

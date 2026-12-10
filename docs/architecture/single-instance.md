@@ -1,20 +1,20 @@
 # Single instance per data home
 
-DBLocal is a GUI app that also has a CLI and a login item, and it can be started
-from a desktop menu, a bare `dblocal`, or the login item. Before this guard a
+Localith is a GUI app that also has a CLI and a login item, and it can be started
+from a desktop menu, a bare `localith`, or the login item. Before this guard a
 second GUI launch opened a **second window, tray and background service** for the
 same data home: on 1 Dec the owner's laptop ran an old 0.4.3 tray process next to
 a new 0.4.4 one, and an in-app update run from the second app restarted only that
 copy.
 
-The guard makes **one GUI app per DBLocal data home**. It lives in
+The guard makes **one GUI app per Localith data home**. It lives in
 `crates/core/src/single_instance/` (the mechanism) and `crates/gui/src/guard.rs`
 (the launch decision).
 
 ## Scope is the data home, not the session
 
 The lock and channel are keyed on the **data home** (`DblPaths::root()`, i.e.
-`$DBLOCAL_HOME` or `~/.dblocal`), never on a fixed session-wide name or on
+`$LOCALITH_HOME` or `~/.localith`), never on a fixed session-wide name or on
 `$XDG_RUNTIME_DIR`. Two homes may run two apps side by side, and a throwaway
 `HOME` in a test can never reach the owner's real app.
 
@@ -22,8 +22,8 @@ Crucially the lock and channel live **on the home itself** (`<home>/ipc/`), so a
 second launch that names the same home differently still reaches the same app:
 
 - another `$XDG_RUNTIME_DIR`,
-- `DBLOCAL_HOME` with a trailing slash,
-- `DBLOCAL_HOME` through a symlink,
+- `LOCALITH_HOME` with a trailing slash,
+- `LOCALITH_HOME` through a symlink,
 
 all resolve to the same lock file and the same channel (the channel name is
 derived from the **canonical** home path).
@@ -52,7 +52,7 @@ derived from the **canonical** home path).
      held open so the alias stays short and names the same socket. Where that
      route does not exist (non-Linux, no `/proc`) the app starts without the
      channel and warns.
-   - **Windows:** a named pipe `dblocal-app-<key>` with an owner-only DACL
+   - **Windows:** a named pipe `localith-app-<key>` with an owner-only DACL
      (`D:P(A;;GA;;;OW)`); the name is a hash of the canonical home so path
      spelling and letter case do not matter.
    - **Owner record (Windows).** Pipe names are machine-wide and predictable, so
@@ -62,7 +62,7 @@ derived from the **canonical** home path).
      (cleared when the lock is taken, removed when the guard is released), and a
      client sends nothing unless the pipe's server process
      (`GetNamedPipeServerProcessId`) is that one. A squatted name therefore ends
-     in `DBL-8702` for the app and `DBL-8703` for later launches. The squatter
+     in `LTH-8702` for the app and `LTH-8703` for later launches. The squatter
      can still keep the channel from working; it cannot receive a request or
      fake an answer.
    - **Not an abstract socket.** An earlier revision used a Linux
@@ -87,7 +87,7 @@ derived from the **canonical** home path).
 4. **A bad peer or a resource error never stops the listener.** A client that
    connects and closes, or sends junk, is answered `ok` and skipped; the accept
    loop keeps going. If the loop ended, the socket would be dropped and every
-   later launch would report `DBL-8703` until the app restarted, so an `accept`
+   later launch would report `LTH-8703` until the app restarted, so an `accept`
    error ends it only when retrying cannot help. The loop is in
    `single_instance/serve.rs`, and `classify_accept_error` sorts each error:
    - a peer that went away before it was taken (`ECONNABORTED`, `ECONNRESET`,
@@ -131,8 +131,8 @@ derived from the **canonical** home path).
   login item stays short-lived and hands the work to the single running app (see
   `docs/architecture/autostart.md` for the systemd unit's `RemainAfterExit=yes`,
   which keeps the servers alive across the app's exit).
-- **CLI subcommands, `dblocal --apply-update` and a headless (`DBLOCAL_GUI_HEADLESS`)
-  or demo GUI never take the lock**, so `dblocal list`, `start`, `update apply` and
+- **CLI subcommands, `localith --apply-update` and a headless (`LOCALITH_GUI_HEADLESS`)
+  or demo GUI never take the lock**, so `localith list`, `start`, `update apply` and
   friends behave exactly as before while the window is open.
 
 ## Restart after an in-app update
@@ -156,7 +156,7 @@ If the binary was updated from outside the app (CLI `update apply`, a package
 upgrade, `packaging/install.sh`) while an older app still runs, the next launch
 sends `show <new-version>`. When the running app sees a strictly newer peer
 version (`policy::newer_version`), it opens its window **and** shows the update
-dialog in a `RestartRequired` phase — "Version X is installed. Restart DBLocal to
+dialog in a `RestartRequired` phase — "Version X is installed. Restart Localith to
 use it." with the existing **Restart now** button. There is no remote quit and
 the older process is never killed.
 
@@ -173,7 +173,7 @@ into a premature "Restart now".
 - Lock or channel creation fails → `AppGuard` records a `SingleInstanceError` in
   `warnings()`, the GUI logs it (log and stderr), and the app starts normally.
 - Running app does not answer → the second launch prints the typed message
-  (`DBL-8703`) and exits non-zero; it never hangs, starts a second app or kills
+  (`LTH-8703`) and exits non-zero; it never hangs, starts a second app or kills
   anything.
 - No polling loop: the listener thread blocks in `accept`; per-peer work runs on
   a short-lived thread; the GUI awaits the flume channel only when a request

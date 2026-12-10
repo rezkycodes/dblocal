@@ -4,7 +4,7 @@
 //! No message here contains a path that could hold a secret; the executable
 //! path is shown only in the diagnostics the user asked for.
 
-/// The platform has no user-level login mechanism DBLocal can use.
+/// The platform has no user-level login mechanism Localith can use.
 pub const ERR_UNSUPPORTED: &str =
     "Running automatically at login is not supported on this platform yet.";
 /// Writing or removing the login item file failed.
@@ -20,13 +20,13 @@ pub const ERR_PLAN_FAILED: &str = "Some instances could not be scheduled for aut
 
 /// `--autostart` ran headless with nothing left to do: said before exiting.
 pub const MODE_EXIT_NO_INSTANCES: &str =
-    "Autostart: no instances are running, DBLocal exits without a window.";
+    "Autostart: no instances are running, Localith exits without a window.";
 /// `--autostart` ran headless with at least one instance started.
 pub const MODE_HEADLESS_KEEP: &str =
     "Autostart: the tray is unavailable; the instances keep running without a window.";
 /// One flagged instance started successfully in the login pass (D1).
 pub const OUTCOME_STARTED: &str = "autostart: instance started";
-/// One flagged instance failed to start; the `DBL-xxxx` code is appended (D1).
+/// One flagged instance failed to start; the `LTH-xxxx` code is appended (D1).
 pub const OUTCOME_FAILED: &str = "autostart: instance failed to start";
 
 /// Formats the per-instance success line: `autostart: <name> started`.
@@ -45,10 +45,10 @@ pub const GUI_TRAY_ONLY: &str = "Autostart: tray active, no window.";
 pub const GUI_WINDOW_OPENED: &str = "Autostart: the tray is unavailable, the window was opened.";
 /// GUI login mode: the window could not be opened.
 pub const GUI_WINDOW_FAILED: &str = "Autostart: could not open the window";
-/// GUI login mode: another DBLocal app already owns this data home, so the
+/// GUI login mode: another Localith app already owns this data home, so the
 /// login item started no second app and popped no window; it asked the running
 /// app to start the flagged instances instead.
-pub const GUI_ALREADY_RUNNING: &str = "Autostart: DBLocal is already running for this data home; asked it to start the flagged instances.";
+pub const GUI_ALREADY_RUNNING: &str = "Autostart: Localith is already running for this data home; asked it to start the flagged instances.";
 
 /// Login pass: an outdated login item was rewritten with this binary.
 pub const REFRESH_UPGRADED: &str =
@@ -75,10 +75,10 @@ mod tests {
 
     #[test]
     fn outcome_failed_names_the_instance_and_carries_the_detail() {
-        let line = outcome_failed("vk-blocked", "[DBL-1005] port in use");
+        let line = outcome_failed("vk-blocked", "[LTH-1005] port in use");
         assert!(line.contains(OUTCOME_FAILED));
         assert!(line.contains("vk-blocked"));
-        assert!(line.contains("[DBL-1005]"));
+        assert!(line.contains("[LTH-1005]"));
     }
 
     #[test]

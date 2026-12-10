@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 use super::helpers::{hex, parse_md5_sidecar};
 use super::{Arch, CatalogArtifact, Os, Source, SourceError};
-use dblocal_core::model::ArchiveFormat;
+use localith_core::model::ArchiveFormat;
 
 /// One MySQL build the builder knows how to describe.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,7 +24,7 @@ pub struct MysqlBuild {
 /// Base URL of a MySQL CDN line (`8.4`, `9.7`, `26.10`, `8.0`).
 ///
 /// Oracle names the directory after the release line, which is exactly
-/// [`dblocal_core::model::version_line`] for MySQL.
+/// [`localith_core::model::version_line`] for MySQL.
 pub fn mysql_base_url(line: &str) -> String {
     format!("https://cdn.mysql.com/Downloads/MySQL-{line}")
 }

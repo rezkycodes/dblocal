@@ -1,4 +1,4 @@
-//! Refreshing an existing, outdated `dblocal.service` in place.
+//! Refreshing an existing, outdated `localith.service` in place.
 //!
 //! A login item enabled by an older build keeps running with that build's unit
 //! body. If the body is one this product wrote, the fix must reach it without the
@@ -75,7 +75,7 @@ impl LinuxBackend {
             }
             Err(_) => {
                 return Err(AutostartError::StatusFailed {
-                    detail: "could not read the existing dblocal.service".to_owned(),
+                    detail: "could not read the existing localith.service".to_owned(),
                 });
             }
         };
@@ -140,7 +140,7 @@ impl LinuxBackend {
 pub(super) fn current_unit_body(exec: &str) -> String {
     format!(
         "[Unit]\n\
-         Description=DBLocal local database manager\n\
+         Description=Localith local database manager\n\
          After=graphical-session.target\n\
          PartOf=graphical-session.target\n\
          \n\
@@ -177,7 +177,7 @@ fn is_recognised_previous_body(existing: &str, exec: &str) -> bool {
 fn previous_unit_bodies(exec: &str) -> Vec<String> {
     vec![format!(
         "[Unit]\n\
-         Description=DBLocal local database manager\n\
+         Description=Localith local database manager\n\
          After=graphical-session.target\n\
          PartOf=graphical-session.target\n\
          \n\
@@ -241,7 +241,7 @@ mod tests {
     }
 
     fn item(dir: &std::path::Path) -> LoginItem {
-        LoginItem::for_exe(dir.join("bin").join("dblocal")).expect("item")
+        LoginItem::for_exe(dir.join("bin").join("localith")).expect("item")
     }
 
     fn backend(dir: &std::path::Path, runner: Arc<FakeRunner>) -> LinuxBackend {
@@ -256,7 +256,7 @@ mod tests {
                 .with("systemctl --user show-environment", CommandOutput::ok())
                 .with("systemctl --user daemon-reload", CommandOutput::ok())
                 .with(
-                    "systemctl --user enable dblocal.service",
+                    "systemctl --user enable localith.service",
                     CommandOutput::ok(),
                 ),
         );
@@ -279,7 +279,7 @@ mod tests {
         let exec = super::super::systemd_exec_line(&item(dir)).expect("exec");
         [
             "[Unit]",
-            "Description=DBLocal local database manager",
+            "Description=Localith local database manager",
             "After=graphical-session.target",
             "PartOf=graphical-session.target",
             "",
