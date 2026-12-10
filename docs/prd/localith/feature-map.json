@@ -1,7 +1,7 @@
 {
   "project": {
-    "name": "DBLocal",
-    "slug": "dblocal",
+    "name": "Localith",
+    "slug": "localith",
     "status": "planning",
     "version": "0.1",
     "description": "Rust desktop app that installs and manages local database servers (PostgreSQL, MySQL, MariaDB, Valkey) with several versions side by side, without containers and without sudo.",
@@ -32,26 +32,26 @@
     {
       "id": 1,
       "name": "MVP Vertical Slice",
-      "goal": "A developer can install DBLocal, run PostgreSQL or Valkey, and use it for a real project",
+      "goal": "A developer can install Localith, run PostgreSQL or Valkey, and use it for a real project",
       "definitionOfDone": "On five OS targets: download -> create -> start -> copy URI -> connect succeeds; TTFRI PostgreSQL p50 < 120s measured in CI; the instance survives an app quit; AppImage/.tar.gz/.dmg (notarized)/.zip + install.sh ship with checksums"
     },
     {
       "id": 2,
       "name": "MySQL family, CLI & native packages",
-      "goal": "The four-engine promise is met, and DBLocal works without a terminal as well as from inside one",
+      "goal": "The four-engine promise is met, and Localith works without a terminal as well as from inside one",
       "definitionOfDone": "MySQL & MariaDB pass the same E2E as Phase 1; a project database can be created entirely from the GUI; the CLI is complete with --json and exit codes; .deb/.rpm/.msi ship; self-update works and is disabled for package-manager installs"
     },
     {
       "id": 3,
       "name": "Configuration, autostart & polish",
-      "goal": "DBLocal becomes part of the daily routine and can be tuned without opening a configuration file",
+      "goal": "Localith becomes part of the daily routine and can be tuned without opening a configuration file",
       "definitionOfDone": "A configuration form for all four engines with automatic recovery; user-level autostart on three OSes that can be cleanly revoked; the accessibility checklist passes"
     }
   ],
   "stack": {
     "mode": "user",
     "frontend": { "choice": "GPUI (gpui-pre 0.3.x) + gpui-component 0.10.x", "source": "user" },
-    "backend": { "choice": "Rust (edition 2024), UI-agnostic dblocal-core crate", "source": "user" },
+    "backend": { "choice": "Rust (edition 2024), UI-agnostic localith-core crate", "source": "user" },
     "database": { "choice": "SQLite (rusqlite bundled, WAL mode)", "source": "ai" },
     "deployment": { "choice": "GitHub Actions matrix + GitHub Releases + install.sh (curl)", "source": "ai" },
     "extras": {
@@ -234,7 +234,7 @@
           "name": "Extraction & runtime layout",
           "priority": "must",
           "acceptanceCriteria": [
-            "Given a .tar.gz, .tar.xz or .zip archive, When it is extracted, Then its contents land in ~/.dblocal/runtimes/<engine>/<version>-<arch>/ with the catalog strip_prefix applied so bin/ sits exactly one level inside",
+            "Given a .tar.gz, .tar.xz or .zip archive, When it is extracted, Then its contents land in ~/.localith/runtimes/<engine>/<version>-<arch>/ with the catalog strip_prefix applied so bin/ sits exactly one level inside",
             "Given a Unix platform, When extraction finishes, Then the executable bit on each file in bin/ is set",
             "Given a runtime already exists for the same version+arch, Then the download is skipped and the status is immediately installed"
           ],
@@ -271,7 +271,7 @@
           "acceptanceCriteria": [
             "Given there is no PostgreSQL instance yet, When the user creates a PostgreSQL instance, Then the proposed port is 5432",
             "Given an instance already uses 5432, When the user creates a second PostgreSQL instance, Then the proposed port is 5433 (the next free port)",
-            "Given the user types a port already allocated to another DBLocal instance, Then the form refuses to submit and names the owning instance"
+            "Given the user types a port already allocated to another Localith instance, Then the form refuses to submit and names the owning instance"
           ],
           "entities": ["PortAllocation", "Instance"],
           "endpoints": ["core: ports.allocate(engine)"]
@@ -281,7 +281,7 @@
           "name": "Bind test before start",
           "priority": "must",
           "acceptanceCriteria": [
-            "Given the instance's port is taken by a process outside DBLocal, When the user presses Start, Then the app detects it through a real bind attempt to 127.0.0.1:<port> before running the engine, and shows a 'Port is already in use' dialog with a one-click 'Move to <port+1>' action",
+            "Given the instance's port is taken by a process outside Localith, When the user presses Start, Then the app detects it through a real bind attempt to 127.0.0.1:<port> before running the engine, and shows a 'Port is already in use' dialog with a one-click 'Move to <port+1>' action",
             "Given the user chooses to move the port, Then the instance configuration is updated, the old allocation is released, and the start continues with no extra steps",
             "Given the bind test succeeds, Then the test socket is closed before the engine runs, so there is no race with the engine process"
           ],
@@ -379,7 +379,7 @@
           "acceptanceCriteria": [
             "Given the user presses Delete, Then the dialog shows the data dir size and two actions: 'Delete instance and data' and 'Delete instance, keep data'",
             "Given the user chooses 'Delete instance and data', Then the confirm button becomes enabled only after the user types the instance name exactly",
-            "Given the user chooses 'Delete instance, keep data', Then the data directory is moved to ~/.dblocal/archive/<name>-<YYYYMMDD-HHMM>/, the instance entry is deleted, the port allocation is released, and the keychain credential is deleted",
+            "Given the user chooses 'Delete instance, keep data', Then the data directory is moved to ~/.localith/archive/<name>-<YYYYMMDD-HHMM>/, the instance entry is deleted, the port allocation is released, and the keychain credential is deleted",
             "Given the instance is running, Then Delete stops it first and fails cleanly if the stop fails"
           ],
           "entities": ["Instance", "ArchivedData", "PortAllocation", "CredentialRef"],
@@ -402,7 +402,7 @@
           "name": "Generate & store credentials",
           "priority": "must",
           "acceptanceCriteria": [
-            "Given a new instance with the password auth mode, When it is created, Then a 24-character password is generated from the OS CSPRNG and stored in the keychain under the key dblocal:<instance-id>",
+            "Given a new instance with the password auth mode, When it is created, Then a 24-character password is generated from the OS CSPRNG and stored in the keychain under the key localith:<instance-id>",
             "Given the keychain is unavailable, Then the 0600 file fallback is used and the UI shows the note 'Stored in a file, not the keychain' with its path",
             "Given an instance is deleted, Then its keychain/file entry is deleted too"
           ],
@@ -563,7 +563,7 @@
           "priority": "must",
           "acceptanceCriteria": [
             "Given a Phase 2 release, Then .deb (Debian/Ubuntu), .rpm (Fedora/RHEL), and .msi (Windows) are available",
-            "Given .deb/.rpm is installed and then removed, Then no files are left behind outside ~/.dblocal, and the fact that user data is kept is stated at uninstall time"
+            "Given .deb/.rpm is installed and then removed, Then no files are left behind outside ~/.localith, and the fact that user data is kept is stated at uninstall time"
           ],
           "entities": [],
           "endpoints": []
@@ -715,35 +715,35 @@
           "name": "Inspection (list, status)",
           "priority": "should",
           "acceptanceCriteria": [
-            "Given several instances exist, When dblocal list runs, Then a name/engine/version/port/status table is printed; --json produces pipeable JSON",
-            "Given dblocal status <name>, Then the instance status is printed with exit code 0 when running and non-zero otherwise"
+            "Given several instances exist, When localith list runs, Then a name/engine/version/port/status table is printed; --json produces pipeable JSON",
+            "Given localith status <name>, Then the instance status is printed with exit code 0 when running and non-zero otherwise"
           ],
           "entities": ["Instance"],
-          "endpoints": ["cli: dblocal list [--json]", "cli: dblocal status <name>"]
+          "endpoints": ["cli: localith list [--json]", "cli: localith status <name>"]
         },
         {
           "id": "F-CLI-02",
           "name": "Control (start, stop)",
           "priority": "should",
           "acceptanceCriteria": [
-            "Given dblocal start <name>, Then the command blocks until the health check passes or times out, then exits with the matching code",
+            "Given localith start <name>, Then the command blocks until the health check passes or times out, then exits with the matching code",
             "Given the GUI is open while the CLI changes state, Then the GUI reflects the change within <= 2 seconds",
             "Given two processes try to start the same instance at once, Then one wins and the other exits with the message 'already running', guaranteed by the SQLite transaction"
           ],
           "entities": ["Instance"],
-          "endpoints": ["cli: dblocal start <name>", "cli: dblocal stop <name>"]
+          "endpoints": ["cli: localith start <name>", "cli: localith stop <name>"]
         },
         {
           "id": "F-CLI-03",
           "name": "Lifecycle & URI",
           "priority": "should",
           "acceptanceCriteria": [
-            "Given dblocal uri <name>, Then the connection URI is printed to stdout with no decoration so it can be piped straight into .env",
-            "Given dblocal create --engine postgresql --version 18.7 --name app-dev, Then the instance is created non-interactively, downloading the runtime when needed, and the URI is printed when done",
-            "Given dblocal delete <name>, Then the delete refuses to run without --yes in a non-interactive session, and by default archives the data rather than deleting it"
+            "Given localith uri <name>, Then the connection URI is printed to stdout with no decoration so it can be piped straight into .env",
+            "Given localith create --engine postgresql --version 18.7 --name app-dev, Then the instance is created non-interactively, downloading the runtime when needed, and the URI is printed when done",
+            "Given localith delete <name>, Then the delete refuses to run without --yes in a non-interactive session, and by default archives the data rather than deleting it"
           ],
           "entities": ["Instance", "ArchivedData"],
-          "endpoints": ["cli: dblocal uri <name> [--env]", "cli: dblocal create", "cli: dblocal delete <name> [--yes] [--purge]"]
+          "endpoints": ["cli: localith uri <name> [--env]", "cli: localith create", "cli: localith delete <name> [--yes] [--purge]"]
         }
       ]
     },
@@ -898,7 +898,7 @@
     { "id": "D-19", "title": "Bundled catalog + 24-hour TTL refresh; resumable downloads", "status": "approved" },
     { "id": "D-20", "title": "macOS notarized; Windows unsigned in v1", "status": "approved" },
     { "id": "D-21", "title": "Phase order: P0 spikes, P1 PostgreSQL+Valkey, P2 MySQL/MariaDB+CLI+packages, P3 configuration+autostart", "status": "approved" },
-    { "id": "D-22", "title": "Product name DBLocal, binary dblocal, data in ~/.dblocal/", "status": "approved" },
+    { "id": "D-22", "title": "Product name Localith, binary localith, data in ~/.localith/", "status": "approved" },
     { "id": "D-23", "title": "Zed IDE-style UI (dock, tabbed panes, status bar, command palette); dark+light themes from the One Dark/Light palette; colour tokens must pass 4.5:1 contrast", "status": "approved", "supersedes": "the DBDelve look reference in D-06", "doc": "docs/design/UI-DIRECTION.md" },
     { "id": "D-24", "title": "Per-platform engine support follows the real upstream artifacts (MariaDB only Linux x86_64 and Windows x64; Valkey only Linux; MySQL Linux x86_64 uses the 80 MB minimal tarball); MySQL SHA-256 is computed by CI", "status": "approved", "adjusts": "D-14", "evidence": "docs/spikes/engines/upstream-sources.md" }
   ],
@@ -908,7 +908,7 @@
     { "id": "OPEN-03", "question": "How mature is GPUI on Windows for non-Zed apps, and how often does gpui-pre introduce breaking changes?", "gate": "F-SPK-01 + the version pinning policy" },
     { "id": "OPEN-04", "question": "Who owns the Apple Developer account, who pays the fee, and how is the signing secret stored in GitHub Actions?" },
     { "id": "OPEN-05", "question": "Is the linux-aarch64 runner available and stable, or does the arm64 build need cross-compilation/QEMU?" },
-    { "id": "OPEN-06", "question": "Is the name DBLocal free of conflicts on crates.io, the Homebrew cask, winget, and as a domain?" },
+    { "id": "OPEN-06", "question": "Is the name Localith free of conflicts on crates.io, the Homebrew cask, winget, and as a domain?" },
     { "id": "OPEN-07", "question": "Which MySQL download endpoint is stable for automation, and do its terms allow programmatic downloads?" }
   ],
   "assumptions": [

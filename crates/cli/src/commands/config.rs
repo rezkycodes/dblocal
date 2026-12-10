@@ -1,11 +1,11 @@
-//! `dblocal config show|set|restore|path` (`F-CFG-01`, `F-CFG-02`).
+//! `localith config show|set|restore|path` (`F-CFG-01`, `F-CFG-02`).
 //!
 //! stdout is data (the table or JSON, the raw path); progress and the backup
 //! notice go to stderr, like the other commands. `set` prints "perlu restart"
 //! and the backup path. Exit codes and error printing match the other commands.
 
-use dblocal_core::config::{ConfigView, messages};
-use dblocal_core::error::{CODE_INVALID_INPUT, CODE_NOT_FOUND};
+use localith_core::config::{ConfigView, messages};
+use localith_core::error::{CODE_INVALID_INPUT, CODE_NOT_FOUND};
 
 use crate::cli::{ConfigCommand, EXIT_BAD_ARGS, EXIT_OK};
 use crate::commands::{Ctx, find_instance};

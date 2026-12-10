@@ -82,7 +82,7 @@ pub fn mask_dotenv_with_secret(block: &str, uri: &str) -> String {
 
 /// Percent-encodes a URI userinfo value exactly as the core builder does.
 fn encode_userinfo(value: &str) -> String {
-    dblocal_core::engine::uri::encode_userinfo(value)
+    localith_core::engine::uri::encode_userinfo(value)
 }
 
 /// Percent-decodes a URI userinfo value. Invalid sequences are kept as-is.

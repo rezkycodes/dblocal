@@ -1,7 +1,7 @@
 //! Every tunable value the CLI uses.
 //!
 //! The core crate owns the domain numbers (ports, engine timeouts, log sizes) in
-//! `dblocal_core::consts`; this module holds only the CLI's own defaults, so no
+//! `localith_core::consts`; this module holds only the CLI's own defaults, so no
 //! handler hardcodes a duration or a line count.
 
 /// Default for `start --timeout`, in seconds.

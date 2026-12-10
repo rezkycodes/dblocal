@@ -1,7 +1,7 @@
 //! Every `--yes` / `--confirm` / terminal combination of `db drop`, checked
 //! against what is left in the mock service afterwards.
 
-use dblocal_core::service::DblService;
+use localith_core::service::DblService;
 
 use crate::cli::{Command, DbCommand, EXIT_BAD_ARGS, EXIT_OK};
 

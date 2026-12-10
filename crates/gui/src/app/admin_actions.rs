@@ -11,11 +11,11 @@
 //! straight into [`SecretDialog`] and dropped when it closes, so they never
 //! enter a toast, a log line or the card state.
 
-use dblocal_core::admin::PrivilegeLevel;
-use dblocal_core::model::InstanceId;
-use dblocal_core::secret::SecretString;
-use dblocal_core::service::{UriFormat, UserFacingError};
-use dblocal_core::strings;
+use localith_core::admin::PrivilegeLevel;
+use localith_core::model::InstanceId;
+use localith_core::secret::SecretString;
+use localith_core::service::{UriFormat, UserFacingError};
+use localith_core::strings;
 use gpui_kit::component::input::InputState;
 use gpui_kit::{App, AppContext as _, Context, Entity, SharedString, Window};
 
@@ -121,7 +121,7 @@ impl Workspace {
         // MongoDB and the collection field is hidden for them.
         let is_mongodb = self
             .instance(id)
-            .is_some_and(|view| view.engine == dblocal_core::model::EngineKey::Mongodb);
+            .is_some_and(|view| view.engine == localith_core::model::EngineKey::Mongodb);
         let collection = if is_mongodb {
             let raw = self.collection_text(cx);
             raw.trim().to_owned()
@@ -319,8 +319,8 @@ impl Workspace {
         };
         // No database chosen is unreachable here: the submit button is disabled
         // until `user_db_choice` is set (`render_users_card`), so this branch is
-        // the handler's own guard, not a user-facing path. It has no `DBL-` code
-        // of the core registry: `DBL-8106` means "database in use" (F5).
+        // the handler's own guard, not a user-facing path. It has no `LTH-` code
+        // of the core registry: `LTH-8106` means "database in use" (F5).
         let Some(db) = self.user_db_choice.clone() else {
             return;
         };

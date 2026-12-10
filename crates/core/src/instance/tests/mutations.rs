@@ -232,7 +232,7 @@ fn change_port_rewrites_postgres_config_and_start_repairs_stale_config() {
         configured.starts_with(base),
         "the seeded base must survive as-is"
     );
-    assert!(configured.contains("# DBLocal managed settings"));
+    assert!(configured.contains("# Localith managed settings"));
     assert!(configured.contains(&format!("port = {port}")));
 
     let free = crate::model::Port::new(test_port()).expect("port");
@@ -240,7 +240,7 @@ fn change_port_rewrites_postgres_config_and_start_repairs_stale_config() {
     let text = std::fs::read_to_string(&conf).expect("read conf");
     let before_block = text
         .split(
-            "# DBLocal managed settings
+            "# Localith managed settings
 ",
         )
         .next()
@@ -252,7 +252,7 @@ fn change_port_rewrites_postgres_config_and_start_repairs_stale_config() {
     );
     assert_eq!(
         text.matches(
-            "# DBLocal managed settings
+            "# Localith managed settings
 "
         )
         .count(),
@@ -260,7 +260,7 @@ fn change_port_rewrites_postgres_config_and_start_repairs_stale_config() {
         "exactly one managed block start"
     );
     assert_eq!(
-        text.matches("# DBLocal managed settings end").count(),
+        text.matches("# Localith managed settings end").count(),
         1,
         "exactly one managed block end"
     );
@@ -415,7 +415,7 @@ fn a_missing_instance_is_reported_not_found() {
 fn a_stop_whose_kill_is_refused_keeps_the_row_running_and_the_identity() {
     // The graceful request fails, and the terminator refuses (a mismatched
     // identity). The engine is still alive, so the honest row is `Running` with
-    // its identity intact: clearing it would orphan a live engine DBLocal could
+    // its identity intact: clearing it would orphan a live engine Localith could
     // never stop again, which is exactly the defect this test used to bless.
     let h = Harness::new(EngineKey::Postgresql);
     let port = test_port();
@@ -607,7 +607,7 @@ fn start_repairs_config_rewritten_but_store_not_updated_postgres() {
     let conf = data_dir.join("postgresql.conf");
     std::fs::write(
         &conf,
-        "# base\n# DBLocal managed settings\nlisten_addresses = '127.0.0.1'\nport = 1\nunix_socket_directories = ''\n# DBLocal managed settings end\n",
+        "# base\n# Localith managed settings\nlisten_addresses = '127.0.0.1'\nport = 1\nunix_socket_directories = ''\n# Localith managed settings end\n",
     )
     .expect("write stale wrong-port conf");
 
@@ -759,7 +759,7 @@ fn a_finished_operation_is_already_in_the_channel_when_the_registry_says_so() {
 /// `OperationFinished`. `create_instance` used to release it only after
 /// `finish_operation`, so a consumer that reacts to the create finishing by starting
 /// the new instance (the GUI's auto-start, or a CLI chaining create then start) was
-/// refused as busy (`DBL-1004`). Start/stop/delete already drop first.
+/// refused as busy (`LTH-1004`). Start/stop/delete already drop first.
 ///
 /// The `Ops::finish` seam fires as the terminal result is recorded, i.e. right at the
 /// announcement; taking the instance lock there must succeed. Red on the old order
@@ -830,7 +830,7 @@ fn restart_after_an_external_replace_targets_the_real_path() {
 
     let h = Harness::new(EngineKey::Postgresql);
     let dir = tempfile::tempdir().expect("tempdir");
-    let real = dir.path().join("dblocal");
+    let real = dir.path().join("localith");
     std::fs::write(&real, b"#!/bin/sh\n").expect("binary");
     // What /proc/self/exe reports after the file was replaced underneath us.
     let deleted = std::path::PathBuf::from(format!("{} (deleted)", real.display()));
@@ -857,14 +857,14 @@ fn restart_after_an_external_replace_targets_the_real_path() {
 fn restart_honours_an_injected_install_kind() {
     use crate::update::{InstallKind, RestartAction};
 
-    let injected = std::path::PathBuf::from("/opt/injected/dblocal");
+    let injected = std::path::PathBuf::from("/opt/injected/localith");
     let h = Harness::with_options(EngineKey::Postgresql, |options| {
         options.install_kind = Some(InstallKind::PortableTarball {
             exe_path: injected.clone(),
         });
     });
     // A current-exe path that detection would normally choose instead.
-    let other = std::path::PathBuf::from("/somewhere/else/dblocal");
+    let other = std::path::PathBuf::from("/somewhere/else/localith");
     let action =
         crate::instance::update_ops::restart_action_for_for_test(h.service.inner(), &other)
             .expect("a restart action");

@@ -9,14 +9,14 @@
 //! separately in `repro_change_port`: `change_port` persists the new port on the
 //! row but never regenerates `postgresql.conf`/`valkey.conf`, so the start that
 //! follows waits for a health check on a port the engine is not listening on and
-//! ends `DBL-4001`.
+//! ends `LTH-4001`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::time::Duration;
 
-use dblocal_core::error::CODE_PORT_IN_USE;
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::error::CODE_PORT_IN_USE;
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
 
 use crate::support::cache;
 use crate::support::clients::wait_tcp;
@@ -24,11 +24,11 @@ use crate::support::harness::{Harness, newest_spec, newest_version};
 use crate::support::{ports, proc};
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn a_port_taken_by_a_foreign_listener_is_a_typed_error() {
     super::require_e2e();
 
-    let harness = Harness::new("dblocal-e2e-port-");
+    let harness = Harness::new("localith-e2e-port-");
     let version = newest_version(&harness.service, EngineKey::Postgresql);
     assert!(
         cache::extract_archive_to_runtime(
@@ -37,7 +37,7 @@ fn a_port_taken_by_a_foreign_listener_is_a_typed_error() {
             &version,
             "postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz",
         ),
-        "test 4 needs the PostgreSQL archive cached in ~/.cache/dblocal-dev"
+        "test 4 needs the PostgreSQL archive cached in ~/.cache/localith-dev"
     );
 
     // create_instance on a held port must fail with the typed error.
@@ -55,7 +55,7 @@ fn a_port_taken_by_a_foreign_listener_is_a_typed_error() {
     );
     assert_eq!(
         err.code, CODE_PORT_IN_USE,
-        "create on a held port must report DBL-1005"
+        "create on a held port must report LTH-1005"
     );
     assert!(
         harness.view("pg-port").is_none(),
@@ -87,7 +87,7 @@ fn a_port_taken_by_a_foreign_listener_is_a_typed_error() {
     );
     assert_eq!(
         err.code, CODE_PORT_IN_USE,
-        "start on a taken port must report DBL-1005"
+        "start on a taken port must report LTH-1005"
     );
     assert!(
         start_run.saw_status(&id, InstanceStatus::Failed),

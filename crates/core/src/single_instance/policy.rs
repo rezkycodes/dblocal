@@ -4,7 +4,7 @@
 //! their arguments only, so they are unit-tested on any host without spawning a
 //! process or binding anything.
 //!
-//! The guard exists because a second GUI launch (desktop menu, bare `dblocal`,
+//! The guard exists because a second GUI launch (desktop menu, bare `localith`,
 //! or the login item) once started a second window, tray and service for the
 //! same data home. The visible unit is the data home, not the user session: two
 //! homes may run two apps, and a throwaway `HOME` in a test can never talk to
@@ -38,7 +38,7 @@ pub fn home_key(home: &std::path::Path) -> String {
     use sha2::{Digest, Sha256};
     let canonical = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
     let mut hasher = Sha256::new();
-    hasher.update(b"dblocal-app-v2\0");
+    hasher.update(b"localith-app-v2\0");
     hasher.update(canonical.to_string_lossy().as_bytes());
     let digest = hasher.finalize();
     let mut out = String::with_capacity(20);
@@ -109,10 +109,10 @@ mod tests {
 
     #[test]
     fn the_ipc_dir_is_under_the_home_and_not_the_environment() {
-        let paths = DblPaths::with_root("/home/x/.dblocal");
+        let paths = DblPaths::with_root("/home/x/.localith");
         assert_eq!(
             ipc_dir(&paths),
-            std::path::Path::new("/home/x/.dblocal/ipc")
+            std::path::Path::new("/home/x/.localith/ipc")
         );
     }
 

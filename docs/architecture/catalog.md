@@ -2,14 +2,14 @@
 
 The engine catalog answers one question: "what can I install on this host?"
 
-It is the only place in DBLocal that knows where an engine comes from, which
+It is the only place in Localith that knows where an engine comes from, which
 builds exist, and how to verify them. Nothing in the app guesses a URL or skips
 a checksum.
 
 ## Bundled snapshot and runtime refresh
 
 `catalog/engines.json` is compiled into the binary and also cached under
-`~/.dblocal/cache/catalog.json` after a successful refresh.
+`~/.localith/cache/catalog.json` after a successful refresh.
 
 - The bundled snapshot keeps a fresh install usable offline.
 - A background refresh runs at most once per 24 hours, uses the cached `ETag`

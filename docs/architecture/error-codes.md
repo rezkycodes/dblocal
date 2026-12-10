@@ -1,6 +1,6 @@
 # Error code ranges
 
-Every user-facing failure carries a stable `DBL-NNNN` code. `crates/core/src/error.rs` owns the codes of the core `DblError` enum:
+Every user-facing failure carries a stable `LTH-NNNN` code. `crates/core/src/error.rs` owns the codes of the core `DblError` enum:
 
 | Range | Owner | Meaning |
 |---|---|---|

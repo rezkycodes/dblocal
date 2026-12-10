@@ -11,17 +11,17 @@
 //! Run under the machine-wide e2e lock:
 //!
 //! ```sh
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   env DBLOCAL_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/dblocal-target" \
-//!   cargo test -p dblocal-core --test service_e2e -- --ignored --nocapture mysql_mariadb
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   env LOCALITH_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/localith-target" \
+//!   cargo test -p localith-core --test service_e2e -- --ignored --nocapture mysql_mariadb
 //! ```
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus, Port};
-use dblocal_core::service::DblService;
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus, Port};
+use localith_core::service::DblService;
 
 use crate::support::cache;
 use crate::support::clients::{MyClient, wait_tcp_gone};
@@ -32,7 +32,7 @@ const MYSQL_ARCHIVE: &str = "mysql-8.4.11-linux-glibc2.28-x86_64-minimal.tar.xz"
 const MARIADB_ARCHIVE: &str = "mariadb-11.8.10-linux-systemd-x86_64.tar.gz";
 
 #[test]
-#[ignore = "e2e: needs the cached MySQL archive; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached MySQL archive; run with LOCALITH_E2E=1 under flock"]
 fn mysql_service_create_start_change_port_start_connect_delete() {
     super::require_e2e();
     run_engine_case(
@@ -44,7 +44,7 @@ fn mysql_service_create_start_change_port_start_connect_delete() {
 }
 
 #[test]
-#[ignore = "e2e: needs the cached MariaDB archive and libcrypt.so.1; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached MariaDB archive and libcrypt.so.1; run with LOCALITH_E2E=1 under flock"]
 fn mariadb_service_create_start_change_port_start_connect_delete() {
     super::require_e2e();
     // MariaDB 11.8 on this host needs `libcrypt.so.1`, which the system lacks;
@@ -71,13 +71,13 @@ fn run_engine_case(
     engine: EngineKey,
     name: &str,
     archive: &str,
-    wait_ready: impl Fn(&Harness, &dblocal_core::model::InstanceId) -> u16,
+    wait_ready: impl Fn(&Harness, &localith_core::model::InstanceId) -> u16,
 ) {
-    let harness = Harness::new("dblocal-e2e-mysqlfam-");
+    let harness = Harness::new("localith-e2e-mysqlfam-");
     let version = newest_version(&harness.service, engine);
     assert!(
         cache::extract_archive_to_runtime(&harness.paths, engine, &version, archive),
-        "this case needs {archive} cached in ~/.cache/dblocal-dev"
+        "this case needs {archive} cached in ~/.cache/localith-dev"
     );
 
     let original = ports::reserve();
@@ -106,9 +106,9 @@ fn run_engine_case(
     // The URI carries no database, so create and use one explicitly.
     client
         .batch(
-            "CREATE DATABASE IF NOT EXISTS dblocal_e2e; \
-             CREATE TABLE IF NOT EXISTS dblocal_e2e.e2e (v INT); \
-             INSERT INTO dblocal_e2e.e2e VALUES (7);",
+            "CREATE DATABASE IF NOT EXISTS localith_e2e; \
+             CREATE TABLE IF NOT EXISTS localith_e2e.e2e (v INT); \
+             INSERT INTO localith_e2e.e2e VALUES (7);",
         )
         .expect("create and insert");
 
@@ -155,7 +155,7 @@ fn run_engine_case(
     let mut client = MyClient::connect(&uri).expect("connect on the new port");
     assert_eq!(
         client
-            .query_i64("SELECT v FROM dblocal_e2e.e2e")
+            .query_i64("SELECT v FROM localith_e2e.e2e")
             .expect("read the row"),
         7,
         "the inserted row must survive a stop/change_port/start"
@@ -168,7 +168,7 @@ fn run_engine_case(
     assert!(
         !harness
             .paths
-            .instance_dir(&dblocal_core::model::InstanceName::new(name).expect("name"))
+            .instance_dir(&localith_core::model::InstanceName::new(name).expect("name"))
             .exists(),
         "PurgeData must remove the whole instance directory"
     );

@@ -1,38 +1,38 @@
 //! Toolchain-specific diagnostics.
 //!
 //! The rest of the core reports failures through [`crate::DblError`], whose
-//! variants already carry fixed `DBL-NNNN` codes. The toolchain operations add a
+//! variants already carry fixed `LTH-NNNN` codes. The toolchain operations add a
 //! few failure modes of their own that do not fit those variants cleanly — "this
 //! tool has no active version", "the shims directory is not first on PATH", and
-//! so on. They are modelled here, with their own `DBL-9xxx` codes, and converted
+//! so on. They are modelled here, with their own `LTH-9xxx` codes, and converted
 //! into a [`crate::DblError`] at the service boundary so the CLI and GUI can show
 //! one message per failure.
 
 use crate::DblError;
 
 /// Stable code for [`ToolchainError::NoActiveVersion`].
-pub const CODE_NO_ACTIVE_VERSION: &str = "DBL-9101";
+pub const CODE_NO_ACTIVE_VERSION: &str = "LTH-9101";
 /// Stable code for [`ToolchainError::NotInstalled`].
-pub const CODE_NOT_INSTALLED: &str = "DBL-9102";
+pub const CODE_NOT_INSTALLED: &str = "LTH-9102";
 /// Stable code for [`ToolchainError::UnavailableOnPlatform`].
-pub const CODE_UNAVAILABLE_ON_PLATFORM: &str = "DBL-9103";
+pub const CODE_UNAVAILABLE_ON_PLATFORM: &str = "LTH-9103";
 /// Stable code for [`ToolchainError::ShimNeedsPhp`].
-pub const CODE_SHIM_NEEDS_PHP: &str = "DBL-9104";
+pub const CODE_SHIM_NEEDS_PHP: &str = "LTH-9104";
 /// Stable code for [`ToolchainError::InvalidSetting`].
-pub const CODE_INVALID_SETTING: &str = "DBL-9105";
+pub const CODE_INVALID_SETTING: &str = "LTH-9105";
 /// Stable code for [`ToolchainError::PathNotApplied`].
-pub const CODE_PATH_NOT_APPLIED: &str = "DBL-9106";
+pub const CODE_PATH_NOT_APPLIED: &str = "LTH-9106";
 /// Stable code for [`ToolchainError::RcFileUnwritable`].
-pub const CODE_RC_FILE_UNWRITABLE: &str = "DBL-9107";
+pub const CODE_RC_FILE_UNWRITABLE: &str = "LTH-9107";
 /// Stable code for [`ToolchainError::ProcessRunning`].
-pub const CODE_PROCESS_RUNNING: &str = "DBL-9108";
+pub const CODE_PROCESS_RUNNING: &str = "LTH-9108";
 
 /// A toolchain failure that the module raises and later maps to a diagnostic.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum ToolchainError {
     /// A tool has no active version, so it has no shim.
-    #[error("no active version of {tool}; run `dblocal toolchain use {tool} <version>` first")]
+    #[error("no active version of {tool}; run `localith toolchain use {tool} <version>` first")]
     NoActiveVersion {
         /// Tool whose shim was requested.
         tool: &'static str,
@@ -59,7 +59,7 @@ pub enum ToolchainError {
     },
 
     /// The Composer shim was requested but no PHP is active.
-    #[error("Composer needs an active PHP; run `dblocal toolchain use php <version>` first")]
+    #[error("Composer needs an active PHP; run `localith toolchain use php <version>` first")]
     ShimNeedsPhp,
 
     /// A PHP setting value failed validation.
@@ -71,8 +71,8 @@ pub enum ToolchainError {
         reason: String,
     },
 
-    /// A PATH edit was requested but DBLocal's block is not present to remove.
-    #[error("the DBLocal PATH block is not present")]
+    /// A PATH edit was requested but Localith's block is not present to remove.
+    #[error("the Localith PATH block is not present")]
     PathNotApplied,
 
     /// An rc file could not be read or written.
@@ -136,7 +136,7 @@ impl ToolchainError {
             Self::InvalidSetting { key, reason } => DblError::InvalidInput { field: key, reason },
             Self::PathNotApplied => DblError::NotFound {
                 kind: "PATH block",
-                name: "dblocal".to_owned(),
+                name: "localith".to_owned(),
             },
             Self::RcFileUnwritable { path, reason } => DblError::Io {
                 source: std::io::Error::other(format!("{path}: {reason}")),
@@ -191,7 +191,7 @@ mod tests {
             let code = err.code();
             assert!(
                 code.len() == 8
-                    && code.starts_with("DBL-")
+                    && code.starts_with("LTH-")
                     && code[4..].chars().all(|c| c.is_ascii_digit()),
                 "malformed code {code}"
             );

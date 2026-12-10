@@ -1,10 +1,10 @@
 # GUI architecture (W1-G shell)
 
-Owner: W1-G. This document describes the `crates/gui` shell built against `dblocal_core::service::DblService` and the in-memory mock. Real service wiring and tray integration land in later waves.
+Owner: W1-G. This document describes the `crates/gui` shell built against `localith_core::service::DblService` and the in-memory mock. Real service wiring and tray integration land in later waves.
 
 ## Boundaries
 
-- `crates/gui` is a **library** (`dblocal_gui::run()`); `crates/cli` is the only binary, and no-args launches the GUI.
+- `crates/gui` is a **library** (`localith_gui::run()`); `crates/cli` is the only binary, and no-args launches the GUI.
 - The UI talks only to `Arc<dyn DblService>`. No direct state/engine/process access from GUI code.
 - `tokio` work (mock timers, simulated downloads, future service I/O) runs on its own runtime. It never runs on the GPUI executor. UI updates cross into GPUI through a `flume` channel that a GPUI task `await`s, so the loop wakes only on real activity — there is **no idle timer**.
 - Every user-facing string lives in the `crates/core/src/strings` module (`strings/mod.rs`, plus `strings/admin.rs` for the W4-B Databases/Open-in/Settings strings and `strings/config.rs` for the W4-H Config-tab chrome; all re-exported as `strings::UI_...`), including the Vulkan pre-flight text and the port-taken validation sentence. `crates/gui` contains no literal UI sentence.
@@ -49,7 +49,7 @@ Owner: W1-G. This document describes the `crates/gui` shell built against `dbloc
 | `vulkan.rs` | Vulkan pre-flight (exit 78) | unit | 89.5% |
 | `assets/themes/*.json` | Theme source of truth (loaded with `include_str!`) | read by contrast tests | — |
 
-Coverage totals are from `cargo llvm-cov -p dblocal-gui`. Layout-heavy files (`app.rs`, `status_bar.rs`, `palette.rs`, `actions.rs`) render element trees that only a real frame exercises; they are listed separately from the logic files that carry the required ≥80%.
+Coverage totals are from `cargo llvm-cov -p localith-gui`. Layout-heavy files (`app.rs`, `status_bar.rs`, `palette.rs`, `actions.rs`) render element trees that only a real frame exercises; they are listed separately from the logic files that carry the required ≥80%.
 
 ## Event flow (no polling)
 
@@ -149,15 +149,15 @@ real-window transcript (Xvfb) and every mutation that turns a test red are in
 
 ## Themes and contrast (`F-PLH-02`, W4-G)
 
-- Dark: `DBLocal Dark` (base `#15161d`), light: `DBLocal Light`, same visual
-  language. Source files: `crates/gui/assets/themes/dblocal-dark.json`,
-  `dblocal-light.json`, embedded with `include_str!` and registered through
+- Dark: `Localith Dark` (base `#15161d`), light: `Localith Light`, same visual
+  language. Source files: `crates/gui/assets/themes/localith-dark.json`,
+  `localith-light.json`, embedded with `include_str!` and registered through
   `ThemeRegistry::load_themes_from_str`.
 - **Following the system**: `theme::init` selects the theme matching
   `cx.window_appearance()`; the live window also subscribes with
   `window.observe_window_appearance` (`build_live`), so a change to the OS
   light/dark setting repaints every screen while the app runs.
-- **Override**: `DBLOCAL_THEME=light|dark|system` forces a theme (or "follow the
+- **Override**: `LOCALITH_THEME=light|dark|system` forces a theme (or "follow the
   OS" with `system`/unset/garbage). It exists so a screenshot run or a test can
   pin a theme without touching the user's real desktop setting; when set, it wins
   over the appearance subscription.
@@ -170,7 +170,7 @@ real-window transcript (Xvfb) and every mutation that turns a test red are in
   pill draws its glyph and word on); link text, the active tab, danger/warning
   text on the page and on cards; all at ≥ 4.5:1, plus a separate 3:1 check
   (WCAG 2.1 SC 1.4.11) of `theme.ring` against every surface it is drawn on.
-  Both themes pass. `cargo test -p dblocal-gui --test contrast_table
+  Both themes pass. `cargo test -p localith-gui --test contrast_table
   -- --nocapture` prints the measured table.
 - Disabled controls: WCAG exempts disabled text, but the PRD says "all text".
   The disabled palette rows and disabled `gpui-component` buttons use
@@ -212,14 +212,14 @@ IDLE 180.0 MB. For any before/after comparison, use a same-session A/B.
 (**+0.7 MB**), AFTER_DOWNLOAD 188.2 → 188.9 MB (+0.7 MB), idle CPU 0.08 → 0.12 %. Cold start is
 indistinguishable (p50 494 vs 489 ms over 20 interleaved runs each). The umbrella edge therefore
 costs ~0.5–0.7 MB of RSS, not the +12.8 MB an earlier draft claimed from comparing different
-methods. Release binaries: `dblocal` +1.52 MB, `measure` +1.51 MB. Full tables and method:
+methods. Release binaries: `localith` +1.52 MB, `measure` +1.51 MB. Full tables and method:
 `docs/spikes/gpui-kit/README.md` §2.
 
 - **Historical note (against the original 150 MB / < 1 % targets):**
   - **CPU target met (mock `examples/measure`):** idle CPU 0.08–0.12 %, an order of magnitude under
     the 1 % target (the 50 ms pump is gone; see the bridge above).
   - **RSS target not met, and the floor is the cause:** an *empty* GPUI window is ~166–180 MB on
-    this host depending on session, ≥15 MB over the 150 MB target before any DBLocal widget exists.
+    this host depending on session, ≥15 MB over the 150 MB target before any Localith widget exists.
     App code cannot go below that without changing the renderer or toolkit; per OPEN-08 this was
     reported with evidence rather than worked around.
 - **Active first-release targets (OPEN-08, resolved 2026-11-25):** **RSS < 220 MB** and **idle CPU
@@ -229,7 +229,7 @@ methods. Release binaries: `dblocal` +1.52 MB, `measure` +1.51 MB. Full tables a
 ## Headless render evidence
 
 W2-E replaced the W1-G `shell-*.png` set with prototype-screen renders (same method, new file names),
-regenerated with `DBLOCAL_UPDATE_RENDERS=1`:
+regenerated with `LOCALITH_UPDATE_RENDERS=1`:
 `overview-dark`, `overview-light`, `overview-failed-dark`, `overview-revealed-dark`,
 `logs-light`, `logs-diagnosis-dark`, `databases-product-light`, `databases-demo-light`,
 `create-download-dark`, `create-unavailable-dark`, `dock-all-dark`, `dock-filtered-dark`,
@@ -239,7 +239,7 @@ screens and were removed.
 `crates/gui/tests/render.rs` renders the real view off-screen through GPUI's
 headless wgpu path. Frames are written to `target/renders/`; committed
 screenshots under `docs/design/renders/` are refreshed only with
-`DBLOCAL_UPDATE_RENDERS=1`, so `cargo test` never dirties a tracked path.
+`LOCALITH_UPDATE_RENDERS=1`, so `cargo test` never dirties a tracked path.
 
 Output is deterministic: two consecutive full runs produce byte-identical PNGs.
 The earlier non-determinism came from `MockService::seed_instance` using a
@@ -263,7 +263,7 @@ regression fails the test rather than passing on a "> 40 colours" check:
 
 ## W2-B: the real service, tray, close and quit
 
-The Wave 2 seam is closed. `dblocal_gui::run()` builds a real
+The Wave 2 seam is closed. `localith_gui::run()` builds a real
 `LocalService`; the in-memory mock is behind the `demo` cargo feature.
 
 ### Entry point
@@ -278,9 +278,9 @@ The Wave 2 seam is closed. `dblocal_gui::run()` builds a real
    it prints `UI_STARTUP_FAILED_TITLE` to stderr and exits `1`. There is no panic and no black window.
 4. `app::run_with_service(Arc<dyn DblService>)` opens the window.
 
-`demo` feature: `dblocal-core/mock` is enabled and `DBLOCAL_DEMO=1` selects
+`demo` feature: `localith-core/mock` is enabled and `LOCALITH_DEMO=1` selects
 `app::run_with_mock()` (the prototype cast) instead. Without the feature the variable is ignored
-with a warning. The production dependency edge has no `mock`: `cargo build -p dblocal-gui` does
+with a warning. The production dependency edge has no `mock`: `cargo build -p localith-gui` does
 not link `service::mock` (checked with `strings` on the built rlib: 0 `MockService` symbols).
 
 ### The background-call rule (deliverable 2)
@@ -339,7 +339,7 @@ background executor thread, never the render thread) and applies the result insi
 | `app/quit_flow.rs:54` | `stop_instance` | background | inside `self.bg` at `:53` |
 | `app/workspace_api.rs:267` | `change_port` + `start_instance` | background | inside `self.bg` at `:264` |
 | `app.rs:340,361,375` | `watch_logs(false)` | background | inside `self.bg` at `:339`/`:360`/`:374` |
-| `service_bridge.rs:74` | `subscribe()` | bridge thread | `spawn_bridge` runs `forward(events, tx)` on `runtime.block_on` in the `dblocal-service-bridge` thread |
+| `service_bridge.rs:74` | `subscribe()` | bridge thread | `spawn_bridge` runs `forward(events, tx)` on `runtime.block_on` in the `localith-service-bridge` thread |
 
 **The one call that ran on the GPUI thread, and the fix.** `app/instance_actions.rs:267` used to be
 `toggle_reveal_sync`, which called `self.service.connection_uri(...)` directly from a `&mut self`
@@ -384,7 +384,7 @@ Events drive everything (`app.rs::apply_event` / `apply_event_with_cx`):
 
 - `TrayMenuModel::from_views(&[InstanceView])` is pure: instance rows grouped by engine in dock
   order, each with a shape+word status label (`●`/`○`/`▲`/`◐` + status) and a start or stop action,
-  disabled while `Starting`/`Stopping`; plus "Open DBLocal" (`UI_TRAY_OPEN`) and "Quit"
+  disabled while `Starting`/`Stopping`; plus "Open Localith" (`UI_TRAY_OPEN`) and "Quit"
   (`UI_TRAY_QUIT`). Unit-tested for grouping, labels, disabled states and id→action lookup.
 - `TrayBackend` is the platform glue trait. Linux implements it with **ksni 0.3** (StatusNotifierItem
   over D-Bus, `blocking` + `async-io`, no GTK).
@@ -402,7 +402,7 @@ Events drive everything (`app.rs::apply_event` / `apply_event_with_cx`):
 #### Real-window run at `01cafe0` (reviewer, before W2-B-fix2)
 
 Close with a tray really closed the window and the process, tray and both engines stayed up (RSS
-195 MB -> 75 MB). "Open DBLocal" opened a window showing "2 running" and the "Select an instance" empty
+195 MB -> 75 MB). "Open Localith" opened a window showing "2 running" and the "Select an instance" empty
 state. With the window open, tray "Quit" showed the dialog and "Stop all, then quit" kept the
 window until both engines were down (Valkey at 1.3 s, PostgreSQL at 1.6 s, exit at 2.5 s). Relaunch
 re-adopted the running engines. Two defects were confirmed there and are fixed in the section above:
@@ -469,7 +469,7 @@ to `StopFailed` and the dialog offers "Quit now".
 
 Window behaviour: on Linux `cx.hide()` is not implemented in gpui-pre, so with a tray present the
 window is actually closed and the app-level runtime (service, tray, bridge, quit state owner) stays
-alive via `QuitMode::Explicit`. "Open DBLocal" opens a fresh window attached to the same service; if
+alive via `QuitMode::Explicit`. "Open Localith" opens a fresh window attached to the same service; if
 a main window already exists it is focused instead of opening a second one. Without a tray the close
 goes through the quit flow. The quit dialog's default (primary) button is "Leave them running"
 (AC2, AC3); "Stop all, then quit" disables actions while stopping and only exits after
@@ -499,7 +499,7 @@ so the Linux menu (which already ships, R8) is untouched and no new code path ru
 **Cost.** Five crates added to `Cargo.lock` (960 → 965): `tray-icon`, `muda`, `crossbeam-channel`,
 `dpi`, `keyboard-types`. `cargo deny check licenses bans` → `licenses ok, bans ok`; every new
 crate is MIT/Apache-2.0 (see the report for the per-crate list). The dependency is
-target-gated, so the **Linux release binary is unchanged**: `dblocal` 79,063,688 → 79,061,968
+target-gated, so the **Linux release binary is unchanged**: `localith` 79,063,688 → 79,061,968
 bytes (−1,720 B, build noise). A Windows release size delta could **not** be measured here
 (linking needs `x86_64-w64-mingw32-dlltool`, which this host does not have).
 
@@ -529,7 +529,7 @@ from another thread logs a warning and is ignored rather than touching the `Rc`.
 #### Activation path (delivers on a channel, no timer)
 
 `muda` pushes activations to a process-global crossbeam channel. `desktop.rs` spawns one
-forwarding thread (`dblocal-tray-menu`) whose only wait is a blocking `MenuEvent::receiver().recv()`.
+forwarding thread (`localith-tray-menu`) whose only wait is a blocking `MenuEvent::receiver().recv()`.
 For each event it looks the id up in a mutex-guarded `BTreeMap` that the UI thread republishes
 on every refresh, and sends the resolved `TrayAction` on the app's existing flume channel. The
 existing `start_tray_action_pump` in `bootstrap.rs` consumes it. No polling, no timer, no `sleep`.
@@ -554,11 +554,11 @@ row. Shutdown from a non-UI thread is refused with a warning rather than corrupt
 Neither backend can be run on this Linux host. The Windows/macOS code is **compile-verified**
 only, and the pure spec it depends on (`spec.rs`) is unit-tested on Linux:
 
-- `cargo check -p dblocal-gui --target x86_64-pc-windows-gnu` **cannot** run: the pre-existing
+- `cargo check -p localith-gui --target x86_64-pc-windows-gnu` **cannot** run: the pre-existing
   `aws-lc-sys` build script needs `x86_64-w64-mingw32-gcc`, which this host lacks (same limitation
   as `docs/architecture/autostart.md` and `docs/architecture/process.md`). Recorded, not skipped.
-- Instead, a probe crate (`~/.cache/dblocal-dev/tray-probe`, not committed) compiles the **real**
-  `tray/{mod,spec,desktop}.rs` (copied byte-for-byte) against stub `dblocal-core`/`format` types
+- Instead, a probe crate (`~/.cache/localith-dev/tray-probe`, not committed) compiles the **real**
+  `tray/{mod,spec,desktop}.rs` (copied byte-for-byte) against stub `localith-core`/`format` types
   and the real `tray-icon`/`muda` tree. `cargo check --target x86_64-pc-windows-gnu` → **Finished**
   after the API fixes below. The same sources also `cargo check` on Linux with `tray-icon`'s
   `ksni` feature, exercising the identical Rust API surface.
@@ -599,7 +599,7 @@ so menu-row icons and the tray icon need separate constructors; and `tray_icon::
 | Quit stops | `crate::quit::StopLedger` (`R2`) buffers an `OperationFinished` that arrives before the request continuation registers its operation id, and hands it to the registration. Nothing is lost to the executor/bridge ordering. |
 | Window close | The body of `on_window_should_close` is `handle_window_should_close` (takes `&mut App`) so the decision is headless-testable. With a tray the window closes and the process, tray and engines stay; without one the close goes through the quit flow (`R4`). |
 | Tray errors | With no window every tray Start/Stop failure is logged (`tracing::warn!` with `code` and `instance`); with a window it also lands as the `<DBL code> — <message>` toast (`R5`). |
-| Tray icons | `TrayMenuModel` entries carry ARGB32 dots (`status_dot_argb`, alpha first) and `StandardItem::icon_data` uses them; the tray's own `icon_pixmap` follows `aggregate_tray_status` (any Failed -> red, else any running -> green, else grey) and `icon_name` is empty so the SNI host prefers the pixmap (`R8`). No DBLocal brand icon asset exists in `crates/gui/assets` (only the two theme JSON files), so the tray uses the status dot pixmap; a dedicated brand icon can be added later without changing the menu model. |
+| Tray icons | `TrayMenuModel` entries carry ARGB32 dots (`status_dot_argb`, alpha first) and `StandardItem::icon_data` uses them; the tray's own `icon_pixmap` follows `aggregate_tray_status` (any Failed -> red, else any running -> green, else grey) and `icon_name` is empty so the SNI host prefers the pixmap (`R8`). No Localith brand icon asset exists in `crates/gui/assets` (only the two theme JSON files), so the tray uses the status dot pixmap; a dedicated brand icon can be added later without changing the menu model. |
 | Home size | `refresh_home_size_bg` is coalesced (one walk in flight, at most one per 5 s) and runs after `OperationFinished` and `InstanceRemoved`; `dir_size_bytes` never follows a symlink (`R7`). |
 | Instance paths | The Detail card and the Logs tab build their paths from the real `DblPaths` root (`format::data_dir(root, name)`, `format::engine_log_path(root, name)`), abbreviated against `$HOME`; a Windows path keeps its separators (`R9`). |
 

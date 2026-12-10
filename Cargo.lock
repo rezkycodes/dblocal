@@ -1622,90 +1622,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
-name = "dblocal-cli"
-version = "0.4.6"
-dependencies = [
- "anyhow",
- "clap",
- "dblocal-core",
- "dblocal-gui",
- "flate2",
- "redis",
- "serde_json",
- "sha2 0.11.1",
- "tar",
- "tempfile",
- "tokio",
- "winresource",
-]
-
-[[package]]
-name = "dblocal-core"
-version = "0.4.6"
-dependencies = [
- "base64 0.22.1",
- "bson",
- "directories",
- "flate2",
- "hmac 0.13.0",
- "interprocess",
- "jiff",
- "keyring",
- "liblzma",
- "mysql_async",
- "nix",
- "pbkdf2 0.13.0",
- "percent-encoding",
- "postgres-protocol",
- "rand 0.10.4",
- "redis",
- "reqwest",
- "ring",
- "rusqlite",
- "ruzstd",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "sysinfo 0.40.4",
- "tar",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-postgres",
- "tracing",
- "url",
- "uuid",
- "widestring",
- "windows-sys 0.61.2",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "dblocal-gui"
-version = "0.4.6"
-dependencies = [
- "anyhow",
- "dblocal-core",
- "flume 0.11.1",
- "futures",
- "gpui-kit",
- "image",
- "interprocess",
- "ksni",
- "raw-window-handle",
- "serde_json",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "tray-icon",
- "wgpu",
- "windows 0.62.2",
-]
-
-[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4666,6 +4582,90 @@ name = "litrs"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
+
+[[package]]
+name = "localith-cli"
+version = "0.4.6"
+dependencies = [
+ "anyhow",
+ "clap",
+ "flate2",
+ "localith-core",
+ "localith-gui",
+ "redis",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
+ "tempfile",
+ "tokio",
+ "winresource",
+]
+
+[[package]]
+name = "localith-core"
+version = "0.4.6"
+dependencies = [
+ "base64 0.22.1",
+ "bson",
+ "directories",
+ "flate2",
+ "hmac 0.13.0",
+ "interprocess",
+ "jiff",
+ "keyring",
+ "liblzma",
+ "mysql_async",
+ "nix",
+ "pbkdf2 0.13.0",
+ "percent-encoding",
+ "postgres-protocol",
+ "rand 0.10.4",
+ "redis",
+ "reqwest",
+ "ring",
+ "rusqlite",
+ "ruzstd",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "sysinfo 0.40.4",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-postgres",
+ "tracing",
+ "url",
+ "uuid",
+ "widestring",
+ "windows-sys 0.61.2",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "localith-gui"
+version = "0.4.6"
+dependencies = [
+ "anyhow",
+ "flume 0.11.1",
+ "futures",
+ "gpui-kit",
+ "image",
+ "interprocess",
+ "ksni",
+ "localith-core",
+ "raw-window-handle",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "tray-icon",
+ "wgpu",
+ "windows 0.62.2",
+]
 
 [[package]]
 name = "lock_api"
@@ -10212,8 +10212,8 @@ name = "xtask"
 version = "0.4.6"
 dependencies = [
  "clap",
- "dblocal-core",
  "flate2",
+ "localith-core",
  "reqwest",
  "serde",
  "serde_json",

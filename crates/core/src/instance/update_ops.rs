@@ -546,7 +546,7 @@ impl DownloadInstaller {
 
     /// Refuses a managed install before any byte is downloaded.
     fn preflight(&self, update: &AvailableUpdate, kind: &InstallKind) -> UpdateResult<()> {
-        let placeholder = self.staging.join("dblocal-update.bin");
+        let placeholder = self.staging.join("localith-update.bin");
         let plan: InstallPlan =
             plan_install(kind, &placeholder, &self.current_exe, update.version())?;
         if plan

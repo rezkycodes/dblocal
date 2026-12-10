@@ -4,22 +4,22 @@ Core of the Config tab (`F-CFG-01`) and "open the raw file" (`F-CFG-02`). The GU
 tab (`W4-H`) renders this module's read model in `crate::config::view` and needs
 nothing else from it.
 
-## 1. Which file is the user's and which is DBLocal's?
+## 1. Which file is the user's and which is Localith's?
 
-DBLocal renders each engine's config once at `initialize` and rewrites only the
+Localith renders each engine's config once at `initialize` and rewrites only the
 lines it manages afterwards; nothing regenerates the whole file on `start`, so a
 user edit survives a restart. Verified per engine:
 
 | Engine | File | Rendered at | Rewritten on `change_port` / start | Overwritten on start? |
 |---|---|---|---|---|
-| PostgreSQL | `<data>/postgresql.conf` | `configure_after_init` appends a fenced `# DBLocal managed settings` block after `initdb` wrote its base config | `sync_port` replaces that block (or, in a legacy layout, the managed lines) | No. `start` never writes the file. |
+| PostgreSQL | `<data>/postgresql.conf` | `configure_after_init` appends a fenced `# Localith managed settings` block after `initdb` wrote its base config | `sync_port` replaces that block (or, in a legacy layout, the managed lines) | No. `start` never writes the file. |
 | MySQL | `<run>/my.cnf` | `write_my_cnf` in `initialize` | `sync_port` rewrites `port=`/`socket=` | No. `start` only `prepare_run`s directories. |
 | MariaDB | `<data>/my.cnf` | `render_config` + `write_private_config` in `initialize` | `sync_port` rewrites `port=`/`socket=` | No. |
 | Valkey | `<run>/valkey.conf` | `render_config` in `initialize` (carries `requirepass` in password mode) | `sync_port` rewrites the `port` line | No. |
 
 No adapter regenerates the file on `start`. The one caveat is that `initialize`
 writes a fresh managed block / config, so the user's file is only authored from a
-blank slate once; after that DBLocal edits lines in place.
+blank slate once; after that Localith edits lines in place.
 
 ## 2. How a user edit coexists with the managed lines
 
@@ -38,7 +38,7 @@ parse-and-re-render (`crate::config::editor`):
 - for INI, an appended key lands under the last setting of `[mysqld]`, before the
   blank line that separates it from the next section; an `!include` line is kept.
 
-**Managed keys are not editable here** and are refused with `DBL-8602`: `port`,
+**Managed keys are not editable here** and are refused with `LTH-8602`: `port`,
 `socket`, `tmpdir`, log/pid paths, `datadir`, `basedir`, `bind`, `bind-address`,
 `listen_addresses`, `unix_socket_directories`, `requirepass`, `dir`,
 `data_directory`, `pid-file`, `pidfile`, `log`, `log-error`, `logfile`. `port`
@@ -46,8 +46,8 @@ goes through the existing `change_port`.
 
 **MongoDB and RustFS have no configuration file** (`config::has_config_file`):
 `mongod` is configured with command-line flags, RustFS with flags and environment
-variables, and neither reads a file DBLocal could manage. `config path`, `config
-open`, `config set` and `config restore` are refused with `DBL-8609` (CLI exit 2),
+variables, and neither reads a file Localith could manage. `config path`, `config
+open`, `config set` and `config restore` are refused with `LTH-8609` (CLI exit 2),
 the read model carries no raw path (`"raw_path": null` in `config show --json`)
 and offers no restore, and the GUI Config tab shows the read-only port without
 the open, copy-path and restore actions.
@@ -79,18 +79,18 @@ start, which is exactly the `F-CFG-01` AC3 restore path.
 ## 4. Read-only: authentication method
 
 `F-CFG-01` AC1 lists "authentication method" in the form. This task shows the
-current PostgreSQL method (the methods of the `pg_hba.conf` `host` lines DBLocal
+current PostgreSQL method (the methods of the `pg_hba.conf` `host` lines Localith
 manages) but **does not edit `pg_hba.conf`**: a bad edit can lock the user out of
-an instance whose credential DBLocal holds. This is a deliberate deviation,
+an instance whose credential Localith holds. This is a deliberate deviation,
 reported to the reviewer.
 
 ## 5. Backups, restore and "restore available"
 
-Layout under the DBLocal home (`crate::config::backup`):
+Layout under the Localith home (`crate::config::backup`):
 
 ```text
-<home>/dblocal-backups/<instance>/<file>.<unix-ts>.bak   0600, keep the newest 5
-<home>/dblocal-backups/<instance>/<file>.last-good        0600, sha-256 of the
+<home>/localith-backups/<instance>/<file>.<unix-ts>.bak   0600, keep the newest 5
+<home>/localith-backups/<instance>/<file>.last-good        0600, sha-256 of the
                                                           file at the last Running
 ```
 
@@ -115,7 +115,7 @@ mtime.
 
 `config_apply` and `config_restore` take the per-instance guard
 (`Ops::lock_instance`), so a `start`/`stop`/`delete` in flight refuses the call as
-`DBL-8604` (busy) instead of interleaving with it. A running instance is allowed:
+`LTH-8604` (busy) instead of interleaving with it. A running instance is allowed:
 the change is for the next start.
 
 ## 7. Opening the raw file
@@ -129,9 +129,9 @@ path is exactly one argv element, so a space, `&`, `%` or a leading `-` is never
 second argument (a leading `-` is prefixed with `./` so `xdg-open` cannot read it
 as an option). The launch is detached, argv only, no shell, through an
 `OpenLauncher` seam a test injects a fake into; the real service uses
-`SystemOpenLauncher`. A missing file is `DBL-8607`; a handler that cannot start is
-`DBL-8608`, and the failure prints the path so the user can open it by hand. The
-CLI command is `dblocal config open <name>`. Nothing here reads or rewrites the
+`SystemOpenLauncher`. A missing file is `LTH-8607`; a handler that cannot start is
+`LTH-8608`, and the failure prints the path so the user can open it by hand. The
+CLI command is `localith config open <name>`. Nothing here reads or rewrites the
 file, so no content can leak.
 
 ## 8. Not verified here

@@ -251,9 +251,9 @@ pub enum UpdateProgress {
     },
     /// The caller cancelled the update while downloading.
     Cancelled,
-    /// The update failed with a stable `DBL-xxxx` code and user-readable message.
+    /// The update failed with a stable `LTH-xxxx` code and user-readable message.
     Failed {
-        /// Stable `DBL-xxxx` error code.
+        /// Stable `LTH-xxxx` error code.
         code: String,
         /// User-readable English explanation.
         message: String,
@@ -271,7 +271,7 @@ pub enum RestartAction {
     },
     /// Spawn the detached helper to wait for this PID, run `msiexec /i <msi> /passive`, then relaunch.
     RunWindowsMsi {
-        /// Current `dblocal.exe` binary to invoke with `--apply-update`.
+        /// Current `localith.exe` binary to invoke with `--apply-update`.
         helper_exe: PathBuf,
         /// Verified `.msi` file staged on disk.
         msi_path: PathBuf,
@@ -280,11 +280,11 @@ pub enum RestartAction {
     },
     /// Spawn the detached helper to wait for this PID, swap the extracted exe, then relaunch.
     RunWindowsZipHelper {
-        /// Current `dblocal.exe` binary to invoke with `--apply-update`.
+        /// Current `localith.exe` binary to invoke with `--apply-update`.
         helper_exe: PathBuf,
-        /// Verified extracted `dblocal.exe` staged on disk.
+        /// Verified extracted `localith.exe` staged on disk.
         staged_exe: PathBuf,
-        /// Target `dblocal.exe` path to replace.
+        /// Target `localith.exe` path to replace.
         target_exe: PathBuf,
         /// Expected version for post-swap verification.
         version: Version,

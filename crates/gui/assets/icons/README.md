@@ -20,5 +20,5 @@ MariaDB `#003545`).
 
 **Valkey** is not in Simple Icons and its upstream logo repository
 (`valkey-io/assets`) carries no permissive asset license (it is governed by the
-LF Projects Trademark Policy), so DBLocal keeps the `VK` monogram badge for
+LF Projects Trademark Policy), so Localith keeps the `VK` monogram badge for
 Valkey.

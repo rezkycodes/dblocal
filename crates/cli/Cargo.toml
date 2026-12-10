@@ -1,24 +1,24 @@
 [package]
-name = "dblocal-cli"
+name = "localith-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "dblocal"
+name = "localith"
 path = "src/main.rs"
 
 [dependencies]
 anyhow = { workspace = true }
 clap = { workspace = true }
-dblocal-core = { workspace = true }
-dblocal-gui = { workspace = true }
+localith-core = { workspace = true }
+localith-gui = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["signal"] }
 
 [dev-dependencies]
-dblocal-core = { workspace = true, features = ["mock"] }
+localith-core = { workspace = true, features = ["mock"] }
 flate2 = { workspace = true }
 redis = { workspace = true }
 sha2 = { workspace = true }

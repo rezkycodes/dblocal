@@ -7,8 +7,8 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::DblService;
+use localith_core::model::InstanceStatus;
+use localith_core::service::DblService;
 use gpui_kit::TestAppContext;
 
 use super::bootstrap::{AppRuntime, QuitLedger, start_app_loops};
@@ -78,7 +78,7 @@ fn app_loop_drops_events_with_no_window(cx: &mut TestAppContext) {
 ///
 /// The events are fed from the scheduler thread (`cx.update`) on purpose: the
 /// deterministic test scheduler rejects wakes from the real bridge thread, so
-/// feeding them from `dblocal-service-bridge` would make this test flaky under
+/// feeding them from `localith-service-bridge` would make this test flaky under
 /// load rather than prove anything (see `tray_latency` for the same reason).
 /// The real bridge's single-subscription count is pinned separately by
 /// `app_creates_exactly_one_bridge`.

@@ -15,7 +15,7 @@
 //! "ready" and does nothing. Keeping the entry point available on every platform
 //! lets the MariaDB e2e cases compile and run unmodified.
 //!
-//! The directory is **fixed per uid** (`dblocal-libshim-<uid>`), so however many
+//! The directory is **fixed per uid** (`localith-libshim-<uid>`), so however many
 //! e2e runs happen, at most one shim directory ever exists; setup is idempotent
 //! and reuses an existing valid symlink. The `LD_LIBRARY_PATH` prepend is the
 //! only per-process work.
@@ -57,8 +57,8 @@ mod unix {
     /// The fixed, per-uid shim directory. One per machine user, not per process,
     /// so repeated e2e runs never accumulate directories.
     fn shim_dir() -> PathBuf {
-        let uid = dblocal_core::engine::sockdir::current_uid();
-        std::env::temp_dir().join(format!("dblocal-libshim-{uid}"))
+        let uid = localith_core::engine::sockdir::current_uid();
+        std::env::temp_dir().join(format!("localith-libshim-{uid}"))
     }
 
     /// Builds the shim (once per process), prepends it to `LD_LIBRARY_PATH`, and

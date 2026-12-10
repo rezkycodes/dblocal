@@ -5,14 +5,14 @@
 //! equivalent that derives the same decisions from the frozen service's read
 //! models (`InstanceView`, `CatalogView`, `Runtime`).
 
-use dblocal_core::catalog::{VersionFilter, filter_versions};
-use dblocal_core::model::{
+use localith_core::catalog::{VersionFilter, filter_versions};
+use localith_core::model::{
     AuthMode, CatalogStatus, CredentialBackend, EngineKey, InstanceStatus, Runtime, VersionStatus,
 };
-use dblocal_core::service::{
+use localith_core::service::{
     CatalogView, EngineEntry, InstanceView, UserFacingError, VersionEntry,
 };
-use dblocal_core::strings;
+use localith_core::strings;
 
 mod palette;
 pub use palette::*;
@@ -267,7 +267,7 @@ pub fn format_bytes(bytes: u64) -> String {
 ///
 /// The remainder is joined onto `~` with `Path::join`, so the printed path uses
 /// the host separator throughout. Formatting it as `format!("~/{rest}")` mixed
-/// `~/.dblocal` with a native remainder and produced `~/.dblocal\instances\...`
+/// `~/.localith` with a native remainder and produced `~/.localith\instances\...`
 /// on Windows.
 pub fn abbreviate_home(path: &std::path::Path, home: Option<&std::path::Path>) -> String {
     if let Some(home) = home
@@ -371,9 +371,9 @@ pub fn data_dir(home_root: &std::path::Path, home: Option<&std::path::Path>, nam
     abbreviate_home(&home_root.join("instances").join(name).join("data"), home)
 }
 
-/// Credential reference shown for an instance (`dblocal:<name>`).
+/// Credential reference shown for an instance (`localith:<name>`).
 pub fn credential_ref(name: &str) -> String {
-    format!("dblocal:{name}")
+    format!("localith:{name}")
 }
 
 /// Human label for where an instance's credential lives (`F-CRD-01` AC2).
@@ -497,9 +497,9 @@ pub fn catalog_freshness_word(status: CatalogStatus) -> &'static str {
     }
 }
 
-/// Human sentence for a start diagnosis, next to its `DBL-NNNN` code.
-pub fn diagnosis_label(diagnosis: dblocal_core::model::StartFailure) -> &'static str {
-    use dblocal_core::model::StartFailure as D;
+/// Human sentence for a start diagnosis, next to its `LTH-NNNN` code.
+pub fn diagnosis_label(diagnosis: localith_core::model::StartFailure) -> &'static str {
+    use localith_core::model::StartFailure as D;
     match diagnosis {
         D::PortInUse => strings::DIAGNOSIS_PORT_IN_USE,
         D::DataDirVersionMismatch => strings::DIAGNOSIS_VERSION_MISMATCH,
@@ -517,7 +517,7 @@ pub fn diagnosis_label(diagnosis: dblocal_core::model::StartFailure) -> &'static
 pub fn offers_port_fix(view: &InstanceView) -> bool {
     view.status == InstanceStatus::Failed
         && view.failure.as_ref().is_some_and(|failure| {
-            failure.diagnosis == dblocal_core::model::StartFailure::PortInUse
+            failure.diagnosis == localith_core::model::StartFailure::PortInUse
         })
 }
 
@@ -525,7 +525,7 @@ pub fn offers_port_fix(view: &InstanceView) -> bool {
 /// be readable in full: an engine failure with more than the generic sentence
 /// (a missing system library is the case today).
 pub fn names_a_fix(failure: &UserFacingError) -> bool {
-    failure.code == dblocal_core::error::CODE_ENGINE && failure.message != strings::ERR_ENGINE
+    failure.code == localith_core::error::CODE_ENGINE && failure.message != strings::ERR_ENGINE
 }
 
 /// The failure text the Overview banner spells out, when the service has a
@@ -661,7 +661,7 @@ impl FormValidation {
 ///
 /// Name rules mirror `InstanceName`; the port rule mirrors `F-PRT-01` AC3.
 pub fn validate_form(name: &str, port_text: &str, instances: &[InstanceView]) -> FormValidation {
-    let name_error = match dblocal_core::model::InstanceName::new(name.to_owned()) {
+    let name_error = match localith_core::model::InstanceName::new(name.to_owned()) {
         Ok(_) => None,
         Err(_) => Some(strings::UI_VALIDATE_NAME.to_owned()),
     };
@@ -670,7 +670,7 @@ pub fn validate_form(name: &str, port_text: &str, instances: &[InstanceView]) ->
         None
     } else {
         match port_text.trim().parse::<u16>() {
-            Ok(value) if value < dblocal_core::consts::MIN_PORT => {
+            Ok(value) if value < localith_core::consts::MIN_PORT => {
                 Some(strings::UI_VALIDATE_PORT_LOW.to_owned())
             }
             Ok(value) => {
@@ -778,7 +778,7 @@ pub fn version_status_badges(version: &VersionEntry) -> Vec<&'static str> {
 /// The version a freshly opened create dialog should select for an engine.
 ///
 /// Newest non-EOL entry first, falling back to whatever the catalog lists.
-pub fn default_version(entry: &EngineEntry) -> Option<&dblocal_core::service::VersionEntry> {
+pub fn default_version(entry: &EngineEntry) -> Option<&localith_core::service::VersionEntry> {
     entry
         .versions
         .iter()

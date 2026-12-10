@@ -59,8 +59,8 @@ All OSes use the same launcher-script mechanism for CLI clients that need a pass
 single-instance terminal env inheritance failure (verified on this machine with ptyxis: a second
 window did not inherit caller env var).
 
-Launcher directory (one function): Linux `$XDG_RUNTIME_DIR/dblocal` or fallback `$HOME/.dblocal/run`;
-macOS `$TMPDIR/dblocal` (or `/tmp/dblocal`); Windows `%LOCALAPPDATA%\dblocal\run` or `%USERPROFILE%\dblocal\run`.
+Launcher directory (one function): Linux `$XDG_RUNTIME_DIR/localith` or fallback `$HOME/.localith/run`;
+macOS `$TMPDIR/localith` (or `/tmp/localith`); Windows `%LOCALAPPDATA%\localith\run` or `%USERPROFILE%\localith\run`.
 Directory is created 0700; existing dir is verified via `symlink_metadata`: real dir (a symlink is
 refused), owner equal to the process's effective uid, mode exactly 0700. `verify_secure_dir_for(dir, uid)`
 takes the expected uid as a parameter, so the owner check is testable with a wrong uid; the effective
@@ -84,7 +84,7 @@ never in argv, URL, command string, or logs.
 - **ptyxis** (Ptyxis 50.1): `ptyxis --new-window -- sh {script}` opens a new window that runs the script.
   Verified by real execution in the `#[ignore]`d e2e test `real_ptyxis_receives_password_via_script`
   with a ptyxis instance already running (the single-instance case that env inheritance would break):
-  the fake client observed `PGPASSWORD` and no `dblocal-open-*` file remained afterwards.
+  the fake client observed `PGPASSWORD` and no `localith-open-*` file remained afterwards.
 - All other terminal forms (gnome-terminal, konsole, foot, wezterm, kitty, xterm, xdg-terminal-exec) are
   from documentation and covered only by value-level tests, not by real execution here.
 

@@ -90,13 +90,13 @@ pub const UI_TOOLCHAIN_REMOVE_SPACE: &str = "Disk space to free:";
 pub const UI_TOOLCHAIN_REMOVE_CONFIRM: &str = "Remove";
 
 /// Add-to-PATH consent dialog title.
-pub const UI_TOOLCHAIN_PATH_CONSENT_TITLE: &str = "Add DBLocal shims to PATH";
+pub const UI_TOOLCHAIN_PATH_CONSENT_TITLE: &str = "Add Localith shims to PATH";
 /// Add-to-PATH consent dialog subtitle.
 pub const UI_TOOLCHAIN_PATH_CONSENT_SUBTITLE: &str =
-    "Review the exact changes before DBLocal edits your shell files";
+    "Review the exact changes before Localith edits your shell files";
 /// Add-to-PATH consent dialog description.
-pub const UI_TOOLCHAIN_PATH_CONSENT_DESC: &str = "DBLocal will prepend its shims directory to your PATH so php, composer, \
-     node, npm and npx resolve from any new terminal. A .dblocal-backup copy \
+pub const UI_TOOLCHAIN_PATH_CONSENT_DESC: &str = "Localith will prepend its shims directory to your PATH so php, composer, \
+     node, npm and npx resolve from any new terminal. A .localith-backup copy \
      of each file is written first, and you can undo this cleanly at any time.";
 /// Add-to-PATH consent dialog files list heading.
 pub const UI_TOOLCHAIN_PATH_CONSENT_FILES: &str = "Files that will be updated";

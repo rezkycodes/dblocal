@@ -1,7 +1,7 @@
 # Process, port and log core (W1-D)
 
 This document describes the engine-independent process, port and log primitives
-implemented for DBLocal (task `W1-D`, branch `w1-process`). It covers the code
+implemented for Localith (task `W1-D`, branch `w1-process`). It covers the code
 under `crates/core/src/process.rs`, `crates/core/src/process/**`,
 `crates/core/src/ports.rs` and `crates/core/src/ports/**`.
 
@@ -51,7 +51,7 @@ under `crates/core/src/process.rs`, `crates/core/src/process/**`,
     compiled, not run — see the platform note below.
 - `suggest_port(engine, reserved) -> Result<Port>` starts at the engine's
   canonical port (5432/3306/3307/6379), steps upward, skipping ports in
-  `reserved` (other DBLocal instances) and ports reported busy by the live
+  `reserved` (other Localith instances) and ports reported busy by the live
   probe. The search is bounded (`MAX_SCAN`) and returns `DblError::PortInUse`
   on exhaustion instead of looping.
 - `PortChecker` is the abstraction used by `suggest_port_with` and tests; the

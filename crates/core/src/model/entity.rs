@@ -25,7 +25,7 @@ impl InstanceSpec {
     /// Builds a spec, validating the version tag at the boundary.
     ///
     /// `port` is `None` when the caller wants the service to allocate one, as
-    /// `dblocal create` does without `--port` (PRD `F-PRT-01`).
+    /// `localith create` does without `--port` (PRD `F-PRT-01`).
     pub fn new(
         name: InstanceName,
         engine: EngineKey,
@@ -354,9 +354,9 @@ impl CredentialRef {
         }
     }
 
-    /// Keychain key, shaped `dblocal:<instance-id>`.
+    /// Keychain key, shaped `localith:<instance-id>`.
     pub fn keychain_key(&self, instance_id: &InstanceId) -> String {
-        format!("dblocal:{instance_id}")
+        format!("localith:{instance_id}")
     }
 
     /// Instance the credential belongs to.
@@ -545,7 +545,7 @@ mod tests {
     fn credential_ref_never_holds_the_secret() {
         let id = InstanceId::new();
         let ref_ = CredentialRef::new(id.clone(), CredentialBackend::Keychain, "key", "postgres");
-        assert_eq!(ref_.keychain_key(&id), format!("dblocal:{id}"));
+        assert_eq!(ref_.keychain_key(&id), format!("localith:{id}"));
         assert_eq!(ref_.backend().as_str(), "keychain");
         assert_eq!(
             "file".parse::<CredentialBackend>().ok(),

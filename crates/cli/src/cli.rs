@@ -6,9 +6,9 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 #[cfg(test)]
-use dblocal_core::DblError;
-use dblocal_core::paths::DblPaths;
-use dblocal_core::service::{DblService, LocalService, ServiceOptions};
+use localith_core::DblError;
+use localith_core::paths::DblPaths;
+use localith_core::service::{DblService, LocalService, ServiceOptions};
 
 use crate::commands::{self, Ctx};
 use crate::messages;
@@ -25,18 +25,18 @@ pub const EXIT_NOT_FOUND: u8 = 3;
 /// Exit code for an engine that failed to start, per `F-CLI`.
 pub const EXIT_ENGINE_FAILED: u8 = 4;
 
-/// DBLocal command-line interface.
+/// Localith command-line interface.
 ///
 /// Help text is English, like the GUI; flags stay English too.
 #[derive(Debug, Parser)]
 #[command(
-    name = "dblocal",
+    name = "localith",
     version,
-    about = "DBLocal — local database servers without containers",
-    long_about = "DBLocal manages PostgreSQL, MySQL, MariaDB, MongoDB and Valkey servers, plus \n\
+    about = "Localith — local database servers without containers",
+    long_about = "Localith manages PostgreSQL, MySQL, MariaDB, MongoDB and Valkey servers, plus \n\
                   Redis (Linux only) and RustFS object storage, on your local machine. \n\
                   Without arguments the GUI opens; with a subcommand it runs in CLI mode.",
-    after_help = "Without arguments, the DBLocal window opens."
+    after_help = "Without arguments, the Localith window opens."
 )]
 pub struct Cli {
     /// The subcommand to run. Without a subcommand the GUI opens.
@@ -132,7 +132,7 @@ pub enum Command {
     },
     /// Login-item mode: open to the tray without a window and start the flagged instances.
     ///
-    /// The login entry created by `dblocal autostart enable` passes this flag
+    /// The login entry created by `localith autostart enable` passes this flag
     /// itself; it is not normally run by hand.
     #[command(name = "autostart-run")]
     AutostartRun {
@@ -155,7 +155,7 @@ pub enum Command {
         #[command(subcommand)]
         command: PasswordCommand,
     },
-    /// Check for and install DBLocal updates (F-PKG-05).
+    /// Check for and install Localith updates (F-PKG-05).
     Update {
         #[command(subcommand)]
         command: UpdateCommand,
@@ -189,9 +189,9 @@ pub enum Command {
     },
 }
 
-/// `dblocal toolchain ...` subcommands.
+/// `localith toolchain ...` subcommands.
 ///
-/// A noun (`toolchain`, not bare `install`) because `dblocal list` already lists
+/// A noun (`toolchain`, not bare `install`) because `localith list` already lists
 /// instances; see `docs/toolchains.md`.
 #[derive(Debug, Subcommand)]
 pub enum ToolchainCommand {
@@ -244,7 +244,7 @@ pub enum ToolchainCommand {
         /// Tool: php, node or composer.
         tool: String,
     },
-    /// Inspect or change DBLocal's PATH entry (consent required to change it).
+    /// Inspect or change Localith's PATH entry (consent required to change it).
     Path {
         /// Print the lines that would be added, without writing.
         #[arg(long)]
@@ -279,7 +279,7 @@ pub enum ToolchainCommand {
     },
 }
 
-/// `dblocal runtime ...` subcommands.
+/// `localith runtime ...` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum RuntimeCommand {
     /// List installed runtimes with their size and the instances using them.
@@ -300,7 +300,7 @@ pub enum RuntimeCommand {
     },
 }
 
-/// `dblocal config ...` subcommands.
+/// `localith config ...` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum ConfigCommand {
     /// Show the instance settings with their current and default values.
@@ -335,7 +335,7 @@ pub enum ConfigCommand {
     },
 }
 
-/// `dblocal db ...` subcommands.
+/// `localith db ...` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum DbCommand {
     /// List databases.
@@ -371,7 +371,7 @@ pub enum DbCommand {
     },
 }
 
-/// `dblocal user ...` subcommands.
+/// `localith user ...` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum UserCommand {
     /// Create a user with a given privilege level.
@@ -389,7 +389,7 @@ pub enum UserCommand {
     },
 }
 
-/// `dblocal password ...` subcommands.
+/// `localith password ...` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum PasswordCommand {
     /// Change the superuser password; the new URI is printed once to stdout.
@@ -399,7 +399,7 @@ pub enum PasswordCommand {
     },
 }
 
-/// `dblocal update ...` subcommands.
+/// `localith update ...` subcommands.
 #[derive(Debug, Subcommand)]
 pub enum UpdateCommand {
     /// Check whether a newer version exists.
@@ -422,13 +422,13 @@ pub enum UpdateCommand {
 /// the parser also exposes a long subcommand so the mode is discoverable in
 /// `--help`. The launched-by-login-item check reads the raw argv, so both the
 /// bare flag and `autostart-run` work.
-pub const AUTOSTART_FLAG: &str = dblocal_core::autostart::AUTOSTART_FLAG;
+pub const AUTOSTART_FLAG: &str = localith_core::autostart::AUTOSTART_FLAG;
 
 /// Entry point used by `main`; returns the process exit code.
 pub fn run(args: Vec<OsString>) -> ExitCode {
     if args
         .first()
-        .is_some_and(|a| a == dblocal_core::consts::APPLY_UPDATE_FLAG)
+        .is_some_and(|a| a == localith_core::consts::APPLY_UPDATE_FLAG)
     {
         return run_apply_update_helper(&args[1..]);
     }
@@ -437,13 +437,13 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
     // subcommand, so it is peeled off before clap sees it.
     let (restart, args) = take_restart_flag(args);
     let args = normalize_autostart_flag(args);
-    let cli = match Cli::try_parse_from(std::iter::once(OsString::from("dblocal")).chain(args)) {
+    let cli = match Cli::try_parse_from(std::iter::once(OsString::from("localith")).chain(args)) {
         Ok(cli) => cli,
         Err(err) => return clap_exit(err),
     };
 
     match cli.command {
-        None => gui_exit(dblocal_gui::run_guarded(restart)),
+        None => gui_exit(localith_gui::run_guarded(restart)),
         Some(Command::AutostartRun { headless }) => run_autostart_mode(headless),
         // `autostart` is a pure login-item operation: it needs no state database,
         // so it is dispatched before the service is built (a first run on a
@@ -456,10 +456,10 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
     }
 }
 
-/// Removes a leading [`dblocal_core::single_instance::RESTART_ARG`] and reports
+/// Removes a leading [`localith_core::single_instance::RESTART_ARG`] and reports
 /// whether it was present.
 fn take_restart_flag(args: Vec<OsString>) -> (bool, Vec<OsString>) {
-    let restart = dblocal_core::single_instance::RESTART_ARG;
+    let restart = localith_core::single_instance::RESTART_ARG;
     let mut seen = false;
     let kept = args
         .into_iter()
@@ -480,16 +480,16 @@ fn take_restart_flag(args: Vec<OsString>) -> (bool, Vec<OsString>) {
 /// A handoff to the running app is success (`EXIT_OK`); an unreachable owner or
 /// a startup failure is a general error. The messages a failure already printed
 /// are not repeated here.
-fn gui_exit(outcome: dblocal_gui::RunOutcome) -> ExitCode {
+fn gui_exit(outcome: localith_gui::RunOutcome) -> ExitCode {
     match outcome {
-        dblocal_gui::RunOutcome::Ran | dblocal_gui::RunOutcome::HandedOff => {
+        localith_gui::RunOutcome::Ran | localith_gui::RunOutcome::HandedOff => {
             ExitCode::from(EXIT_OK)
         }
-        dblocal_gui::RunOutcome::Unreachable(err) => {
+        localith_gui::RunOutcome::Unreachable(err) => {
             eprintln!("{}", err.diagnostic());
             ExitCode::from(EXIT_GENERAL)
         }
-        dblocal_gui::RunOutcome::Failed(_) => ExitCode::from(EXIT_GENERAL),
+        localith_gui::RunOutcome::Failed(_) => ExitCode::from(EXIT_GENERAL),
     }
 }
 
@@ -501,7 +501,7 @@ fn run_apply_update_helper(args: &[OsString]) -> ExitCode {
             return ExitCode::from(EXIT_BAD_ARGS);
         }
     };
-    match dblocal_core::update::run_windows_apply_helper(&parsed) {
+    match localith_core::update::run_windows_apply_helper(&parsed) {
         Ok(()) => ExitCode::from(EXIT_OK),
         Err(err) => {
             eprintln!("{}", err.diagnostic());
@@ -512,7 +512,7 @@ fn run_apply_update_helper(args: &[OsString]) -> ExitCode {
 
 fn parse_windows_helper_args(
     args: &[OsString],
-) -> std::result::Result<dblocal_core::update::WindowsHelperArgs, String> {
+) -> std::result::Result<localith_core::update::WindowsHelperArgs, String> {
     let mut pid: Option<u32> = None;
     let mut msi: Option<std::path::PathBuf> = None;
     let mut staged: Option<std::path::PathBuf> = None;
@@ -553,7 +553,7 @@ fn parse_windows_helper_args(
     if msi.is_none() && staged.is_none() {
         return Err("missing --msi or --staged".to_owned());
     }
-    Ok(dblocal_core::update::WindowsHelperArgs {
+    Ok(localith_core::update::WindowsHelperArgs {
         pid,
         msi,
         staged,
@@ -726,8 +726,8 @@ pub fn code_for(err: &DblError) -> u8 {
 }
 
 #[cfg(test)]
-pub fn parse(args: &[&str]) -> dblocal_core::Result<Cli> {
-    Cli::try_parse_from(std::iter::once("dblocal").chain(args.iter().copied())).map_err(|err| {
+pub fn parse(args: &[&str]) -> localith_core::Result<Cli> {
+    Cli::try_parse_from(std::iter::once("localith").chain(args.iter().copied())).map_err(|err| {
         DblError::InvalidInput {
             field: "arguments",
             reason: err.to_string(),
@@ -830,7 +830,7 @@ mod tests {
 
     #[test]
     fn the_restart_marker_is_peeled_off_before_parsing() {
-        let restart = dblocal_core::single_instance::RESTART_ARG;
+        let restart = localith_core::single_instance::RESTART_ARG;
         let (seen, kept) = take_restart_flag(vec![OsString::from(restart)]);
         assert!(seen, "the marker is recognised");
         assert!(kept.is_empty(), "the marker is not passed to clap");
@@ -851,7 +851,7 @@ mod tests {
         // The login item passes the raw `--autostart` token; normalization turns
         // it into the hidden subcommand before parsing.
         let normalized = normalize_autostart_flag(vec![OsString::from(AUTOSTART_FLAG)]);
-        let cli = Cli::try_parse_from(std::iter::once(OsString::from("dblocal")).chain(normalized))
+        let cli = Cli::try_parse_from(std::iter::once(OsString::from("localith")).chain(normalized))
             .expect("parses");
         assert!(matches!(cli.command, Some(Command::AutostartRun { .. })));
         // Without the flag, nothing changes.

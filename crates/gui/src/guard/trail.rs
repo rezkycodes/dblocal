@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use dblocal_core::single_instance::ShowRequest;
+use localith_core::single_instance::ShowRequest;
 use interprocess::local_socket::Stream;
 
 use super::{AppGuardHandle, ListenerState};
@@ -224,7 +224,7 @@ fn ms(duration: Duration) -> f64 {
 #[cfg(unix)]
 pub fn connect(dir: &Path) -> std::io::Result<Stream> {
     use interprocess::local_socket::{ConnectOptions, GenericFilePath, ToFsName as _};
-    let sock = dir.join(dblocal_core::single_instance::socket_name());
+    let sock = dir.join(localith_core::single_instance::socket_name());
     ConnectOptions::new()
         .name(sock.as_path().to_fs_name::<GenericFilePath>()?)
         .connect_sync()
@@ -237,8 +237,8 @@ pub fn connect(dir: &Path) -> std::io::Result<Stream> {
     let home = dir.parent().unwrap_or(dir);
     let name = format!(
         "{}-{}",
-        dblocal_core::single_instance::PIPE_PREFIX,
-        dblocal_core::single_instance::home_key(home)
+        localith_core::single_instance::PIPE_PREFIX,
+        localith_core::single_instance::home_key(home)
     );
     ConnectOptions::new()
         .name(name.as_str().to_ns_name::<GenericNamespaced>()?)

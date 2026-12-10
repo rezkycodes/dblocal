@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn cleanup_init_file_removes_one_shot_sql() {
     let dir = tempfile::tempdir().expect("tmp");
-    let p = dir.path().join("dblocal-init.sql");
+    let p = dir.path().join("localith-init.sql");
     fs::write(&p, "ALTER USER root@localhost IDENTIFIED BY 'x';").expect("write");
     assert!(p.exists());
     cleanup_init_file(&p);
@@ -172,7 +172,7 @@ fn bootstrap_mysqld_command_has_no_password() {
     let cmd = bootstrap_mysqld_command_for(
         &ctx,
         Path::new("/run/my.cnf"),
-        Path::new("/run/dblocal-init.sql"),
+        Path::new("/run/localith-init.sql"),
         false,
     );
     assert_no_secret_in_command(&cmd, SECRET);
@@ -193,7 +193,7 @@ fn windows_bootstrap_command_has_no_daemonize_option() {
     let cmd = bootstrap_mysqld_command_for(
         &ctx,
         Path::new("/run/my.cnf"),
-        Path::new("/run/dblocal-init.sql"),
+        Path::new("/run/localith-init.sql"),
         true,
     );
     assert_no_secret_in_command(&cmd, SECRET);
@@ -242,7 +242,7 @@ fn initialize_insecure_command_failure_cleans_up_and_reports_tail() {
         "msg: {msg}"
     );
     assert!(!data.exists(), "data dir should be cleaned on init failure");
-    assert!(!run.join("dblocal-init.sql").exists());
+    assert!(!run.join("localith-init.sql").exists());
 }
 
 /// A fake `mysqld` is a `#!/bin/sh` script, which Windows cannot exec, so the

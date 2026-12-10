@@ -22,7 +22,7 @@ fn install_kind(inner: &Arc<std::sync::Mutex<Inner>>) -> InstallKind {
     g.install_kind
         .clone()
         .unwrap_or_else(|| InstallKind::PortableTarball {
-            exe_path: std::path::PathBuf::from("/opt/dblocal/dblocal"),
+            exe_path: std::path::PathBuf::from("/opt/localith/localith"),
         })
 }
 
@@ -36,7 +36,7 @@ pub(crate) fn check_update(inner: &Arc<std::sync::Mutex<Inner>>) -> ServiceResul
         "https://github.com/{}/releases/tag/v{MOCK_AVAILABLE_VERSION}",
         crate::consts::UPDATE_REPO
     );
-    let asset_name = "dblocal-linux-x86_64.tar.gz".to_owned();
+    let asset_name = "localith-linux-x86_64.tar.gz".to_owned();
     let available = if current == MOCK_AVAILABLE_VERSION {
         None
     } else {

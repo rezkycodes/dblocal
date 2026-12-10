@@ -55,7 +55,7 @@ impl WindowsBackend {
             // is a normal "not enabled" answer, not an error.
             return Ok(None);
         }
-        // `reg query` prints `    DBLocal    REG_SZ    <data>` on Windows; the
+        // `reg query` prints `    Localith    REG_SZ    <data>` on Windows; the
         // value is everything after the last `REG_SZ`.
         let value = output
             .stdout
@@ -198,7 +198,7 @@ mod tests {
         // A Windows path is not `is_absolute()` on a Linux test host, so the
         // Windows login item is built directly: the backend only consumes it.
         LoginItem {
-            exe: std::path::PathBuf::from("C:\\Program Files\\DBLocal\\dblocal.exe"),
+            exe: std::path::PathBuf::from("C:\\Program Files\\Localith\\localith.exe"),
             args: vec![consts::AUTOSTART_FLAG.to_owned()],
         }
     }
@@ -207,7 +207,7 @@ mod tests {
     fn enable_adds_a_quoted_run_value() {
         let home = tempfile::tempdir().expect("tempdir");
         let runner = Arc::new(FakeRunner::new().answer(
-            "reg add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v DBLocal /t REG_SZ /d \"C:\\Program Files\\DBLocal\\dblocal.exe\" --autostart /f",
+            "reg add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v Localith /t REG_SZ /d \"C:\\Program Files\\Localith\\localith.exe\" --autostart /f",
             CommandOutput::ok(),
         ));
         let backend = WindowsBackend::new(home.path(), runner.clone());
@@ -221,7 +221,7 @@ mod tests {
         assert_eq!(args[1], consts::REGISTRY_RUN_KEY);
         let data = &args[7];
         assert_eq!(
-            data, "\"C:\\Program Files\\DBLocal\\dblocal.exe\" --autostart",
+            data, "\"C:\\Program Files\\Localith\\localith.exe\" --autostart",
             "the path with spaces must be quoted and the flag appended"
         );
     }
@@ -230,7 +230,7 @@ mod tests {
     fn a_failing_add_is_reported_as_a_command_failure() {
         let home = tempfile::tempdir().expect("tempdir");
         let runner = Arc::new(FakeRunner::new().answer(
-            "reg add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v DBLocal /t REG_SZ /d \"C:\\Program Files\\DBLocal\\dblocal.exe\" --autostart /f",
+            "reg add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v Localith /t REG_SZ /d \"C:\\Program Files\\Localith\\localith.exe\" --autostart /f",
             CommandOutput {
                 code: 1,
                 stdout: String::new(),
@@ -248,10 +248,10 @@ mod tests {
     fn status_is_enabled_when_the_value_is_present() {
         let home = tempfile::tempdir().expect("tempdir");
         let runner = Arc::new(FakeRunner::new().answer(
-            "reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v DBLocal",
+            "reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v Localith",
             CommandOutput {
                 code: 0,
-                stdout: "    DBLocal    REG_SZ    \"C:\\Program Files\\DBLocal\\dblocal.exe\" --autostart"
+                stdout: "    Localith    REG_SZ    \"C:\\Program Files\\Localith\\localith.exe\" --autostart"
                     .to_owned(),
                 stderr: String::new(),
             },

@@ -124,7 +124,7 @@ when the test **fails without the code it tests** (see the mutation checks above
 | Status bar | every counter is text + glyph; pending/tray notes are text | code audit | pass | `tests/render.rs` |
 | Tray menu labels | `TrayMenuModel` rows carry shape+word status | unit | pass | `tray::tests` |
 | Every screen, both themes | renders without layout crash; light frame lighter than dark | headless wgpu | pass (9 screens ×2) | `tests/render.rs::every_screen_renders_in_both_themes` |
-| Theme following | system appearance selects light/dark; `DBLOCAL_THEME` forces one. Live following of a runtime OS change cannot be triggered from the gpui test platform (`simulate_appearance_change` is not exposed), so it is **manual** below | unit (selection) + manual (live) | partial | `theme::tests` |
+| Theme following | system appearance selects light/dark; `LOCALITH_THEME` forces one. Live following of a runtime OS change cannot be triggered from the gpui test platform (`simulate_appearance_change` is not exposed), so it is **manual** below | unit (selection) + manual (live) | partial | `theme::tests` |
 | Contrast | every text/background pair incl. tinted badges, link, active tab, danger; both themes ≥ 4.5:1 | parse theme JSON | pass | `contrast.rs`, `tests/contrast_table.rs` |
 | Focus ring visibility | `theme.ring` ≥ 3:1 on every surface; a focused control adds new ring pixels in a real frame | parse theme JSON + render pixels | pass (F3) | `contrast::tests`, `tests/render/focus_ring.rs` |
 | Status never colour alone | every status → non-empty label + a distinct glyph family | unit | pass | `format/tests.rs` |
@@ -138,7 +138,7 @@ window, so the previous round's real-window keyboard check was inconclusive. A
 
 ```
 Xvfb :77 -screen 0 1440x900x24 -nolisten tcp &
-env -u WAYLAND_DISPLAY DISPLAY=:77 DBLOCAL_HOME=/tmp/dbl-x DBLOCAL_THEME=light setsid nohup <release dblocal> &
+env -u WAYLAND_DISPLAY DISPLAY=:77 LOCALITH_HOME=/tmp/dbl-x LOCALITH_THEME=light setsid nohup <release localith> &
 # no window manager: find the 1280x820 window and `xdotool windowfocus` it. F1
 # makes a click unnecessary — the shell focuses its root on the first frame, so
 # ctrl-k / ctrl-n work straight away (verified below with no click).
@@ -149,7 +149,7 @@ by code — the bounding box of what changed between two consecutive frames
 (`convert a.png b.png -compose difference -composite -threshold 0 -format %@ info:`)
 — not by eye.
 
-### Transcript (this host, Xvfb `:77`, release `dblocal`, light theme, fresh home)
+### Transcript (this host, Xvfb `:77`, release `localith`, light theme, fresh home)
 
 Window is the 1280×820 one; focused with `xdotool windowfocus` and **never
 clicked** before the first key. "diff" is the change bounding box between two
@@ -166,7 +166,7 @@ the title bar proves the modal, not the page.
 | `Tab` ×19 in the create dialog | change `512×370+298+198` — **entirely inside the dialog panel**; sidebar (`x<272`), title bar (`y<34`) and status bar unchanged → Tab did **not** leave the modal (F2) |
 | `Escape`, then `Tab` on the main screen, 12× | changes cycle through the header (`+240+1`), the sidebar top (`+5+39`), the sidebar list (`+5+69`, `+5+721`), then the centre pane — focus reaches the sidebar controls in order and wraps (F4) |
 
-### Fix-2 transcript (this host, Xvfb `:78`, release `dblocal`, light theme)
+### Fix-2 transcript (this host, Xvfb `:78`, release `localith`, light theme)
 
 The PostgreSQL 18.7 tarball was pre-placed in `downloads/`; the instance was
 created by key (`ctrl+n`, `Tab`×4 to "Buat", `Return`), giving `postgres-18`.
@@ -179,9 +179,9 @@ created by key (`ctrl+n`, `Tab`×4 to "Buat", `Return`), giving `postgres-18`.
 | `ctrl+n`, `Tab` ×10..11 in the create dialog | change **676×83** over the version row — a band spanning the row's full width and height (a full inset outline), not a 2px top line (G2) |
 | `Escape`×3, `Tab`×4 on the main screen | change **261×60+5+39** over the PostgreSQL group header — full header width and height (full inset outline), not a one-edge line (G2) |
 
-Cleanup after the run: `pgrep -x dblocal`=0, `pgrep -x Xvfb`=0,
+Cleanup after the run: `pgrep -x localith`=0, `pgrep -x Xvfb`=0,
 `pgrep -x postgres`=0, the temp home removed, no
-`~/.config/systemd/user/dblocal.service`.
+`~/.config/systemd/user/localith.service`.
 
 ## Manual, per release (Windows, macOS; also a human pass on Linux)
 

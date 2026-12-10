@@ -1,4 +1,4 @@
-//! Design primitives for the refreshed DBLocal look.
+//! Design primitives for the refreshed Localith look.
 //!
 //! The visual language follows DBDelve: calm grey planes, grouped cards whose
 //! rows are split by hairlines, small uppercase section headings outside the

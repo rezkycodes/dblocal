@@ -26,7 +26,7 @@ fn name(key: &str) -> String {
 fn round_trips_a_secret() {
     let dir = tempdir().expect("tempdir");
     let backend = FileBackend::new(dir.path().join("secrets"));
-    let ref_ = reference("dblocal:one");
+    let ref_ = reference("localith:one");
 
     backend.set(&ref_, &secret()).expect("set");
     assert_eq!(backend.get(&ref_).expect("get").expose(), CANARY);
@@ -50,16 +50,16 @@ fn kind_is_file() {
 #[test]
 fn file_name_never_contains_a_colon() {
     for key in [
-        "dblocal:abc",
-        "dblocal:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+        "localith:abc",
+        "localith:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
         "a:b:c",
         "with_underscore",
         "dotted.name",
     ] {
         let name = name(key);
         assert!(!name.contains(':'), "name for {key:?} contains ':': {name}");
-        // A colon on NTFS would name an alternate data stream of `dblocal`.
-        assert_ne!(name, "dblocal", "name must never collapse to the bare stem");
+        // A colon on NTFS would name an alternate data stream of `localith`.
+        assert_ne!(name, "localith", "name must never collapse to the bare stem");
     }
 }
 
@@ -83,18 +83,18 @@ fn distinct_keys_give_distinct_names() {
     // likely to collide if the encoding were lossy. `%` is not a legal key
     // character, so `%3A` can only ever come from `:`.
     let keys = [
-        "dblocal:aaaa-1111",
-        "dblocal_aaaa-1111",
-        "dblocal:aaaa_1111",
-        "dblocal:aaaa.1111",
-        "dblocal:bbbb-2222",
-        "dblocal:bbbb_2222",
-        "dblocal:cccc-3333",
-        "dblocal-cccc-3333",
-        "dblocal:dddd:eeee",
-        "dblocal:dddd_eeee",
-        "dblocal:ffff",
-        "dblocal:FFFY",
+        "localith:aaaa-1111",
+        "localith_aaaa-1111",
+        "localith:aaaa_1111",
+        "localith:aaaa.1111",
+        "localith:bbbb-2222",
+        "localith:bbbb_2222",
+        "localith:cccc-3333",
+        "localith-cccc-3333",
+        "localith:dddd:eeee",
+        "localith:dddd_eeee",
+        "localith:ffff",
+        "localith:FFFY",
         "cred-x",
         "cred_x",
         "cred:x",
@@ -116,7 +116,7 @@ fn distinct_keys_give_distinct_names() {
 fn encoded_name_is_stable_and_predictable() {
     // A literal golden value pins the format so a future refactor cannot drift
     // the on-disk layout without an explicit decision.
-    assert_eq!(name("dblocal:abc"), "cred-dblocal%3Aabc");
+    assert_eq!(name("localith:abc"), "cred-localith%3Aabc");
     assert_eq!(name("plain-key_1.2"), "cred-plain-key_1.2");
     assert_eq!(name("a:b"), "cred-a%3Ab");
 }
@@ -136,10 +136,10 @@ fn round_trip_uses_the_encoded_name_on_disk() {
     let dir = tempdir().expect("tempdir");
     let secrets = dir.path().join("secrets");
     let backend = FileBackend::new(&secrets);
-    let ref_ = reference("dblocal:abc");
+    let ref_ = reference("localith:abc");
     backend.set(&ref_, &secret()).expect("set");
 
-    let expected = secrets.join("cred-dblocal%3Aabc");
+    let expected = secrets.join("cred-localith%3Aabc");
     assert!(
         expected.is_file(),
         "expected file at {}",
@@ -171,7 +171,7 @@ fn tightens_a_preexisting_world_readable_directory() {
 
     let backend = FileBackend::new(&secrets);
     backend
-        .set(&reference("dblocal:tighten"), &secret())
+        .set(&reference("localith:tighten"), &secret())
         .expect("set");
 
     assert_eq!(
@@ -194,7 +194,7 @@ fn still_refuses_a_symlinked_directory_when_tightening() {
 
     let backend = FileBackend::new(&link);
     let err = backend
-        .set(&reference("dblocal:symlink-dir"), &secret())
+        .set(&reference("localith:symlink-dir"), &secret())
         .expect_err("must refuse symlinked directory");
     assert!(matches!(err, DblError::Secret { .. }));
 }
@@ -209,7 +209,7 @@ fn directory_is_0700_and_file_is_0600() {
     let dir = tempdir().expect("tempdir");
     let secrets = dir.path().join("secrets");
     let backend = FileBackend::new(&secrets);
-    let ref_ = reference("dblocal:modes");
+    let ref_ = reference("localith:modes");
     backend.set(&ref_, &secret()).expect("set");
 
     let dir_mode = fs::metadata(&secrets)
@@ -219,7 +219,7 @@ fn directory_is_0700_and_file_is_0600() {
         & 0o777;
     assert_eq!(dir_mode, 0o700, "secrets directory must be 0700");
 
-    let file = secrets.join(name("dblocal:modes"));
+    let file = secrets.join(name("localith:modes"));
     let file_mode = fs::metadata(&file)
         .expect("file metadata")
         .permissions()
@@ -251,11 +251,11 @@ fn refuses_a_symlinked_file() {
     fs::create_dir(&secrets).expect("secrets dir");
     let target = dir.path().join("outside.txt");
     fs::write(&target, b"do not touch").expect("write target");
-    let link = secrets.join(name("dblocal:link"));
+    let link = secrets.join(name("localith:link"));
     symlink(&target, &link).expect("symlink");
 
     let backend = FileBackend::new(&secrets);
-    let ref_ = reference("dblocal:link");
+    let ref_ = reference("localith:link");
     assert!(matches!(
         backend.set(&ref_, &secret()),
         Err(DblError::Secret { .. })
@@ -275,11 +275,11 @@ fn rejects_a_directory_at_the_credential_path() {
     let dir = tempdir().expect("tempdir");
     let secrets = dir.path().join("secrets");
     fs::create_dir(&secrets).expect("secrets");
-    fs::create_dir(secrets.join(name("dblocal:dir"))).expect("nested dir");
+    fs::create_dir(secrets.join(name("localith:dir"))).expect("nested dir");
 
     let backend = FileBackend::new(&secrets);
     let err = backend
-        .set(&reference("dblocal:dir"), &secret())
+        .set(&reference("localith:dir"), &secret())
         .expect_err("must refuse a directory");
     assert!(matches!(err, DblError::Secret { .. }));
 }
@@ -301,11 +301,11 @@ fn reads_a_non_utf8_file_as_a_secret_error() {
     let dir = tempdir().expect("tempdir");
     let secrets = dir.path().join("secrets");
     fs::create_dir(&secrets).expect("secrets");
-    fs::write(secrets.join(name("dblocal:bin")), b"\xff\xfe\x00\x01").expect("write");
+    fs::write(secrets.join(name("localith:bin")), b"\xff\xfe\x00\x01").expect("write");
 
     let backend = FileBackend::new(&secrets);
     let err = backend
-        .get(&reference("dblocal:bin"))
+        .get(&reference("localith:bin"))
         .expect_err("binary file");
     assert!(matches!(err, DblError::Secret { .. }));
     assert!(!err.to_string().contains(CANARY));
@@ -316,7 +316,7 @@ fn concurrent_writers_never_leave_a_torn_file() {
     let dir = tempdir().expect("tempdir");
     let secrets = dir.path().join("secrets");
     let backend = Arc::new(FileBackend::new(&secrets));
-    let ref_ = reference("dblocal:contended");
+    let ref_ = reference("localith:contended");
 
     // Two distinct, equally sized payloads: any interleaving would produce a
     // string that is neither, or a length that matches neither.
@@ -358,7 +358,7 @@ fn concurrent_writers_never_leave_a_torn_file() {
 fn overwrite_replaces_the_previous_value() {
     let dir = tempdir().expect("tempdir");
     let backend = FileBackend::new(dir.path().join("secrets"));
-    let ref_ = reference("dblocal:replace");
+    let ref_ = reference("localith:replace");
     backend
         .set(&ref_, &SecretString::from("first"))
         .expect("set");
@@ -374,7 +374,7 @@ fn missing_parent_is_created_recursively() {
     let nested = dir.path().join("a").join("b").join("secrets");
     let backend = FileBackend::new(&nested);
     backend
-        .set(&reference("dblocal:deep"), &secret())
+        .set(&reference("localith:deep"), &secret())
         .expect("set");
     assert!(nested.is_dir());
 }
@@ -392,7 +392,7 @@ fn error_paths_do_not_leak_the_secret() {
     let dir = tempdir().expect("tempdir");
     let backend = FileBackend::new(dir.path().join("secrets"));
     let err = backend
-        .get(&reference("dblocal:absent"))
+        .get(&reference("localith:absent"))
         .expect_err("missing");
     let text = format!("{err:?} {err} {}", err.diagnostic());
     assert!(!text.contains(CANARY));
@@ -404,11 +404,11 @@ fn deleting_a_directory_returns_a_secret_error() {
     let dir = tempdir().expect("tempdir");
     let secrets = dir.path().join("secrets");
     fs::create_dir(&secrets).expect("secrets");
-    fs::create_dir(secrets.join(name("dblocal:dir"))).expect("nested");
+    fs::create_dir(secrets.join(name("localith:dir"))).expect("nested");
 
     let backend = FileBackend::new(&secrets);
     let err = backend
-        .delete(&reference("dblocal:dir"))
+        .delete(&reference("localith:dir"))
         .expect_err("directory");
     assert!(
         matches!(err, DblError::Secret { .. }),

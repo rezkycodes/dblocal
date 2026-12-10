@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use dblocal_core::toolchain::catalog::{Profile, ToolId};
-use dblocal_core::toolchain::path::{Finding, PathEditReport};
-use dblocal_core::toolchain::php_ini::{PhpSettings, SettingKey, SettingValue};
+use localith_core::toolchain::catalog::{Profile, ToolId};
+use localith_core::toolchain::path::{Finding, PathEditReport};
+use localith_core::toolchain::php_ini::{PhpSettings, SettingKey, SettingValue};
 
 use super::toolchain_state::tool_display_name;
 
@@ -36,7 +36,7 @@ pub struct PathFindingView {
 pub struct PathPanelState {
     /// Overall health classification.
     pub health: PathHealth,
-    /// Shims directory path (`~/.dblocal/bin`).
+    /// Shims directory path (`~/.localith/bin`).
     pub shims_dir: PathBuf,
     /// Whether the managed block is currently applied in any rc file (or Windows registry).
     pub applied: bool,
@@ -58,7 +58,7 @@ impl Default for PathPanelState {
     fn default() -> Self {
         Self {
             health: PathHealth::NotApplied,
-            shims_dir: PathBuf::from("~/.dblocal/bin"),
+            shims_dir: PathBuf::from("~/.localith/bin"),
             applied: false,
             findings: Vec::new(),
             block_preview: String::new(),
@@ -132,13 +132,13 @@ impl PathPanelState {
 pub fn format_finding_plain(finding: &Finding) -> String {
     match finding {
         Finding::ShimsDirMissing { dir } => {
-            format!("DBLocal shims directory ({dir}) is not on PATH.")
+            format!("Localith shims directory ({dir}) is not on PATH.")
         }
         Finding::ShimsDirNotFirst { dir, before } => format!(
-            "DBLocal shims directory ({dir}) is not first on PATH — {before} appears before it."
+            "Localith shims directory ({dir}) is not first on PATH — {before} appears before it."
         ),
         Finding::ShadowedBinary { name, earlier } => format!(
-            "Another {name} at {earlier} comes earlier on PATH and shadows the DBLocal shim."
+            "Another {name} at {earlier} comes earlier on PATH and shadows the Localith shim."
         ),
         Finding::DanglingShim { shim, target } => format!(
             "Shim {shim} points to {target}, which no longer exists. Remove or reinstall that version."
@@ -201,13 +201,13 @@ pub const PHP_SETTINGS_META: [PhpSettingMeta; 6] = [
 /// Pure state for the PHP settings card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PhpSettingsForm {
-    /// Persisted settings read from `99-dblocal.ini`.
+    /// Persisted settings read from `99-localith.ini`.
     pub saved: PhpSettings,
     /// Current text values for the editable keys.
     pub draft: BTreeMap<SettingKey, String>,
     /// Per-field validation errors from `PhpSettings::parse_value`.
     pub errors: BTreeMap<SettingKey, String>,
-    /// Directory containing `99-dblocal.ini`.
+    /// Directory containing `99-localith.ini`.
     pub config_dir: PathBuf,
     /// Whether a Save/Reset/Open call is in flight.
     pub busy: bool,
@@ -328,13 +328,13 @@ impl PhpSettingsForm {
 /// Formats a core PHP-setting parse error as a complete sentence that names the
 /// offending value (never a dangling lowercase fragment like "is not a known
 /// timezone").
-fn format_setting_error(key: SettingKey, raw: &str, err: &dblocal_core::DblError) -> String {
+fn format_setting_error(key: SettingKey, raw: &str, err: &localith_core::DblError) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return format!("{} cannot be empty.", key.as_str());
     }
     let reason = match err {
-        dblocal_core::DblError::InvalidInput { reason, .. } => reason.as_str(),
+        localith_core::DblError::InvalidInput { reason, .. } => reason.as_str(),
         other => {
             return format!(
                 "'{trimmed}' is not valid for {}: {}",
@@ -376,7 +376,7 @@ impl ToolchainRemoveDialog {
             if self.others_remain {
                 format!(
                     "This is your active {name} version. Removing it clears the active entry and \
-                     removes its shim. DBLocal will not auto-switch to another installed version."
+                     removes its shim. Localith will not auto-switch to another installed version."
                 )
             } else {
                 format!(

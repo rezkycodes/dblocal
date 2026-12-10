@@ -11,14 +11,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use dblocal_core::clients::{ClientKind, DetectedClient, LaunchPlan};
-use dblocal_core::error::Result;
-use dblocal_core::model::{
+use localith_core::clients::{ClientKind, DetectedClient, LaunchPlan};
+use localith_core::error::Result;
+use localith_core::model::{
     ArchivedData, AuthMode, DeleteMode, EngineKey, InstanceId, InstanceName, InstanceSpec,
     InstanceStatus, Port, Runtime,
 };
-use dblocal_core::secret::SecretString;
-use dblocal_core::service::{
+use localith_core::secret::SecretString;
+use localith_core::service::{
     CatalogView, DatabaseInfo, DblService, InstanceView, OperationId, PrivilegeLevel, ServiceEvent,
     ServiceResult, UpdateStatus, UriFormat, UserFacingError, UserInfo,
 };
@@ -114,15 +114,15 @@ pub(crate) struct Script {
     /// The message a previous run persisted, when one did.
     pub pending_failure: Option<String>,
     /// `config_view` answer (the read model the Config tab renders).
-    pub config_view: ServiceResult<dblocal_core::config::ConfigView>,
+    pub config_view: ServiceResult<localith_core::config::ConfigView>,
     /// `config_apply` answer.
-    pub config_apply: ServiceResult<dblocal_core::config::ConfigApplied>,
+    pub config_apply: ServiceResult<localith_core::config::ConfigApplied>,
     /// `config_restore` answer.
     pub config_restore: ServiceResult<()>,
     /// `config_raw_path` answer.
     pub config_raw_path: ServiceResult<std::path::PathBuf>,
     /// `config_open_raw` answer.
-    pub config_open_raw: ServiceResult<dblocal_core::config::OpenCommand>,
+    pub config_open_raw: ServiceResult<localith_core::config::OpenCommand>,
     /// `start_instance` answer: when `Err`, the code is returned as an engine
     /// failure (the service's real `start_instance` error shape).
     pub start_instance: ServiceResult<()>,
@@ -185,8 +185,8 @@ impl Default for Script {
             config_apply: Ok(sample_config_applied()),
             config_restore: Ok(()),
             config_raw_path: Ok(std::path::PathBuf::from("/mock/pg-run/postgresql.conf")),
-            config_open_raw: Ok(dblocal_core::config::OpenCommand::for_os(
-                dblocal_core::platform::Os::Linux,
+            config_open_raw: Ok(localith_core::config::OpenCommand::for_os(
+                localith_core::platform::Os::Linux,
                 &std::path::PathBuf::from("/mock/pg-run/postgresql.conf"),
             )),
             start_instance: Ok(()),
@@ -197,8 +197,8 @@ impl Default for Script {
 
 /// The Config tab's sample read model: a PostgreSQL instance with editable and
 /// read-only rows and no backup yet.
-fn sample_config_view() -> dblocal_core::config::ConfigView {
-    use dblocal_core::config::{ConfigSetting, ConfigView};
+fn sample_config_view() -> localith_core::config::ConfigView {
+    use localith_core::config::{ConfigSetting, ConfigView};
     let mut view = ConfigView::new(
         InstanceId::new(),
         EngineKey::Postgresql,
@@ -210,7 +210,7 @@ fn sample_config_view() -> dblocal_core::config::ConfigView {
         default: "100".to_owned(),
         unit: String::new(),
         restart_required: true,
-        description: dblocal_core::config::messages::DESC_MAX_CONNECTIONS_PG.to_owned(),
+        description: localith_core::config::messages::DESC_MAX_CONNECTIONS_PG.to_owned(),
         readonly: false,
     });
     view.settings.push(ConfigSetting {
@@ -219,7 +219,7 @@ fn sample_config_view() -> dblocal_core::config::ConfigView {
         default: "128MB".to_owned(),
         unit: "bytes".to_owned(),
         restart_required: true,
-        description: dblocal_core::config::messages::DESC_SHARED_BUFFERS.to_owned(),
+        description: localith_core::config::messages::DESC_SHARED_BUFFERS.to_owned(),
         readonly: false,
     });
     view.settings.push(ConfigSetting {
@@ -228,17 +228,17 @@ fn sample_config_view() -> dblocal_core::config::ConfigView {
         default: "5432".to_owned(),
         unit: String::new(),
         restart_required: false,
-        description: dblocal_core::config::messages::READONLY_LABEL.to_owned(),
+        description: localith_core::config::messages::READONLY_LABEL.to_owned(),
         readonly: true,
     });
     view
 }
 
 /// A successful apply result with a backup taken an hour ago.
-fn sample_config_applied() -> dblocal_core::config::ConfigApplied {
-    dblocal_core::config::ConfigApplied {
+fn sample_config_applied() -> localith_core::config::ConfigApplied {
+    localith_core::config::ConfigApplied {
         restart_required: true,
-        backup: dblocal_core::config::BackupInfo {
+        backup: localith_core::config::BackupInfo {
             taken_at: 1_700_000_000,
             taken_at_secs: 1_700_000_000,
             path: std::path::PathBuf::from("/mock/backups/postgresql.conf.1700000000.bak"),
@@ -279,17 +279,17 @@ fn sample_clients() -> Vec<DetectedClient> {
 fn update_available() -> UpdateStatus {
     UpdateStatus {
         current: "0.8.0".to_owned(),
-        available: Some(dblocal_core::service::AvailableUpdateView {
+        available: Some(localith_core::service::AvailableUpdateView {
             version: "0.9.0".to_owned(),
             tag: "v0.9.0".to_owned(),
             release_notes: "Notes".to_owned(),
-            release_url: "https://github.com/rezkycodes/dblocal/releases/tag/v0.9.0".to_owned(),
-            asset_name: "dblocal-linux-x86_64.tar.gz".to_owned(),
+            release_url: "https://github.com/rezkycodes/localith/releases/tag/v0.9.0".to_owned(),
+            asset_name: "localith-linux-x86_64.tar.gz".to_owned(),
             size_bytes: 1024,
             can_self_update: true,
         }),
-        install_kind: dblocal_core::update::InstallKind::PortableTarball {
-            exe_path: "/opt/dblocal/dblocal".into(),
+        install_kind: localith_core::update::InstallKind::PortableTarball {
+            exe_path: "/opt/localith/localith".into(),
         },
         package_manager_hint: None,
         cannot_update_reason: None,
@@ -331,7 +331,7 @@ impl ScriptedService {
                 AuthMode::Password,
             )
             .expect("spec");
-            let instance = dblocal_core::model::Instance::new(
+            let instance = localith_core::model::Instance::new(
                 &spec,
                 InstanceId::new(),
                 status,
@@ -349,7 +349,7 @@ impl ScriptedService {
                 AuthMode::Password,
             )
             .expect("spec");
-            let instance = dblocal_core::model::Instance::new(
+            let instance = localith_core::model::Instance::new(
                 &spec,
                 InstanceId::new(),
                 InstanceStatus::Running,
@@ -412,7 +412,7 @@ impl DblService for ScriptedService {
     }
     fn catalog(&self) -> Result<CatalogView> {
         Ok(CatalogView {
-            status: dblocal_core::model::CatalogStatus::Fresh,
+            status: localith_core::model::CatalogStatus::Fresh,
             banner: None,
             engines: Vec::new(),
         })
@@ -434,7 +434,7 @@ impl DblService for ScriptedService {
         let script = self.script.lock().expect("script lock");
         match &script.start_instance {
             Ok(()) => Ok(OperationId::new("op-start")),
-            Err(err) => Err(dblocal_core::DblError::Engine {
+            Err(err) => Err(localith_core::DblError::Engine {
                 reason: format!("{} — {}", err.code, err.message),
             }),
         }
@@ -444,7 +444,7 @@ impl DblService for ScriptedService {
         let script = self.script.lock().expect("script lock");
         match &script.stop_instance {
             Ok(()) => Ok(OperationId::new("op-stop")),
-            Err(err) => Err(dblocal_core::DblError::Engine {
+            Err(err) => Err(localith_core::DblError::Engine {
                 reason: format!("{} — {}", err.code, err.message),
             }),
         }
@@ -465,7 +465,7 @@ impl DblService for ScriptedService {
         self.bump(|counts| counts.cancel_operation += 1);
         let fails = self.script.lock().expect("script lock").cancel_fails;
         if fails {
-            return Err(dblocal_core::DblError::Cancelled {
+            return Err(localith_core::DblError::Cancelled {
                 operation: "op".to_owned(),
             });
         }
@@ -475,7 +475,7 @@ impl DblService for ScriptedService {
         let script = self.script.lock().expect("script lock");
         match &script.uri {
             Ok(uri) => Ok(uri.clone()),
-            Err(err) => Err(dblocal_core::DblError::InvalidInput {
+            Err(err) => Err(localith_core::DblError::InvalidInput {
                 field: "scripted",
                 reason: format!("{} — {}", err.code, err.message),
             }),
@@ -516,7 +516,7 @@ impl DblService for ScriptedService {
         self.create_database_with_collection(
             id,
             name,
-            dblocal_core::admin::mongo::ops::DEFAULT_COLLECTION,
+            localith_core::admin::mongo::ops::DEFAULT_COLLECTION,
         )
     }
     fn create_database_with_collection(
@@ -671,7 +671,7 @@ impl DblService for ScriptedService {
     }
 
     // --- Config editor (F-CFG) ----------------------------------------------
-    fn config_view(&self, _id: &InstanceId) -> ServiceResult<dblocal_core::config::ConfigView> {
+    fn config_view(&self, _id: &InstanceId) -> ServiceResult<localith_core::config::ConfigView> {
         self.bump(|counts| counts.config_view += 1);
         let script = self.script.lock().expect("script lock");
         match &script.config_view {
@@ -683,7 +683,7 @@ impl DblService for ScriptedService {
         &self,
         id: &InstanceId,
         changes: Vec<(String, String)>,
-    ) -> ServiceResult<dblocal_core::config::ConfigApplied> {
+    ) -> ServiceResult<localith_core::config::ConfigApplied> {
         self.bump(|counts| counts.config_apply += 1);
         self.mutations
             .lock()
@@ -718,7 +718,7 @@ impl DblService for ScriptedService {
             Err(err) => Err(clone_error(err)),
         }
     }
-    fn config_open_raw(&self, id: &InstanceId) -> ServiceResult<dblocal_core::config::OpenCommand> {
+    fn config_open_raw(&self, id: &InstanceId) -> ServiceResult<localith_core::config::OpenCommand> {
         self.bump(|counts| counts.config_open_raw += 1);
         self.mutations
             .lock()

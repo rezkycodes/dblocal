@@ -1,10 +1,10 @@
-# AGENTS.md — DBLocal worker contract
+# AGENTS.md — Localith worker contract
 
-DBLocal is a Rust desktop app (GPUI) that installs and manages local PostgreSQL, MySQL, MariaDB and
+Localith is a Rust desktop app (GPUI) that installs and manages local PostgreSQL, MySQL, MariaDB and
 Valkey servers, several versions side by side, with no containers and no sudo.
 License: **GPL-3.0-only**.
 
-**Source of truth:** `docs/prd/dblocal/PRD.md` and `docs/prd/dblocal/feature-map.json`.
+**Source of truth:** `docs/prd/localith/PRD.md` and `docs/prd/localith/feature-map.json`.
 If this file and the PRD disagree, the PRD wins, except for the "PRD corrections" below.
 
 ## 1. How you work here
@@ -27,11 +27,11 @@ If this file and the PRD disagree, the PRD wins, except for the "PRD corrections
   library is missing, stop and `ask`; do not work around it by vendoring a C library silently.
   Known missing dev packages: `libsecret-1`, `alsa`. Do not add dependencies that need them.
 - Cargo target dirs (shared across worktrees so nobody recompiles dependencies from scratch):
-  - non-GUI work: `export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"`
-  - anything that compiles `gpui`: `export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target-gui"`
+  - non-GUI work: `export CARGO_TARGET_DIR="$HOME/.cache/localith-target"`
+  - anything that compiles `gpui`: `export CARGO_TARGET_DIR="$HOME/.cache/localith-target-gui"`
   A "Blocking waiting for file lock" message is normal. Wait; do not delete lock files.
 - Network is allowed for crates and for the engine downloads a task names. Keep downloaded archives in
-  `$HOME/.cache/dblocal-dev/`, never inside the repo.
+  `$HOME/.cache/localith-dev/`, never inside the repo.
 - The crate versions below are newer than your training data. Verify APIs in `~/.cargo/registry`
   sources or docs.rs, not from memory.
 - Installed dev tools: `cargo-deny`, `cargo-llvm-cov` (may still be compiling; check `cargo deny --version`).
@@ -53,8 +53,8 @@ If this file and the PRD disagree, the PRD wins, except for the "PRD corrections
 ### PRD corrections
 
 1. Pin `gpui-pre =0.3.12` and `gpui-component =0.10.0` (see table).
-2. One binary named `dblocal`, built by `crates/cli`. Without arguments it opens the GUI
-   (`dblocal_gui::run()`); with a subcommand it runs the CLI. `crates/gui` is a library.
+2. One binary named `localith`, built by `crates/cli`. Without arguments it opens the GUI
+   (`localith_gui::run()`); with a subcommand it runs the CLI. `crates/gui` is a library.
 3. The UI is **Zed-style** (decision D-23, supersedes the DBDelve reference): docks, a tabbed centre pane, a status bar,
    a command palette. Read `docs/design/UI-DIRECTION.md` before touching any GUI code. Contrast of at least 4.5:1 is enforced
    by a test; Zed's own muted greys fail it and must be lightened. Zed's `ui` and `theme` crates are GPL-3.0-or-later and not
@@ -63,8 +63,8 @@ If this file and the PRD disagree, the PRD wins, except for the "PRD corrections
 ## 3. Hard invariants (PRD §9, §10). Violating any of these fails review.
 
 1. Engines listen on `127.0.0.1` / `::1` only. Never `0.0.0.0`.
-2. Never run or request `sudo`, `pkexec` or any elevation. Never write outside `~/.dblocal`
-   (tests use a temp dir via `DBLOCAL_HOME`).
+2. Never run or request `sudo`, `pkexec` or any elevation. Never write outside `~/.localith`
+   (tests use a temp dir via `LOCALITH_HOME`).
 3. Every downloaded byte is SHA-256 verified before extraction or execution. No skip flag.
 4. Archive extraction rejects `..`, absolute paths, and symlinks that escape the destination.
 5. Passwords never appear in SQLite, logs, error messages, process argv, or `Debug` output.
@@ -83,7 +83,7 @@ If this file and the PRD disagree, the PRD wins, except for the "PRD corrections
   new value (`with_*`). `&mut` is fine for I/O handles and local accumulation, not for domain state.
 - **Size.** Files 200-400 lines typical, 800 hard maximum. Functions under 50 lines. Nesting at most 4.
 - **Errors.** No `unwrap()`, `expect()`, `panic!`, `todo!`, `unimplemented!` outside `#[cfg(test)]`.
-  Return `DblError` (stable `DBL-xxxx` code + friendly message). Never swallow an error. Log detail
+  Return `DblError` (stable `LTH-xxxx` code + friendly message). Never swallow an error. Log detail
   with `tracing`, never secrets.
 - **Boundaries.** Validate at every boundary: names, ports, URLs, archive paths, catalog JSON.
 - **No hardcoded values.** Ports, timeouts, sizes and paths live in `consts.rs` / `paths.rs`.
@@ -97,7 +97,7 @@ If this file and the PRD disagree, the PRD wins, except for the "PRD corrections
 ## 5. Quality gates (run before reporting done)
 
 ```sh
-export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
+export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
 cargo fmt --all -- --check
 cargo clippy -p <your crates> --all-targets -- -D warnings
 cargo test -p <your crates>

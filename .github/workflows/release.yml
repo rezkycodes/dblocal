@@ -102,7 +102,7 @@ jobs:
 
       - name: Build release binary
         shell: bash
-        run: cargo build --release -p dblocal-cli --target ${{ matrix.rust_target }}
+        run: cargo build --release -p localith-cli --target ${{ matrix.rust_target }}
 
       - name: Enforce GLIBC floor (<= 2.35)
         shell: bash
@@ -112,7 +112,7 @@ jobs:
           set -euo pipefail
           # shellcheck source=packaging/lib/glibc.sh
           source packaging/lib/glibc.sh
-          dblocal_glibc_check_max "target/${RUST_TARGET}/release/dblocal" 2.35
+          localith_glibc_check_max "target/${RUST_TARGET}/release/localith" 2.35
 
       - name: Install pinned appimagetool and type2 runtime
         shell: bash
@@ -152,25 +152,25 @@ jobs:
         run: |
           set -euo pipefail
           version="${RELEASE_VERSION}"
-          bin="target/${RUST_TARGET}/release/dblocal"
+          bin="target/${RUST_TARGET}/release/localith"
           test -x "$bin" || { echo "Expected binary not found: $bin" >&2; exit 1; }
 
           out="dist/${TARGET}"
           mkdir -p "$out/stage/share/applications" "$out/stage/share/icons/hicolor/scalable/apps"
-          cp "$bin" "$out/stage/dblocal"
-          chmod +x "$out/stage/dblocal"
-          cp packaging/linux/dev.dblocal.DBLocal.desktop "$out/stage/share/applications/dev.dblocal.DBLocal.desktop"
-          cp packaging/linux/dblocal.svg "$out/stage/share/icons/hicolor/scalable/apps/dblocal.svg"
+          cp "$bin" "$out/stage/localith"
+          chmod +x "$out/stage/localith"
+          cp packaging/linux/dev.localith.Localith.desktop "$out/stage/share/applications/dev.localith.Localith.desktop"
+          cp packaging/linux/localith.svg "$out/stage/share/icons/hicolor/scalable/apps/localith.svg"
           for icon_size in 16 24 32 48 64 128 256 512; do
             mkdir -p "$out/stage/share/icons/hicolor/${icon_size}x${icon_size}/apps"
-            cp "packaging/icons/png/dblocal-${icon_size}.png" \
-              "$out/stage/share/icons/hicolor/${icon_size}x${icon_size}/apps/dblocal.png"
+            cp "packaging/icons/png/localith-${icon_size}.png" \
+              "$out/stage/share/icons/hicolor/${icon_size}x${icon_size}/apps/localith.png"
           done
 
-          tarball="dblocal-${version}-${TARGET}.tar.gz"
-          tar -C "$out/stage" -czf "$out/${tarball}" dblocal share
+          tarball="localith-${version}-${TARGET}.tar.gz"
+          tar -C "$out/stage" -czf "$out/${tarball}" localith share
 
-          appimage="dblocal-${version}-${TARGET}.AppImage"
+          appimage="localith-${version}-${TARGET}.AppImage"
           bash packaging/appimage/build-appimage.sh "$bin" "$out/${appimage}"
 
           rm -rf "$out/stage"
@@ -180,7 +180,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bin-${{ matrix.target }}
-          path: target/${{ matrix.rust_target }}/release/dblocal
+          path: target/${{ matrix.rust_target }}/release/localith
           if-no-files-found: error
 
       - name: Upload Linux artifacts
@@ -224,20 +224,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          chmod +x "dist/bin/${{ matrix.target }}/dblocal"
-          ls -lh "dist/bin/${{ matrix.target }}/dblocal"
+          chmod +x "dist/bin/${{ matrix.target }}/localith"
+          ls -lh "dist/bin/${{ matrix.target }}/localith"
 
       - name: Log binary ELF identity
         shell: bash
         run: |
           set -euo pipefail
-          readelf -h "dist/bin/${{ matrix.target }}/dblocal" | sed -n '1,20p'
+          readelf -h "dist/bin/${{ matrix.target }}/localith" | sed -n '1,20p'
 
       - name: Build .deb
         if: matrix.package == 'deb'
         shell: bash
         env:
-          DBLOCAL_BIN: dist/bin/${{ matrix.target }}/dblocal
+          LOCALITH_BIN: dist/bin/${{ matrix.target }}/localith
         run: |
           set -euo pipefail
           bash packaging/deb/build-deb.sh \
@@ -257,7 +257,7 @@ jobs:
         if: matrix.package == 'rpm'
         shell: bash
         env:
-          DBLOCAL_BIN: dist/bin/${{ matrix.target }}/dblocal
+          LOCALITH_BIN: dist/bin/${{ matrix.target }}/localith
         run: |
           set -euo pipefail
           bash packaging/rpm/build-rpm.sh \
@@ -273,7 +273,7 @@ jobs:
           source packaging/lib/asset_name.sh
           # GitHub Releases rewrites '~' -> '.' on upload; normalize the outer
           # filename here while keeping '~' intact inside .deb/.rpm metadata.
-          dblocal_asset_normalize_dir dist/pkg
+          localith_asset_normalize_dir dist/pkg
           ls -lh dist/pkg
 
       - name: Upload package artifact
@@ -320,7 +320,7 @@ jobs:
 
       - name: Build release binary
         shell: bash
-        run: cargo build --release -p dblocal-cli --target ${{ matrix.rust_target }}
+        run: cargo build --release -p localith-cli --target ${{ matrix.rust_target }}
 
       - name: Stage binary
         shell: bash
@@ -329,16 +329,16 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          bin="target/${RUST_TARGET}/release/dblocal"
+          bin="target/${RUST_TARGET}/release/localith"
           test -x "$bin" || { echo "Expected binary not found: $bin" >&2; exit 1; }
           mkdir -p dist/arch
-          cp "$bin" "dist/arch/dblocal-${ARCH}"
+          cp "$bin" "dist/arch/localith-${ARCH}"
 
       - name: Upload arch binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-bin-${{ matrix.arch }}
-          path: dist/arch/dblocal-${{ matrix.arch }}
+          path: dist/arch/localith-${{ matrix.arch }}
           if-no-files-found: error
 
   build-macos-universal:
@@ -381,31 +381,31 @@ jobs:
           mkdir -p dist/macos-universal
 
           lipo -create \
-            dist/arch/dblocal-aarch64 \
-            dist/arch/dblocal-x86_64 \
-            -output dist/macos-universal/dblocal
-          chmod +x dist/macos-universal/dblocal
-          lipo -info dist/macos-universal/dblocal
+            dist/arch/localith-aarch64 \
+            dist/arch/localith-x86_64 \
+            -output dist/macos-universal/localith
+          chmod +x dist/macos-universal/localith
+          lipo -info dist/macos-universal/localith
 
           # Portable tarball for curl-based installs (used by packaging/install.sh).
-          tarball="dist/macos-universal/dblocal-${version}-macos-universal.tar.gz"
-          tar -C dist/macos-universal -czf "$tarball" dblocal
+          tarball="dist/macos-universal/localith-${version}-macos-universal.tar.gz"
+          tar -C dist/macos-universal -czf "$tarball" localith
 
           # Minimal .app bundle so the .dmg is mountable and usable. Icon and
           # full bundle metadata are refined once the GUI crate exists.
-          app="dist/macos-universal/DBLocal.app"
+          app="dist/macos-universal/Localith.app"
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-          cp dist/macos-universal/dblocal "$app/Contents/MacOS/dblocal"
-          cp packaging/linux/dblocal.svg "$app/Contents/Resources/dblocal.svg"
+          cp dist/macos-universal/localith "$app/Contents/MacOS/localith"
+          cp packaging/linux/localith.svg "$app/Contents/Resources/localith.svg"
           cat > "$app/Contents/Info.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
-            <key>CFBundleName</key><string>DBLocal</string>
-            <key>CFBundleDisplayName</key><string>DBLocal</string>
-            <key>CFBundleIdentifier</key><string>dev.dblocal.app</string>
-            <key>CFBundleExecutable</key><string>dblocal</string>
+            <key>CFBundleName</key><string>Localith</string>
+            <key>CFBundleDisplayName</key><string>Localith</string>
+            <key>CFBundleIdentifier</key><string>dev.localith.app</string>
+            <key>CFBundleExecutable</key><string>localith</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleVersion</key><string>0.4.6</string>
             <key>CFBundleShortVersionString</key><string>0.4.6</string>
@@ -414,8 +414,8 @@ jobs:
           </plist>
           PLIST
 
-          dmg="dist/macos-universal/dblocal-${version}-macos-universal.dmg"
-          hdiutil create -volname "DBLocal" -srcfolder "$app" -ov -format UDZO "$dmg"
+          dmg="dist/macos-universal/localith-${version}-macos-universal.dmg"
+          hdiutil create -volname "Localith" -srcfolder "$app" -ov -format UDZO "$dmg"
           echo "dmg=${dmg}" >> "$GITHUB_OUTPUT"
           echo "app=${app}" >> "$GITHUB_OUTPUT"
 
@@ -453,7 +453,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_pass" "$keychain"
           security list-keychains -d user -s "$keychain" login.keychain-db
 
-          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$APP_PATH/Contents/MacOS/dblocal"
+          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$APP_PATH/Contents/MacOS/localith"
           codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$APP_PATH"
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 
@@ -461,7 +461,7 @@ jobs:
           echo "$APPLE_NOTARIZE_KEY_P8_BASE64" | base64 --decode > "$key_p8"
           # Recreate DMG from the signed app bundle.
           rm -f "$DMG_PATH"
-          hdiutil create -volname "DBLocal" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
+          hdiutil create -volname "Localith" -srcfolder "$APP_PATH" -ov -format UDZO "$DMG_PATH"
           codesign --force --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$DMG_PATH"
 
           xcrun notarytool submit "$DMG_PATH" \
@@ -480,8 +480,8 @@ jobs:
         with:
           name: dist-macos-universal
           path: |
-            dist/macos-universal/dblocal-*-macos-universal.dmg
-            dist/macos-universal/dblocal-*-macos-universal.tar.gz
+            dist/macos-universal/localith-*-macos-universal.dmg
+            dist/macos-universal/localith-*-macos-universal.tar.gz
           if-no-files-found: error
 
   build-windows:
@@ -502,18 +502,18 @@ jobs:
 
       - name: Build release binary
         shell: bash
-        run: cargo build --release -p dblocal-cli --target x86_64-pc-windows-msvc
+        run: cargo build --release -p localith-cli --target x86_64-pc-windows-msvc
 
       - name: Package .zip
         shell: bash
         run: |
           set -euo pipefail
           version="${RELEASE_VERSION}"
-          bin="target/x86_64-pc-windows-msvc/release/dblocal.exe"
+          bin="target/x86_64-pc-windows-msvc/release/localith.exe"
           test -f "$bin" || { echo "Expected binary not found: $bin" >&2; exit 1; }
           mkdir -p dist/windows-x86_64/stage
-          cp "$bin" dist/windows-x86_64/stage/dblocal.exe
-          (cd dist/windows-x86_64/stage && 7z a -tzip "../dblocal-${version}-windows-x86_64.zip" dblocal.exe)
+          cp "$bin" dist/windows-x86_64/stage/localith.exe
+          (cd dist/windows-x86_64/stage && 7z a -tzip "../localith-${version}-windows-x86_64.zip" localith.exe)
           rm -rf dist/windows-x86_64/stage
           ls -lh dist/windows-x86_64
 
@@ -521,14 +521,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bin-windows-x86_64
-          path: target/x86_64-pc-windows-msvc/release/dblocal.exe
+          path: target/x86_64-pc-windows-msvc/release/localith.exe
           if-no-files-found: error
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-windows-x86_64
-          path: dist/windows-x86_64/dblocal-*-windows-x86_64.zip
+          path: dist/windows-x86_64/localith-*-windows-x86_64.zip
           if-no-files-found: error
 
   package-msi:
@@ -559,16 +559,16 @@ jobs:
           $ErrorActionPreference = "Stop"
           $version = $env:RELEASE_VERSION
           if (-not $version) { throw "RELEASE_VERSION is not set" }
-          $exe = "dist/bin/windows-x86_64/dblocal.exe"
+          $exe = "dist/bin/windows-x86_64/localith.exe"
           if (-not (Test-Path $exe)) { throw "Expected binary not found: $exe" }
-          ./packaging/msi/build-msi.ps1 -Version $version -DblocalExe $exe -OutDir dist/msi
+          ./packaging/msi/build-msi.ps1 -Version $version -LocalithExe $exe -OutDir dist/msi
           Get-ChildItem dist/msi
 
       - name: Upload MSI artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-msi-windows-x86_64
-          path: dist/msi/dblocal-*-windows-x86_64.msi
+          path: dist/msi/localith-*-windows-x86_64.msi
           if-no-files-found: error
 
   release:
@@ -691,7 +691,7 @@ jobs:
             exit 1
           fi
 
-          sign_dir="$(mktemp -d "${RUNNER_TEMP}/dblocal-sign.XXXXXX")"
+          sign_dir="$(mktemp -d "${RUNNER_TEMP}/localith-sign.XXXXXX")"
           chmod 0700 "$sign_dir"
           cleanup_sign() { rm -rf "$sign_dir"; }
           trap cleanup_sign EXIT
@@ -746,14 +746,14 @@ jobs:
           files: |
             release/*
           body: |
-            ## DBLocal ${{ github.ref_name }}
+            ## Localith ${{ github.ref_name }}
 
             Release artifacts: `.AppImage` and `.tar.gz` (Linux x86_64/aarch64), `.deb` and `.rpm` (Linux x86_64/aarch64), `.zip` and `.msi` (Windows x86_64), plus `checksums.txt` and GitHub build provenance attestations. macOS artifacts (`.dmg`, universal `.tar.gz`) appear only when macOS is enabled.
 
             - **Windows:** `.zip` and `.msi` are unsigned in v1. Expect SmartScreen "Unknown publisher" — see `docs/install/windows-smartscreen.md` and verify checksums before running/installing.
             - **macOS:** **deferred for the first release** (Linux + Windows only); see `docs/dev/macos-deferred.md`. When enabled, it is signed + notarized with an Apple Developer ID if secrets are configured, otherwise an unsigned `.dmg` is produced with a loud workflow warning (D-20).
-            - **Linux packages:** `.deb`/`.rpm` install only under `/usr`; uninstall keeps `~/.dblocal` user data (F-PKG-04).
-            - **MSI:** per-user install by default (no elevation). Uninstall keeps `%USERPROFILE%\.dblocal`.
+            - **Linux packages:** `.deb`/`.rpm` install only under `/usr`; uninstall keeps `~/.localith` user data (F-PKG-04).
+            - **MSI:** per-user install by default (no elevation). Uninstall keeps `%USERPROFILE%\.localith`.
 
             Verify integrity before installing:
             ```sh

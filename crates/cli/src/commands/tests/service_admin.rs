@@ -1,9 +1,9 @@
 //! `db`, `user`, `password`, `update`, `open` command behaviour, driven against
 //! the mock service (W4-A).
 
-use dblocal_core::model::{AuthMode, EngineKey, InstanceName, InstanceSpec, InstanceStatus, Port};
-use dblocal_core::service::mock::MockService;
-use dblocal_core::update::{InstallKind, PackageManagerHint};
+use localith_core::model::{AuthMode, EngineKey, InstanceName, InstanceSpec, InstanceStatus, Port};
+use localith_core::service::mock::MockService;
+use localith_core::update::{InstallKind, PackageManagerHint};
 
 use crate::cli::{
     Command, DbCommand, EXIT_BAD_ARGS, EXIT_GENERAL, EXIT_OK, PasswordCommand, UpdateCommand,
@@ -115,7 +115,7 @@ fn db_create_rejects_an_invalid_name() {
     );
     assert_eq!(code, EXIT_BAD_ARGS);
     assert_eq!(out, "");
-    assert!(err.contains("DBL-8101"), "{err}");
+    assert!(err.contains("LTH-8101"), "{err}");
 }
 
 #[test]
@@ -336,7 +336,7 @@ fn update_apply_succeeds_and_streams_progress_for_a_self_update_kind() {
 fn update_apply_refuses_a_package_manager_install() {
     let svc = MockService::deterministic();
     svc.set_install_kind(InstallKind::DistPackage {
-        exe_path: "/usr/bin/dblocal".into(),
+        exe_path: "/usr/bin/localith".into(),
         hint: PackageManagerHint::Dpkg,
     });
     let (code, _, err) = run_cmd(
@@ -347,7 +347,7 @@ fn update_apply_refuses_a_package_manager_install() {
         false,
     );
     assert_eq!(code, EXIT_GENERAL);
-    assert!(err.contains("DBL-8008"), "{err}");
+    assert!(err.contains("LTH-8008"), "{err}");
     assert!(
         err.contains("package manager"),
         "the hint names the manager: {err}"

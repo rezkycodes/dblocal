@@ -22,7 +22,7 @@ use crate::instance::tests::harness::Harness;
 // `docs/architecture/admin.md` claimed admin only dials a Running instance; the
 // code never checked. A stopped MySQL's freed port may now belong to another
 // process, and admin would hand it the superuser password. Every admin call must
-// refuse a non-running row with the same DBL-8100 a stopped server already gave,
+// refuse a non-running row with the same LTH-8100 a stopped server already gave,
 // before the credential is read and before the factory builds an executor.
 
 /// A harness whose admin factory counts its calls and never dials.
@@ -130,7 +130,7 @@ fn every_admin_call_refuses_a_non_running_instance_before_reading_or_dialling() 
                 assert_eq!(
                     err.code,
                     crate::admin::error::CODE_CONNECT,
-                    "{} in {status:?} must refuse {name} with DBL-8100",
+                    "{} in {status:?} must refuse {name} with LTH-8100",
                     engine.display_name()
                 );
                 assert!(
@@ -288,8 +288,8 @@ fn the_mysql_target_carries_the_configured_socket_on_unix() {
 
 #[test]
 fn a_non_mysql_engine_is_unsupported_not_a_connect_failure() {
-    // F3: the `_ =>` arm of the old builder turned into DBL-8100; it must stay
-    // "not supported" (DBL-8111).
+    // F3: the `_ =>` arm of the old builder turned into LTH-8100; it must stay
+    // "not supported" (LTH-8111).
     let h = Harness::with_options(EngineKey::Postgresql, |_| {});
     let name = format!("tgtpg{}", test_port() % 1000);
     let id = seed_row_port(&h, EngineKey::Postgresql, &name, 41_020);
@@ -312,8 +312,8 @@ fn a_non_mysql_engine_is_unsupported_not_a_connect_failure() {
 // --- F4: the engine answer must not depend on the state ----------------------
 //
 // The Running gate used to run before the engine gate, so a stopped Valkey said
-// "start the server" (DBL-8100) and a running one said "not supported"
-// (DBL-8111). Starting Valkey cannot make named databases or login roles appear,
+// "start the server" (LTH-8100) and a running one said "not supported"
+// (LTH-8111). Starting Valkey cannot make named databases or login roles appear,
 // so both states must give the engine answer, before any credential read or
 // factory call.
 
@@ -335,12 +335,12 @@ fn valkey_is_unsupported_in_every_state_from_every_admin_call() {
             assert_eq!(
                 err.code,
                 crate::admin::error::CODE_UNSUPPORTED,
-                "Valkey in {status:?} must answer {name} with DBL-8111, not a state-dependent code"
+                "Valkey in {status:?} must answer {name} with LTH-8111, not a state-dependent code"
             );
             assert_ne!(
                 err.code,
                 crate::admin::error::CODE_CONNECT,
-                "Valkey in {status:?}: a stopped engine must not turn 'not supported' into DBL-8100"
+                "Valkey in {status:?}: a stopped engine must not turn 'not supported' into LTH-8100"
             );
         }
 

@@ -1,7 +1,7 @@
 //! `list`, `status`, `uri`, `logs`, the formatters and the exit-code table.
 
 use super::*;
-use dblocal_core::service::{OperationId, ServiceEvent};
+use localith_core::service::{OperationId, ServiceEvent};
 
 #[test]
 fn list_empty_table() {
@@ -59,7 +59,7 @@ fn status_missing_is_exit_3() {
         false,
     );
     assert_eq!(code, EXIT_NOT_FOUND);
-    assert!(err.contains("DBL-1002"));
+    assert!(err.contains("LTH-1002"));
 }
 
 #[test]
@@ -198,7 +198,7 @@ fn uri_env_stdout_equals_the_core_dotenv_block() {
 /// A no-password instance's `uri` is exit 0 and the no-password shape, exactly.
 ///
 /// This is the W3-D round-1 defect pinned at the CLI boundary: the reviewer saw
-/// `dblocal uri` exit 3 (`DBL-1002`) for an instance created with
+/// `localith uri` exit 3 (`LTH-1002`) for an instance created with
 /// `--no-password`. The expected strings are written out literally here, so a
 /// service (real or mock) that reintroduces a credential requirement, a colon,
 /// or a `default:` userinfo fails this test rather than agreeing with itself.
@@ -427,7 +427,7 @@ fn formatters_table_and_json_golden() {
 
 #[test]
 fn exit_code_table_maps_codes() {
-    use dblocal_core::DblError;
+    use localith_core::DblError;
     assert_eq!(
         output::code_for(&DblError::NotFound {
             kind: "instance",
@@ -439,11 +439,11 @@ fn exit_code_table_maps_codes() {
         output::code_for(&DblError::Engine { reason: "x".into() }),
         4
     );
-    // A missing system library shares DBL-4001 with a plain engine failure, so
+    // A missing system library shares LTH-4001 with a plain engine failure, so
     // it must exit 4 as well, never fall through to the general code.
     assert_eq!(
         output::code_for(&DblError::EngineLibraryMissing(Box::new(
-            dblocal_core::error::MissingLibraries {
+            localith_core::error::MissingLibraries {
                 engine: "MongoDB",
                 libraries: vec!["libcurl.so.4".into()],
                 debian_packages: vec!["libcurl4".into()],
@@ -477,7 +477,7 @@ struct BrokenService;
 macro_rules! broken {
     ($($sig:tt)*) => {
         $($sig)* {
-            Err(dblocal_core::DblError::Storage {
+            Err(localith_core::DblError::Storage {
                 reason: "store unavailable".to_owned(),
             })
         }
@@ -485,52 +485,52 @@ macro_rules! broken {
 }
 
 impl DblService for BrokenService {
-    fn list_instances(&self) -> dblocal_core::Result<Vec<dblocal_core::service::InstanceView>> {
-        Err(dblocal_core::DblError::Storage {
+    fn list_instances(&self) -> localith_core::Result<Vec<localith_core::service::InstanceView>> {
+        Err(localith_core::DblError::Storage {
             reason: "store unavailable".to_owned(),
         })
     }
-    fn catalog(&self) -> dblocal_core::Result<dblocal_core::service::CatalogView> {
-        Err(dblocal_core::DblError::Storage {
+    fn catalog(&self) -> localith_core::Result<localith_core::service::CatalogView> {
+        Err(localith_core::DblError::Storage {
             reason: "store unavailable".to_owned(),
         })
     }
-    broken!(fn refresh_catalog(&self, _f: bool) -> dblocal_core::Result<dblocal_core::service::OperationId>);
-    fn validate_spec(&self, _s: &InstanceSpec) -> dblocal_core::Result<()> {
+    broken!(fn refresh_catalog(&self, _f: bool) -> localith_core::Result<localith_core::service::OperationId>);
+    fn validate_spec(&self, _s: &InstanceSpec) -> localith_core::Result<()> {
         Ok(())
     }
-    broken!(fn suggest_port(&self, _e: EngineKey) -> dblocal_core::Result<Port>);
-    broken!(fn create_instance(&self, _s: InstanceSpec) -> dblocal_core::Result<dblocal_core::service::OperationId>);
-    broken!(fn start_instance(&self, _i: &InstanceId) -> dblocal_core::Result<dblocal_core::service::OperationId>);
-    broken!(fn stop_instance(&self, _i: &InstanceId) -> dblocal_core::Result<dblocal_core::service::OperationId>);
-    broken!(fn delete_instance(&self, _i: &InstanceId, _m: dblocal_core::model::DeleteMode) -> dblocal_core::Result<dblocal_core::service::OperationId>);
-    fn change_port(&self, _i: &InstanceId, _p: Port) -> dblocal_core::Result<()> {
+    broken!(fn suggest_port(&self, _e: EngineKey) -> localith_core::Result<Port>);
+    broken!(fn create_instance(&self, _s: InstanceSpec) -> localith_core::Result<localith_core::service::OperationId>);
+    broken!(fn start_instance(&self, _i: &InstanceId) -> localith_core::Result<localith_core::service::OperationId>);
+    broken!(fn stop_instance(&self, _i: &InstanceId) -> localith_core::Result<localith_core::service::OperationId>);
+    broken!(fn delete_instance(&self, _i: &InstanceId, _m: localith_core::model::DeleteMode) -> localith_core::Result<localith_core::service::OperationId>);
+    fn change_port(&self, _i: &InstanceId, _p: Port) -> localith_core::Result<()> {
         Ok(())
     }
-    fn data_size(&self, _i: &InstanceId) -> dblocal_core::Result<u64> {
+    fn data_size(&self, _i: &InstanceId) -> localith_core::Result<u64> {
         Ok(0)
     }
-    fn set_autostart(&self, _i: &InstanceId, _e: bool) -> dblocal_core::Result<()> {
+    fn set_autostart(&self, _i: &InstanceId, _e: bool) -> localith_core::Result<()> {
         Ok(())
     }
-    fn cancel_operation(&self, _o: &OperationId) -> dblocal_core::Result<()> {
+    fn cancel_operation(&self, _o: &OperationId) -> localith_core::Result<()> {
         Ok(())
     }
-    broken!(fn connection_uri(&self, _i: &InstanceId, _f: dblocal_core::service::UriFormat) -> dblocal_core::Result<dblocal_core::secret::SecretString>);
-    broken!(fn tail_logs(&self, _i: &InstanceId, _n: usize) -> dblocal_core::Result<Vec<String>>);
-    fn watch_logs(&self, _i: &InstanceId, _e: bool) -> dblocal_core::Result<()> {
+    broken!(fn connection_uri(&self, _i: &InstanceId, _f: localith_core::service::UriFormat) -> localith_core::Result<localith_core::secret::SecretString>);
+    broken!(fn tail_logs(&self, _i: &InstanceId, _n: usize) -> localith_core::Result<Vec<String>>);
+    fn watch_logs(&self, _i: &InstanceId, _e: bool) -> localith_core::Result<()> {
         Ok(())
     }
-    fn list_runtimes(&self) -> dblocal_core::Result<Vec<dblocal_core::model::Runtime>> {
+    fn list_runtimes(&self) -> localith_core::Result<Vec<localith_core::model::Runtime>> {
         Ok(Vec::new())
     }
-    fn remove_runtime(&self, _r: &str) -> dblocal_core::Result<()> {
+    fn remove_runtime(&self, _r: &str) -> localith_core::Result<()> {
         Ok(())
     }
-    fn list_archives(&self) -> dblocal_core::Result<Vec<dblocal_core::model::ArchivedData>> {
+    fn list_archives(&self) -> localith_core::Result<Vec<localith_core::model::ArchivedData>> {
         Ok(Vec::new())
     }
-    fn purge_archive(&self, _a: &str) -> dblocal_core::Result<()> {
+    fn purge_archive(&self, _a: &str) -> localith_core::Result<()> {
         Ok(())
     }
     fn subscribe(&self) -> tokio::sync::broadcast::Receiver<ServiceEvent> {
@@ -559,7 +559,7 @@ fn list_and_inspection_propagate_a_store_failure() {
     ] {
         let (code, out, err) = run_cmd(&service, &cmd, false);
         assert_eq!(code, EXIT_GENERAL, "{cmd:?}: {err}");
-        assert!(err.contains("DBL-3003"), "{cmd:?}: {err}");
-        assert!(!out.contains("DBL-3003"), "the code belongs on stderr");
+        assert!(err.contains("LTH-3003"), "{cmd:?}: {err}");
+        assert!(!out.contains("LTH-3003"), "the code belongs on stderr");
     }
 }

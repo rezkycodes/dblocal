@@ -2,16 +2,16 @@
 //!
 //! Two instances are flagged `autostart`; one of them has its port taken by a
 //! foreign listener before the pass runs. The independent pass must start the
-//! free one and record the blocked one as failed with a `DBL-1005` diagnosis,
+//! free one and record the blocked one as failed with a `LTH-1005` diagnosis,
 //! without the failure stopping the other (AC2) and without any modal dialog
 //! (the failure is the ordinary `failed` status the tray and window render).
 //!
 //! Run with:
 //!
 //! ```sh
-//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   cargo test -p dblocal-core --test service_e2e -- --ignored --nocapture \
+//! export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   cargo test -p localith-core --test service_e2e -- --ignored --nocapture \
 //!   autostart_two_flagged_one_blocked
 //! ```
 //!
@@ -22,10 +22,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use dblocal_core::autostart::{flagged_targets, start_targets};
-use dblocal_core::error::CODE_PORT_IN_USE;
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::service::DblService;
+use localith_core::autostart::{flagged_targets, start_targets};
+use localith_core::error::CODE_PORT_IN_USE;
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::service::DblService;
 
 use crate::support::cache;
 use crate::support::harness::{Harness, newest_spec, newest_version};
@@ -36,7 +36,7 @@ use crate::support::ports;
 fn autostart_two_flagged_one_blocked() {
     super::require_e2e();
 
-    let harness = Harness::new("dblocal-e2e-autostart-");
+    let harness = Harness::new("localith-e2e-autostart-");
     let version = newest_version(&harness.service, EngineKey::Postgresql);
     assert!(
         cache::extract_archive_to_runtime(
@@ -45,7 +45,7 @@ fn autostart_two_flagged_one_blocked() {
             &version,
             "postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz",
         ),
-        "needs the PostgreSQL archive cached in ~/.cache/dblocal-dev"
+        "needs the PostgreSQL archive cached in ~/.cache/localith-dev"
     );
 
     let free_port = ports::reserve();
@@ -113,7 +113,7 @@ fn autostart_two_flagged_one_blocked() {
     );
     assert_eq!(
         info.code, CODE_PORT_IN_USE,
-        "the blocked start must report DBL-1005"
+        "the blocked start must report LTH-1005"
     );
 
     assert_eq!(
@@ -136,7 +136,7 @@ fn autostart_two_flagged_one_blocked() {
     let detail = blocked_outcome.result.as_ref().unwrap_err();
     assert!(
         detail.contains(CODE_PORT_IN_USE),
-        "the blocked outcome must carry DBL-1005: {detail}"
+        "the blocked outcome must carry LTH-1005: {detail}"
     );
     let ok_outcome = summary
         .outcomes

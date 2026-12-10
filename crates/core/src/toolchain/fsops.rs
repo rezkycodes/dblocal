@@ -1,13 +1,13 @@
-//! The toolchain layout under the DBLocal data directory.
+//! The toolchain layout under the Localith data directory.
 //!
 //! Everything lives below the same home the engines use, resolved through
-//! [`crate::paths::DblPaths`] so `~/.dblocal` (or `DBLOCAL_HOME`) is honoured on
+//! [`crate::paths::DblPaths`] so `~/.localith` (or `LOCALITH_HOME`) is honoured on
 //! every platform without a second, hardcoded notion of the data dir:
 //!
 //! ```text
 //! <root>/toolchains/active.json                    the active-version choice
 //! <root>/toolchains/<tool>/<version>[-<profile>]/   one installed version
-//! <root>/toolchains/php/conf.d/99-dblocal.ini       managed PHP settings
+//! <root>/toolchains/php/conf.d/99-localith.ini       managed PHP settings
 //! <root>/toolchains/.tmp/                           in-flight downloads/staging
 //! <root>/bin/<shim>                                 generated launchers
 //! ```
@@ -24,7 +24,7 @@ use crate::platform::Os;
 use super::catalog::ToolId;
 use super::consts;
 
-/// The toolchain subtree of one DBLocal home.
+/// The toolchain subtree of one Localith home.
 #[derive(Debug, Clone)]
 pub struct ToolchainPaths {
     root: PathBuf,
@@ -43,7 +43,7 @@ impl ToolchainPaths {
         Self { root: root.into() }
     }
 
-    /// The DBLocal home root.
+    /// The Localith home root.
     pub fn root(&self) -> &Path {
         &self.root
     }
@@ -133,7 +133,7 @@ impl ToolchainPaths {
         self.tool_dir(tool).join(consts::PHP_CONF_DIR_NAME)
     }
 
-    /// `<root>/toolchains/php/conf.d/99-dblocal.ini`.
+    /// `<root>/toolchains/php/conf.d/99-localith.ini`.
     pub fn php_managed_ini(&self) -> PathBuf {
         self.php_conf_dir(ToolId::Php)
             .join(consts::PHP_MANAGED_INI_FILE)
@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(paths.shims_dir(), Path::new("/h/bin"));
         assert_eq!(
             paths.php_managed_ini(),
-            Path::new("/h/toolchains/php/conf.d/99-dblocal.ini")
+            Path::new("/h/toolchains/php/conf.d/99-localith.ini")
         );
     }
 

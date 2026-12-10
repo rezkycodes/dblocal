@@ -285,7 +285,7 @@ impl ServiceRuntime {
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
-            .thread_name("dblocal-service")
+            .thread_name("localith-service")
             .build()
             .map_err(|err| DblError::Engine {
                 reason: format!("failed to start the service runtime: {err}"),
@@ -294,7 +294,7 @@ impl ServiceRuntime {
         let (shutdown, wait) = oneshot::channel::<()>();
         let (init_tx, init_rx) = std::sync::mpsc::channel();
         let thread = thread::Builder::new()
-            .name("dblocal-service-rt".to_owned())
+            .name("localith-service-rt".to_owned())
             .spawn(move || {
                 let _ = init_tx.send(init());
                 runtime.block_on(async move {
@@ -840,7 +840,7 @@ impl LocalService {
 /// Only used to build an install plan for a self-update; a missing path makes
 /// `plan_install` refuse rather than replace the wrong file.
 fn current_exe_path() -> std::path::PathBuf {
-    std::env::current_exe().unwrap_or_else(|_| std::path::PathBuf::from("dblocal"))
+    std::env::current_exe().unwrap_or_else(|_| std::path::PathBuf::from("localith"))
 }
 
 impl Drop for LocalService {

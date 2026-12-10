@@ -1,31 +1,31 @@
-# Build DBLocal MSI on Windows (F-PKG-04).
+# Build Localith MSI on Windows (F-PKG-04).
 #
 # This script is intended for CI on windows-latest with WiX installed.
 # It is NOT runnable on this Linux machine; it is kept here so the release
 # workflow and Windows verification guide have a single source of truth.
 #
 # Usage:
-#   pwsh packaging/msi/build-msi.ps1 -Version 0.1.0 -DblocalExe path\to\dblocal.exe -OutDir dist\msi
+#   pwsh packaging/msi/build-msi.ps1 -Version 0.1.0 -LocalithExe path\to\localith.exe -OutDir dist\msi
 #
 # Requires: WiX Toolset v3 (candle.exe/light.exe) on PATH, or set WIX env var.
 
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $false)][string]$Version = "",
-  [Parameter(Mandatory = $true)][string]$DblocalExe,
+  [Parameter(Mandatory = $true)][string]$LocalithExe,
   [string]$OutDir = "dist/msi"
 )
 
 $ErrorActionPreference = "Stop"
 
-if (-not (Test-Path $DblocalExe)) {
-  throw "DblocalExe not found: $DblocalExe"
+if (-not (Test-Path $LocalithExe)) {
+  throw "LocalithExe not found: $LocalithExe"
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$wxs = Join-Path $scriptDir "dblocal.wxs"
+$wxs = Join-Path $scriptDir "localith.wxs"
 if (-not (Test-Path $wxs)) { throw "Missing WiX source: $wxs" }
-$icon = Join-Path (Split-Path -Parent $scriptDir) "icons/dblocal.ico"
+$icon = Join-Path (Split-Path -Parent $scriptDir) "icons/localith.ico"
 if (-not (Test-Path $icon)) { throw "Missing icon file: $icon" }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -77,15 +77,15 @@ $msiVersion = $rawVersion
 if ($msiVersion -match '^(\d+\.\d+\.\d+)') { $msiVersion = $Matches[1] }
 else { $msiVersion = "0.0.0" }
 
-$wixobj = Join-Path $objDir "dblocal.wixobj"
-$msi = Join-Path $OutDir "dblocal-$rawVersion-windows-x86_64.msi"
+$wixobj = Join-Path $objDir "localith.wixobj"
+$msi = Join-Path $OutDir "localith-$rawVersion-windows-x86_64.msi"
 
 & $candle.Source `
   -nologo `
   -arch x64 `
   "-dProductVersion=$msiVersion" `
-  "-dDblocalExeSource=$DblocalExe" `
-  "-dDblocalIconSource=$icon" `
+  "-dLocalithExeSource=$LocalithExe" `
+  "-dLocalithIconSource=$icon" `
   -out $wixobj `
   $wxs
 if ($LASTEXITCODE -ne 0) { throw "candle.exe failed with exit code $LASTEXITCODE" }

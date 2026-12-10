@@ -1,4 +1,4 @@
-//! Typed config-editor failures with stable `DBL-86xx` codes.
+//! Typed config-editor failures with stable `LTH-86xx` codes.
 //!
 //! The range is owned by this module (`docs/architecture/error-codes.md`). No
 //! variant carries a free-form string, a file path that may contain a secret or
@@ -14,33 +14,33 @@ use super::messages;
 /// Range this module owns, inclusive.
 pub const CODE_RANGE: std::ops::RangeInclusive<u16> = 8600..=8699;
 
-/// `DBL-8600`: the setting key is not editable for this engine.
-pub const CODE_UNKNOWN_KEY: &str = "DBL-8600";
-/// `DBL-8601`: the value failed validation.
-pub const CODE_INVALID_VALUE: &str = "DBL-8601";
-/// `DBL-8602`: the key is DBLocal-managed and must use its own action.
-pub const CODE_MANAGED_KEY: &str = "DBL-8602";
-/// `DBL-8603`: the config file could not be read or written.
-pub const CODE_IO: &str = "DBL-8603";
-/// `DBL-8604`: the instance is busy with a lifecycle operation.
-pub const CODE_BUSY: &str = "DBL-8604";
-/// `DBL-8605`: there is no backup to restore.
-pub const CODE_NO_BACKUP: &str = "DBL-8605";
-/// `DBL-8606`: the apply was refused because it touched more than the subset.
-pub const CODE_REFUSED: &str = "DBL-8606";
-/// `DBL-8607`: the config file the user asked to open does not exist.
-pub const CODE_MISSING_FILE: &str = "DBL-8607";
-/// `DBL-8608`: the OS default handler could not be started.
-pub const CODE_LAUNCHER: &str = "DBL-8608";
-/// `DBL-8609`: the engine is not configured through a file at all.
-pub const CODE_NO_CONFIG_FILE: &str = "DBL-8609";
+/// `LTH-8600`: the setting key is not editable for this engine.
+pub const CODE_UNKNOWN_KEY: &str = "LTH-8600";
+/// `LTH-8601`: the value failed validation.
+pub const CODE_INVALID_VALUE: &str = "LTH-8601";
+/// `LTH-8602`: the key is Localith-managed and must use its own action.
+pub const CODE_MANAGED_KEY: &str = "LTH-8602";
+/// `LTH-8603`: the config file could not be read or written.
+pub const CODE_IO: &str = "LTH-8603";
+/// `LTH-8604`: the instance is busy with a lifecycle operation.
+pub const CODE_BUSY: &str = "LTH-8604";
+/// `LTH-8605`: there is no backup to restore.
+pub const CODE_NO_BACKUP: &str = "LTH-8605";
+/// `LTH-8606`: the apply was refused because it touched more than the subset.
+pub const CODE_REFUSED: &str = "LTH-8606";
+/// `LTH-8607`: the config file the user asked to open does not exist.
+pub const CODE_MISSING_FILE: &str = "LTH-8607";
+/// `LTH-8608`: the OS default handler could not be started.
+pub const CODE_LAUNCHER: &str = "LTH-8608";
+/// `LTH-8609`: the engine is not configured through a file at all.
+pub const CODE_NO_CONFIG_FILE: &str = "LTH-8609";
 
 /// Why a config operation failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigError {
     /// The key is not in the editable subset for this engine.
     UnknownKey,
-    /// The key is managed by DBLocal and cannot be edited here.
+    /// The key is managed by Localith and cannot be edited here.
     ManagedKey,
     /// The value failed validation; the reason is static.
     InvalidValue(&'static str),
@@ -138,7 +138,7 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for err in all() {
             let code = err.code();
-            assert!(code.len() == 8 && code.starts_with("DBL-"), "{code}");
+            assert!(code.len() == 8 && code.starts_with("LTH-"), "{code}");
             let number: u16 = code[4..].parse().expect("numeric");
             assert!(CODE_RANGE.contains(&number), "{code} out of range");
             assert!(seen.insert(code), "duplicate {code}");

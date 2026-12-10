@@ -1,6 +1,6 @@
 # Windows SmartScreen: "Windows protected your PC" / "Unknown publisher"
 
-DBLocal for Windows is **unsigned in v1** (D-20). We do not currently hold a code-signing
+Localith for Windows is **unsigned in v1** (D-20). We do not currently hold a code-signing
 certificate, so Windows cannot identify the publisher and **Microsoft Defender SmartScreen** will
 show a warning the first time you run the downloaded app.
 
@@ -8,7 +8,7 @@ This document explains what the prompt means, what to do, and how to verify the 
 Nothing here asks you to trust us; the steps below let you **verify the bits**.
 
 > **Never ignore a SmartScreen prompt blindly.** If you did not download the file from the official
-> DBLocal GitHub release page for the version you intended to install, delete it.
+> Localith GitHub release page for the version you intended to install, delete it.
 
 ## What you will see
 
@@ -29,22 +29,22 @@ publisher — **not** because SmartScreen has identified this specific file as m
 Because the publisher is unknown, your safety check is the **SHA-256 checksum** published with the
 release. Do this on the file you downloaded, from the **same** GitHub release.
 
-1. Open the release on GitHub: `https://github.com/rezkycodes/dblocal/releases/tag/<version>`
+1. Open the release on GitHub: `https://github.com/rezkycodes/localith/releases/tag/<version>`
    and download **both** the Windows artifact you intend to use
-   (`dblocal-<version>-windows-x86_64.zip` or `dblocal-<version>-windows-x86_64.msi`) and **`checksums.txt`**.
+   (`localith-<version>-windows-x86_64.zip` or `localith-<version>-windows-x86_64.msi`) and **`checksums.txt`**.
 2. Compute the hash of the file you downloaded:
 
    **PowerShell (recommended):**
    ```powershell
-   Get-FileHash .\dblocal-<version>-windows-x86_64.zip -Algorithm SHA256
+   Get-FileHash .\localith-<version>-windows-x86_64.zip -Algorithm SHA256
    # or, for the MSI:
-   Get-FileHash .\dblocal-<version>-windows-x86_64.msi -Algorithm SHA256
+   Get-FileHash .\localith-<version>-windows-x86_64.msi -Algorithm SHA256
    ```
 
    **Command Prompt (`certutil`):**
    ```bat
-   certutil -hashfile dblocal-<version>-windows-x86_64.zip SHA256
-   certutil -hashfile dblocal-<version>-windows-x86_64.msi SHA256
+   certutil -hashfile localith-<version>-windows-x86_64.zip SHA256
+   certutil -hashfile localith-<version>-windows-x86_64.msi SHA256
    ```
 
 3. Open `checksums.txt` from the same release and find the line for the artifact you downloaded.
@@ -56,9 +56,9 @@ release. Do this on the file you downloaded, from the **same** GitHub release.
    **build provenance attestation** (proves the artifact was built from this repository by the
    release workflow):
    ```powershell
-   gh attestation verify .\dblocal-<version>-windows-x86_64.zip --repo rezkycodes/dblocal
+   gh attestation verify .\localith-<version>-windows-x86_64.zip --repo rezkycodes/localith
    # or:
-   gh attestation verify .\dblocal-<version>-windows-x86_64.msi --repo rezkycodes/dblocal
+   gh attestation verify .\localith-<version>-windows-x86_64.msi --repo rezkycodes/localith
    ```
 
 Only proceed once the checksum matches the official `checksums.txt`.
@@ -67,7 +67,7 @@ Only proceed once the checksum matches the official `checksums.txt`.
 
 1. In the **"Windows protected your PC"** dialog, click **"More info"**.
 2. A **"Run anyway"** button appears (it only shows after "More info"). Click **"Run anyway"** to
-   start DBLocal or continue the MSI install.
+   start Localith or continue the MSI install.
 3. If a User Account Control prompt appears asking to allow changes, read it carefully. The MSI is
    **per-user by default** and should not require administrator rights. A per-machine MSI install
    (`ALLUSERS=1 MSIINSTALLPERUSER=""`) does require elevation by design; only approve that if you
@@ -79,7 +79,7 @@ After the first successful run, SmartScreen may stop warning for that specific f
 ## Why it is unsigned (and what would change)
 
 Code-signing certificates (EV or standard Authenticode) cost money and require identity verification
-and secure key storage. As a free, pre-alpha, no-telemetry project, DBLocal does not yet carry that
+and secure key storage. As a free, pre-alpha, no-telemetry project, Localith does not yet carry that
 cost. When/if a certificate is obtained:
 
 - the release workflow will sign the Windows artifact,
@@ -100,5 +100,5 @@ Until then, **checksum verification is the trust mechanism**.
 
 If the checksum does not match, the download location looks wrong, or the app behaves in a way that
 does not match this document, open an issue at
-`https://github.com/rezkycodes/dblocal/issues` and include the version/tag, the hash you computed,
-and where you downloaded the file from. **Do not include passwords or the contents of `~/.dblocal`.**
+`https://github.com/rezkycodes/localith/issues` and include the version/tag, the hash you computed,
+and where you downloaded the file from. **Do not include passwords or the contents of `~/.localith`.**

@@ -9,8 +9,8 @@
 
 use std::time::{Duration, Instant};
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::service::{DblService, LocalService, ServiceEvent, UriFormat};
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::service::{DblService, LocalService, ServiceEvent, UriFormat};
 
 use crate::support::cache;
 use crate::support::clients::{PgClient, wait_tcp};
@@ -18,11 +18,11 @@ use crate::support::harness::{self, Harness, build, newest_spec, newest_version}
 use crate::support::{events, ports, proc};
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn engines_outlive_the_app_and_are_adopted() {
     super::require_e2e();
 
-    let harness = Harness::new("dblocal-e2e-outlive-");
+    let harness = Harness::new("localith-e2e-outlive-");
     let version = newest_version(&harness.service, EngineKey::Postgresql);
     assert!(
         cache::extract_archive_to_runtime(
@@ -31,7 +31,7 @@ fn engines_outlive_the_app_and_are_adopted() {
             &version,
             "postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz",
         ),
-        "test 3 needs the PostgreSQL archive cached in ~/.cache/dblocal-dev; \
+        "test 3 needs the PostgreSQL archive cached in ~/.cache/localith-dev; \
          the production extractor rejects its hard links (see repro_hardlink), \
          so the runtime is materialised from the cached archive instead"
     );
@@ -205,7 +205,7 @@ fn engines_outlive_the_app_and_are_adopted() {
     );
     assert!(
         !failure.log_tail.is_empty()
-            || failure.diagnosis != dblocal_core::model::StartFailure::Unknown,
+            || failure.diagnosis != localith_core::model::StartFailure::Unknown,
         "the failure must explain itself: a log tail or a known cause"
     );
 
@@ -237,11 +237,11 @@ fn engines_outlive_the_app_and_are_adopted() {
 
 /// Polls the store until the row has `status`.
 fn wait_for_status(
-    paths: &dblocal_core::paths::DblPaths,
-    id: &dblocal_core::model::InstanceId,
+    paths: &localith_core::paths::DblPaths,
+    id: &localith_core::model::InstanceId,
     status: InstanceStatus,
     timeout: Duration,
-) -> dblocal_core::model::Instance {
+) -> localith_core::model::Instance {
     let deadline = Instant::now() + timeout;
     loop {
         if let Some(row) = harness::row_if_present(paths, id)

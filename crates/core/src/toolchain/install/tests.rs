@@ -293,7 +293,7 @@ async fn installs_a_valid_tarball() {
     assert!(
         paths
             .install_dir(ToolId::Node, "24.11.0", None)
-            .join("dblocal-install.json")
+            .join("localith-install.json")
             .is_file()
     );
 }

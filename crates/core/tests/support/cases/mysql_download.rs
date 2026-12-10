@@ -3,14 +3,14 @@
 //! with the catalog's `strip_prefix`, then create/start/connect/stop/delete.
 //!
 //! This is the W4-E deliverable-4 proof. It uses the production `LocalService`
-//! over a temp `DBLOCAL_HOME`; nothing about the download or extraction is faked.
+//! over a temp `LOCALITH_HOME`; nothing about the download or extraction is faked.
 //! The ~80 MB download is written under the temp home and removed when the guard
 //! drops.
 //!
 //! ```sh
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   env DBLOCAL_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/dblocal-target" \
-//!   cargo test -p dblocal-core --test service_e2e -- --ignored --nocapture \
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   env LOCALITH_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/localith-target" \
+//!   cargo test -p localith-core --test service_e2e -- --ignored --nocapture \
 //!   mysql_download
 //! ```
 
@@ -18,19 +18,19 @@
 
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::service::DblService;
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::service::DblService;
 
 use crate::support::clients::{MyClient, wait_tcp, wait_tcp_gone};
 use crate::support::harness::{Harness, newest_spec, newest_version};
 use crate::support::{ports, proc};
 
 #[test]
-#[ignore = "e2e: network + ~80 MB of disk; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: network + ~80 MB of disk; run with LOCALITH_E2E=1 under flock"]
 fn mysql_downloads_from_the_catalog_and_runs() {
     super::require_e2e();
 
-    let harness = Harness::new("dblocal-e2e-mysql-dl-");
+    let harness = Harness::new("localith-e2e-mysql-dl-");
     let version = newest_version(&harness.service, EngineKey::Mysql);
     assert_eq!(version, "8.4.11", "the catalog publishes the 8.4 LTS line");
     let port = ports::reserve();
@@ -82,7 +82,7 @@ fn mysql_downloads_from_the_catalog_and_runs() {
         .runtime_dir(
             EngineKey::Mysql,
             &version,
-            dblocal_core::platform::Arch::current(),
+            localith_core::platform::Arch::current(),
         )
         .expect("runtime dir");
     assert!(

@@ -11,7 +11,7 @@
 //! and activates the tree, so these tests render real frames with it built and
 //! fail on any duplicate — the same assertion gpui makes in a debug build.
 //!
-//! Run: `cargo test -p dblocal-gui --test a11y_tree`
+//! Run: `cargo test -p localith-gui --test a11y_tree`
 //!
 //! The harness wraps `gpui_platform::current_platform(true)`, i.e. the *headless*
 //! platform. The Linux headless backend implements `open_window` (it has a
@@ -32,8 +32,8 @@ mod a11y_platform;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use dblocal_core::service::{DblService, mock::MockService};
-use dblocal_gui::app::Workspace;
+use localith_core::service::{DblService, mock::MockService};
+use localith_gui::app::Workspace;
 use gpui_kit::accesskit::TreeUpdate;
 use gpui_kit::{App, AppContext as _, Application, Context, Window, WindowOptions, px, size};
 
@@ -85,7 +85,7 @@ fn capture(name: &str, build: Build) -> Option<Vec<TreeUpdate>> {
     let build: Build = build;
     let app = Application::with_platform(platform as _).run_embedded(move |cx: &mut App| {
         gpui_kit::init(cx);
-        dblocal_gui::theme::init(cx);
+        localith_gui::theme::init(cx);
         let service: Arc<dyn DblService> = Arc::new(MockService::demo());
         let bounds = gpui_kit::Bounds {
             origin: gpui_kit::point(px(0.0), px(0.0)),
@@ -144,9 +144,9 @@ fn the_header_delete_control_is_named() {
     };
     let shell = labels(&shell);
     assert!(
-        shell.iter().any(|l| l == dblocal_core::strings::UI_DELETE),
+        shell.iter().any(|l| l == localith_core::strings::UI_DELETE),
         "the header Delete control needs the accessible name {:?}; found {shell:?}",
-        dblocal_core::strings::UI_DELETE
+        localith_core::strings::UI_DELETE
     );
 }
 

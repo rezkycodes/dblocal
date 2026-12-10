@@ -1,18 +1,18 @@
-//! The DBLocal theme: base palette #15161d (derived from One Dark, all text meets 4.5:1 contrast).
+//! The Localith theme: base palette #15161d (derived from One Dark, all text meets 4.5:1 contrast).
 //!
-//! gpui-kit component colours are set through `themes/dblocal.json`; the constants below
+//! gpui-kit component colours are set through `themes/localith.json`; the constants below
 //! are used for our own elements (status dots, engine badges, log panels).
 
 use gpui_kit::component::{Theme, ThemeRegistry};
 use gpui_kit::{App, Hsla, Rgba, SharedString, rgb, rgba};
 
-const THEME_JSON: &str = include_str!("../themes/dblocal.json");
-const THEME_NAME: &str = "DBLocal Dark";
+const THEME_JSON: &str = include_str!("../themes/localith.json");
+const THEME_NAME: &str = "Localith Dark";
 
 /// Load the theme from JSON and make it active.
 pub fn init(cx: &mut App) {
     if let Err(err) = ThemeRegistry::global_mut(cx).load_themes_from_str(THEME_JSON) {
-        eprintln!("[dblocal] could not load the theme: {err:#}");
+        eprintln!("[localith] could not load the theme: {err:#}");
         return;
     }
     let config = ThemeRegistry::global(cx)

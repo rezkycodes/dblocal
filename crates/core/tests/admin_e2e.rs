@@ -3,16 +3,16 @@
 //! server.
 //!
 //! Everything here is `#[ignore]`d: it needs the PostgreSQL archive cached in
-//! `~/.cache/dblocal-dev` (the same one `service_e2e` uses) and starts a real
+//! `~/.cache/localith-dev` (the same one `service_e2e` uses) and starts a real
 //! engine. Real-engine runs are serialized machine-wide (Common Rules 12): every
 //! run must hold the shared lock, because the tests use ports from 20000 up and
 //! several workers plus the reviewer run engines on this one machine. Run it
 //! with
 //!
 //! ```sh
-//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
-//! DBLOCAL_E2E=1 flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   cargo test -p dblocal-core --test admin_e2e -- --ignored --test-threads=1 --nocapture
+//! export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
+//! LOCALITH_E2E=1 flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   cargo test -p localith-core --test admin_e2e -- --ignored --test-threads=1 --nocapture
 //! ```
 //!
 //! Design notes and the recorded runs live in `docs/architecture/admin.md`.
@@ -20,7 +20,7 @@
 //! The cluster is a real `initdb` + `pg_ctl` on a port from 20000-29999 inside a
 //! temp home; the guard kills every `postgres` whose executable lives in that
 //! home even on panic. The admin code under test is the production
-//! `dblocal_core::admin::PgAdmin`.
+//! `localith_core::admin::PgAdmin`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![allow(unsafe_code)]
@@ -30,11 +30,11 @@ mod admin_support;
 
 use std::time::Duration;
 
-use dblocal_core::admin::{
+use localith_core::admin::{
     AdminError, AdminTarget, CredentialSink, DatabaseInfo, Identifier, PgAdmin, PrivilegeLevel,
 };
-use dblocal_core::error::Result as DblResult;
-use dblocal_core::secret::SecretString;
+use localith_core::error::Result as DblResult;
+use localith_core::secret::SecretString;
 use tokio_postgres::{Client, NoTls};
 
 use admin_support::cluster::{AdminCluster, SUPERUSER};
@@ -42,13 +42,13 @@ use admin_support::{TempHome, port};
 
 const PASSWORD: &str = "superuser-canary-pw-2024";
 
-/// Refuses to run without `DBLOCAL_E2E=1`.
+/// Refuses to run without `LOCALITH_E2E=1`.
 fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E").ok().as_deref() != Some("1") {
+    if std::env::var("LOCALITH_E2E").ok().as_deref() != Some("1") {
         panic!(
-            "admin_e2e needs `DBLOCAL_E2E=1`; run \
-             `DBLOCAL_E2E=1 flock -w 3600 $HOME/.cache/dblocal-e2e.lock \
-             cargo test -p dblocal-core --test admin_e2e -- --ignored`"
+            "admin_e2e needs `LOCALITH_E2E=1`; run \
+             `LOCALITH_E2E=1 flock -w 3600 $HOME/.cache/localith-e2e.lock \
+             cargo test -p localith-core --test admin_e2e -- --ignored`"
         );
     }
 }
@@ -143,7 +143,7 @@ impl Fixture {
             self.cluster.port(),
             SUPERUSER,
             PASSWORD,
-            dblocal_core::consts::DEFAULT_DATABASE,
+            localith_core::consts::DEFAULT_DATABASE,
         )
         .expect("connect as the superuser")
     }
@@ -156,10 +156,10 @@ impl Drop for Fixture {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn create_database_is_utf8_and_appears_with_a_size() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-create-");
+    let fixture = Fixture::new("localith-admin-create-");
     let before = fixture.admin.list_databases().expect("list before");
     assert!(
         before.iter().all(|db| db.name() != "appdb"),
@@ -188,10 +188,10 @@ fn create_database_is_utf8_and_appears_with_a_size() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn read_only_user_can_select_but_not_insert() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-readonly-");
+    let fixture = Fixture::new("localith-admin-readonly-");
 
     let db = Identifier::new("rodb").expect("valid");
     fixture.admin.create_database(&db).expect("create db");
@@ -199,7 +199,7 @@ fn read_only_user_can_select_but_not_insert() {
         .admin
         .create_user(&Identifier::new("ro_user").expect("valid"))
         .expect("create user");
-    assert_eq!(pw.len(), dblocal_core::consts::PASSWORD_LEN);
+    assert_eq!(pw.len(), localith_core::consts::PASSWORD_LEN);
 
     // A table the grants must cover, created before GRANT ... ON ALL TABLES.
     let admin_to_db =
@@ -235,10 +235,10 @@ fn read_only_user_can_select_but_not_insert() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn read_write_user_can_insert_update_delete() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-readwrite-");
+    let fixture = Fixture::new("localith-admin-readwrite-");
     let user_id = Identifier::new("rw_user").expect("valid");
     let db = Identifier::new("rwdb").expect("valid");
     fixture.admin.create_database(&db).expect("create db");
@@ -270,10 +270,10 @@ fn read_write_user_can_insert_update_delete() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn drop_refuses_when_a_connection_exists_and_succeeds_after_it_closes() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-drop-");
+    let fixture = Fixture::new("localith-admin-drop-");
     let db = Identifier::new("dropdb").expect("valid");
     fixture.admin.create_database(&db).expect("create db");
 
@@ -306,10 +306,10 @@ fn drop_refuses_when_a_connection_exists_and_succeeds_after_it_closes() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn hostile_names_are_rejected_before_any_statement_reaches_the_server() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-hostile-");
+    let fixture = Fixture::new("localith-admin-hostile-");
     let sql = fixture.superuser();
 
     // A canary the would-be injection tries to drop.
@@ -360,10 +360,10 @@ fn hostile_names_are_rejected_before_any_statement_reaches_the_server() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn reset_password_succeeds_and_the_new_password_works() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-reset-");
+    let fixture = Fixture::new("localith-admin-reset-");
     struct RecordingSink {
         seen: std::sync::Mutex<Option<String>>,
     }
@@ -380,7 +380,7 @@ fn reset_password_succeeds_and_the_new_password_works() {
         .admin
         .reset_superuser_password(&sink)
         .expect("reset must succeed");
-    assert_eq!(new_password.len(), dblocal_core::consts::PASSWORD_LEN);
+    assert_eq!(new_password.len(), localith_core::consts::PASSWORD_LEN);
     assert_eq!(
         sink.seen.lock().expect("lock").as_deref(),
         Some(new_password.expose())
@@ -402,14 +402,14 @@ fn reset_password_succeeds_and_the_new_password_works() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn reset_password_rolls_back_when_the_sink_fails() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-reset-fail-");
+    let fixture = Fixture::new("localith-admin-reset-fail-");
     struct FailingSink;
     impl CredentialSink for FailingSink {
         fn store(&self, _password: &SecretString) -> DblResult<()> {
-            Err(dblocal_core::DblError::Secret {
+            Err(localith_core::DblError::Secret {
                 reason: "keychain locked".to_owned(),
             })
         }
@@ -428,10 +428,10 @@ fn reset_password_rolls_back_when_the_sink_fails() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn list_users_exists_revoke_drop_and_duplicate_and_not_found_paths() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-users-");
+    let fixture = Fixture::new("localith-admin-users-");
 
     // A user shows up in list_users with the right flags.
     let user = Identifier::new("crud_user").expect("valid");
@@ -569,15 +569,15 @@ fn assert_log_has_no_canary(cluster: &AdminCluster, canaries: &[&str]) {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn f1_password_never_reaches_engine_log_on_failures() {
     require_e2e();
     // Allow server-side logging to be observable: SCRAM must be the reason the
     // canary is absent, not connection-level suppression. (Spec F1 mutation note.)
     unsafe {
-        std::env::set_var("DBLOCAL_ADMIN_SUPPRESS_LOG_OPTIONS", "0");
+        std::env::set_var("LOCALITH_ADMIN_SUPPRESS_LOG_OPTIONS", "0");
     }
-    let fixture = Fixture::new("dblocal-admin-f1-");
+    let fixture = Fixture::new("localith-admin-f1-");
     fixture
         .cluster
         .append_conf_and_reload("log_min_error_statement = 'error'\n");
@@ -609,7 +609,7 @@ fn f1_password_never_reaches_engine_log_on_failures() {
     struct FailingSink;
     impl CredentialSink for FailingSink {
         fn store(&self, _password: &SecretString) -> DblResult<()> {
-            Err(dblocal_core::DblError::Secret {
+            Err(localith_core::DblError::Secret {
                 reason: "keychain locked".to_owned(),
             })
         }
@@ -634,15 +634,15 @@ fn f1_password_never_reaches_engine_log_on_failures() {
         .expect("superuser password must survive rollback");
     assert_eq!(su.count("SELECT 1::bigint"), Ok(1));
     unsafe {
-        std::env::remove_var("DBLOCAL_ADMIN_SUPPRESS_LOG_OPTIONS");
+        std::env::remove_var("LOCALITH_ADMIN_SUPPRESS_LOG_OPTIONS");
     }
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn f2_wrong_password_is_auth_failed_and_closed_port_is_connect() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-f2-");
+    let fixture = Fixture::new("localith-admin-f2-");
 
     let wrong = AdminTarget::new(
         "127.0.0.1",
@@ -680,10 +680,10 @@ fn f2_wrong_password_is_auth_failed_and_closed_port_is_connect() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn f5_force_drop_kills_live_session_and_false_refuses() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-f5-");
+    let fixture = Fixture::new("localith-admin-f5-");
     let db = Identifier::new("forcedb").expect("valid");
     fixture.admin.create_database(&db).expect("create db");
 
@@ -712,10 +712,10 @@ fn f5_force_drop_kills_live_session_and_false_refuses() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1"]
 fn f6_hostile_names_never_reach_server_statement_log() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-admin-f6-");
+    let fixture = Fixture::new("localith-admin-f6-");
     // Enable full statement logging; our admin connections also suppress logging,
     // so we count statements another way too (pg_stat_database xact counters).
     fixture

@@ -25,7 +25,7 @@ use crate::theme::tokens;
 use crate::ui::components::{engine_badge, mono, status_dot, status_pill};
 use crate::ui::new_instance::{NewInstanceForm, NewInstanceSpec};
 
-actions!(dblocal, [NewInstance, CopyUri, ToggleRun, ToggleReveal]);
+actions!(localith, [NewInstance, CopyUri, ToggleRun, ToggleReveal]);
 
 const CONTEXT: &str = "Workspace";
 
@@ -348,7 +348,7 @@ impl Workspace {
                                         .text_color(tokens::on_accent()),
                                 ),
                         )
-                        .child(div().font_weight(gpui_kit::FontWeight::SEMIBOLD).child("DBLocal")),
+                        .child(div().font_weight(gpui_kit::FontWeight::SEMIBOLD).child("Localith")),
                 )
                 .child(
                     h_flex()
@@ -544,7 +544,7 @@ impl Workspace {
                         .child(format!("{failed} failed")),
                 )
             })
-            .child(mono("~/.dblocal · 3,1 GB", cx))
+            .child(mono("~/.localith · 3,1 GB", cx))
             .child(div().flex_1())
             .child("Credential: keychain")
             .child(std::env::consts::OS.to_string() + " " + std::env::consts::ARCH)

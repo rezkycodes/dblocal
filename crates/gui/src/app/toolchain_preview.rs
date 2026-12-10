@@ -1,22 +1,22 @@
 //! Preview constructors for Toolchains headless renders and layout tests.
 //!
 //! All constructors seed deterministic in-memory catalogs, installed versions,
-//! PATH states and PHP settings without touching `~/.dblocal`, `$HOME`, `$PATH`
+//! PATH states and PHP settings without touching `~/.localith`, `$HOME`, `$PATH`
 //! or the network.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use dblocal_core::platform::{Arch, Os};
-use dblocal_core::service::DblService;
-use dblocal_core::toolchain::catalog::{
+use localith_core::platform::{Arch, Os};
+use localith_core::service::DblService;
+use localith_core::toolchain::catalog::{
     Artifact, ArtifactArch, ArtifactOs, CatalogStatus, Format, HashOrigin, Profile, ToolEntry,
     ToolId, ToolVersion, ToolchainCatalog,
 };
-use dblocal_core::toolchain::ops::InstalledListing;
-use dblocal_core::toolchain::path::Finding;
-use dblocal_core::toolchain::php_ini::{PhpSettings, SettingKey};
-use dblocal_core::toolchain::registry::ActiveVersion;
+use localith_core::toolchain::ops::InstalledListing;
+use localith_core::toolchain::path::Finding;
+use localith_core::toolchain::php_ini::{PhpSettings, SettingKey};
+use localith_core::toolchain::registry::ActiveVersion;
 use gpui_kit::{Context, Window};
 
 use super::Workspace;
@@ -215,12 +215,12 @@ fn demo_toolchain_catalog() -> ToolchainCatalog {
 }
 
 fn demo_block_preview() -> String {
-    "# >>> dblocal toolchains >>>\n\
-     # Managed by DBLocal. Remove with `dblocal toolchain path --remove`.\n\
-     case \":${PATH}:\" in\n  *:'/home/demo/.dblocal/bin':*) ;;\n  \
-     *) PATH='/home/demo/.dblocal/bin'${PATH:+:$PATH}; export PATH ;;\n\
+    "# >>> localith toolchains >>>\n\
+     # Managed by Localith. Remove with `localith toolchain path --remove`.\n\
+     case \":${PATH}:\" in\n  *:'/home/demo/.localith/bin':*) ;;\n  \
+     *) PATH='/home/demo/.localith/bin'${PATH:+:$PATH}; export PATH ;;\n\
      esac\n\
-     # <<< dblocal toolchains <<<\n"
+     # <<< localith toolchains <<<\n"
         .to_owned()
 }
 
@@ -265,7 +265,7 @@ fn base_toolchain_state() -> ToolchainState {
         ActiveVersion::new(ToolId::Node, "24.11.1", None),
     );
     state.path = PathPanelState::from_doctor(
-        PathBuf::from("/home/demo/.dblocal/bin"),
+        PathBuf::from("/home/demo/.localith/bin"),
         true,
         &[],
         demo_block_preview(),
@@ -276,7 +276,7 @@ fn base_toolchain_state() -> ToolchainState {
     );
     state.php_settings = PhpSettingsForm::from_settings(
         PhpSettings::default(),
-        PathBuf::from("/home/demo/.dblocal/toolchains/php/conf.d"),
+        PathBuf::from("/home/demo/.localith/toolchains/php/conf.d"),
     );
     state
 }
@@ -303,7 +303,7 @@ impl Workspace {
         );
         tc.row_errors.insert(
             VersionKey::new(ToolId::Php, "8.0.30", Some(Profile::Common)),
-            "DBL-3004 — Checksum verification failed for php-8.0.30-cli-linux-x86_64.tar.gz."
+            "LTH-3004 — Checksum verification failed for php-8.0.30-cli-linux-x86_64.tar.gz."
                 .to_owned(),
         );
         ws.toolchain = tc;
@@ -348,10 +348,10 @@ impl Workspace {
         let mut tc = base_toolchain_state();
         tc.selected_tool = Some(ToolId::Node);
         tc.path = PathPanelState::from_doctor(
-            PathBuf::from("/home/demo/.dblocal/bin"),
+            PathBuf::from("/home/demo/.localith/bin"),
             false,
             &[Finding::ShimsDirMissing {
-                dir: "/home/demo/.dblocal/bin".to_owned(),
+                dir: "/home/demo/.localith/bin".to_owned(),
             }],
             demo_block_preview(),
             vec![
@@ -382,11 +382,11 @@ impl Workspace {
         let mut tc = base_toolchain_state();
         tc.selected_tool = Some(ToolId::Node);
         tc.path = PathPanelState::from_doctor(
-            PathBuf::from("/home/demo/.dblocal/bin"),
+            PathBuf::from("/home/demo/.localith/bin"),
             true,
             &[
                 Finding::ShimsDirNotFirst {
-                    dir: "/home/demo/.dblocal/bin".to_owned(),
+                    dir: "/home/demo/.localith/bin".to_owned(),
                     before: "/usr/bin".to_owned(),
                 },
                 Finding::ShadowedBinary {

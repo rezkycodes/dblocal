@@ -2,13 +2,13 @@
 //!
 //! Captures every required toolchain screen in BOTH dark and light themes at
 //! 1280px and 900px widths and writes named PNGs into
-//! `~/.cache/dblocal-v030/renders/` for visual inspection. Also verifies that
+//! `~/.cache/localith-v030/renders/` for visual inspection. Also verifies that
 //! clicking a sidebar toolchain row with the mouse does NOT draw a focus ring
 //! (focus rings are keyboard-only).
 
 use std::path::PathBuf;
 
-use dblocal_gui::app::Workspace;
+use localith_gui::app::Workspace;
 
 use super::{Build, DOCK, LOGICAL_H, LOGICAL_W, dark_primary, render_clicked, render_sized};
 
@@ -16,7 +16,7 @@ fn v030_render_dir() -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
-    home.join(".cache/dblocal-v030/renders")
+    home.join(".cache/localith-v030/renders")
 }
 
 fn save_v030(frame: &super::Frame, filename: &str) {

@@ -1,8 +1,8 @@
-//! PHP settings, validated and rendered into a DBLocal-managed ini fragment.
+//! PHP settings, validated and rendered into a Localith-managed ini fragment.
 //!
 //! The five settings the release manages are `memory_limit`,
 //! `upload_max_filesize`, `post_max_size`, `max_execution_time`, `date.timezone`
-//! and `display_errors`. They are stored in DBLocal's own `conf.d/99-dblocal.ini`,
+//! and `display_errors`. They are stored in Localith's own `conf.d/99-localith.ini`,
 //! which the `php` shim exposes through `PHP_INI_SCAN_DIR`, so they apply to
 //! whatever PHP version is active without editing a per-version ini.
 //!
@@ -21,7 +21,7 @@ use crate::toolchain::consts;
 use crate::toolchain::error::ToolchainError;
 use crate::toolchain::fsops::ToolchainPaths;
 
-/// The settings DBLocal manages, addressed by their ini key.
+/// The settings Localith manages, addressed by their ini key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum SettingKey {
     /// `memory_limit`.
@@ -334,8 +334,8 @@ impl PhpSettings {
     /// Renders the managed ini fragment with every setting and a fixed header.
     pub fn render_ini(&self) -> String {
         let mut out = String::new();
-        out.push_str("; DBLocal managed PHP settings. Do not edit by hand.\n");
-        out.push_str("; Change them with `dblocal toolchain php-settings set <key> <value>`.\n");
+        out.push_str("; Localith managed PHP settings. Do not edit by hand.\n");
+        out.push_str("; Change them with `localith toolchain php-settings set <key> <value>`.\n");
         for key in SettingKey::all() {
             out.push_str(&format!("{} = {}\n", key.as_str(), self.get(key).render()));
         }
@@ -345,7 +345,7 @@ impl PhpSettings {
     /// Reads settings back from a rendered ini fragment.
     ///
     /// Unknown keys and the header comments are ignored, so reading a file that a
-    /// newer DBLocal added to still works. A value that fails validation falls back
+    /// newer Localith added to still works. A value that fails validation falls back
     /// to its default, so a hand-edited, broken file never prevents the settings
     /// from being displayed.
     pub fn parse_ini(text: &str) -> Self {
@@ -384,7 +384,7 @@ fn contains_ini_metachar(value: &str) -> bool {
         .any(|c| matches!(c, '\n' | '\r' | '"' | '\'' | ';' | '=' | '[' | ']' | '\\'))
 }
 
-/// Writes the managed `99-dblocal.ini` atomically.
+/// Writes the managed `99-localith.ini` atomically.
 pub fn write_managed_ini(
     paths: &ToolchainPaths,
     settings: &PhpSettings,
@@ -398,7 +398,7 @@ pub fn write_managed_ini(
 
 /// Writes the managed base `php.ini` for a Windows install (extension set).
 ///
-/// The official Windows build reads no ini by default, so DBLocal writes one with
+/// The official Windows build reads no ini by default, so Localith writes one with
 /// the documented default extensions enabled and `extension_dir` pointed at the
 /// install's `ext` directory.
 pub fn write_windows_base_ini(
@@ -408,7 +408,7 @@ pub fn write_windows_base_ini(
     let path = install_dir.join(consts::PHP_BASE_INI_FILE);
     let ext_dir = install_dir.join("ext");
     let mut out = String::new();
-    out.push_str("; DBLocal managed php.ini (Windows). Do not edit by hand.\n");
+    out.push_str("; Localith managed php.ini (Windows). Do not edit by hand.\n");
     out.push_str(&format!(
         "extension_dir = \"{}\"\n",
         ini_quote(&ext_dir.display().to_string())

@@ -6,7 +6,7 @@ the only intended caller; it must run store calls on `spawn_blocking`.
 
 ## Entry points
 
-- `Store::open(&DblPaths)` creates the DBLocal root with mode `0700` on Unix,
+- `Store::open(&DblPaths)` creates the Localith root with mode `0700` on Unix,
   opens `state.db`, applies `journal_mode=WAL`, `foreign_keys=ON`,
   `synchronous=NORMAL`, and `busy_timeout=5000 ms`, then runs migrations.
 - `Store::open_in_memory()` builds a fully migrated, empty database for tests.
@@ -15,7 +15,7 @@ the only intended caller; it must run store calls on `spawn_blocking`.
 
 `PRAGMA user_version` is the schema version (latest: 1). Migrations run in order,
 each step in one transaction together with its version bump. A database newer
-than the binary is refused with `DblError::Storage` (code `DBL-3003`); the file
+than the binary is refused with `DblError::Storage` (code `LTH-3003`); the file
 is never modified or deleted.
 
 Before the first pending step of an on-disk database that is already at version
@@ -68,7 +68,7 @@ backup.
 - No password/secret/token/URI column; only `CredentialRef` pointers. Enforced
   by a test that scans `sqlite_master`/`PRAGMA table_info`.
 - Status is persisted as given; `InstanceStatus::apply` owns transition rules.
-- Corrupt/unreadable database -> `DblError::Storage` (`DBL-3003`), file left
+- Corrupt/unreadable database -> `DblError::Storage` (`LTH-3003`), file left
   untouched.
 - `busy_timeout` lives in `store::schema::STORE_BUSY_TIMEOUT_MS`; moving it to
   `crate::consts` needs a shared-file change (not owned by W1-A).

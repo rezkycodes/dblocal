@@ -6,7 +6,7 @@
 //!   version directory that holds a valid [`crate::toolchain::consts::INSTALL_MANIFEST_FILE`]
 //!   is installed. A half-removed directory, a stray file, or a dot-prefixed
 //!   staging directory is ignored.
-//! * **What is active** is `<root>/toolchains/active.json`, a tiny file DBLocal
+//! * **What is active** is `<root>/toolchains/active.json`, a tiny file Localith
 //!   owns. It is written atomically and read tolerantly: a missing, unreadable or
 //!   corrupt file means "nothing active", never a crash, and unknown fields are
 //!   ignored so a newer build's file still loads.

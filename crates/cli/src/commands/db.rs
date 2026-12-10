@@ -1,4 +1,4 @@
-//! `dblocal db list|create|drop` (`F-DBU-01`).
+//! `localith db list|create|drop` (`F-DBU-01`).
 //!
 //! stdout is data: `list` prints the aligned table (or one JSON array per
 //! `--json`); `create`/`drop` print nothing on success (progress goes to stderr).
@@ -112,7 +112,7 @@ fn confirm_name(ctx: &mut Ctx<'_>, name: &str, confirm: Option<&str>) -> Result<
 fn refuse(ctx: &mut Ctx<'_>, message: &str) -> u8 {
     output::stderr_line(
         ctx.err,
-        &messages::code_line(dblocal_core::error::CODE_INVALID_INPUT, message),
+        &messages::code_line(localith_core::error::CODE_INVALID_INPUT, message),
     );
     EXIT_BAD_ARGS
 }

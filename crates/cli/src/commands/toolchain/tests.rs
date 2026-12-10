@@ -10,10 +10,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use dblocal_core::platform::{Arch, Os};
-use dblocal_core::toolchain::catalog::{CatalogState, CatalogStatus, parse_catalog_allow_loopback};
-use dblocal_core::toolchain::fsops::ToolchainPaths;
-use dblocal_core::toolchain::ops::ToolchainService;
+use localith_core::platform::{Arch, Os};
+use localith_core::toolchain::catalog::{CatalogState, CatalogStatus, parse_catalog_allow_loopback};
+use localith_core::toolchain::fsops::ToolchainPaths;
+use localith_core::toolchain::ops::ToolchainService;
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -64,7 +64,7 @@ impl Home {
 }
 
 // A single fixture server shared by the install tests would race on the process
-// environment (`DBLOCAL_HOME`), so each install test owns its own home and runs
+// environment (`LOCALITH_HOME`), so each install test owns its own home and runs
 // serially through one test to avoid the global env.
 #[test]
 fn list_which_and_doctor_over_an_empty_home() {
@@ -158,7 +158,7 @@ fn path_print_writes_nothing_and_shows_the_block() {
     assert!(
         result
             .stdout
-            .contains(dblocal_core::toolchain::consts::PATH_BLOCK_BEGIN)
+            .contains(localith_core::toolchain::consts::PATH_BLOCK_BEGIN)
     );
     // Nothing was written anywhere.
     assert!(!home.path().join(".bashrc").exists());
@@ -203,7 +203,7 @@ fn path_apply_needs_consent_and_is_reversible() {
     assert_eq!(applied.code, 0, "stderr: {}", applied.stderr);
     let text = std::fs::read_to_string(home.path().join(".bashrc")).expect("read");
     assert!(
-        text.contains(dblocal_core::toolchain::consts::PATH_BLOCK_BEGIN),
+        text.contains(localith_core::toolchain::consts::PATH_BLOCK_BEGIN),
         "{text}"
     );
 
@@ -328,8 +328,8 @@ fn install_activation_and_use_round_trip() {
     // install activates because nothing of node is active yet.
     let report = runtime
         .block_on(service.install(
-            dblocal_core::toolchain::ToolId::Node,
-            &dblocal_core::toolchain::catalog::VersionSpec::parse("24").unwrap(),
+            localith_core::toolchain::ToolId::Node,
+            &localith_core::toolchain::catalog::VersionSpec::parse("24").unwrap(),
             None,
             true,
         ))
@@ -337,14 +337,14 @@ fn install_activation_and_use_round_trip() {
     assert!(report.activated);
     assert!(
         service
-            .active(dblocal_core::toolchain::ToolId::Node)
+            .active(localith_core::toolchain::ToolId::Node)
             .is_some()
     );
     assert!(service.paths().shim_path("node", Os::Linux).is_file());
 
     // which resolves to the installed node.
     let which = service
-        .active(dblocal_core::toolchain::ToolId::Node)
+        .active(localith_core::toolchain::ToolId::Node)
         .map(|a| {
             service
                 .paths()
@@ -359,12 +359,12 @@ fn install_activation_and_use_round_trip() {
 fn use_composer_without_php_succeeds_with_warning() {
     let home = Home::new();
     let paths = ToolchainPaths::with_root(home.path());
-    let comp_dir = paths.install_dir(dblocal_core::toolchain::ToolId::Composer, "2.11.3", None);
+    let comp_dir = paths.install_dir(localith_core::toolchain::ToolId::Composer, "2.11.3", None);
     std::fs::create_dir_all(&comp_dir).expect("mkdir");
     std::fs::write(comp_dir.join("composer.phar"), b"phar").expect("phar");
-    dblocal_core::toolchain::registry::write_manifest(
+    localith_core::toolchain::registry::write_manifest(
         &comp_dir,
-        dblocal_core::toolchain::ToolId::Composer,
+        localith_core::toolchain::ToolId::Composer,
         "2.11.3",
         None,
         "https://example.test/composer.phar",

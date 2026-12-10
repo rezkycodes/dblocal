@@ -46,7 +46,7 @@ fn sha256_hex(data: &[u8]) -> String {
 fn fake_binary_bytes(version: &str, ok: bool) -> Vec<u8> {
     let code = if ok { 0 } else { 1 };
     format!(
-        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"dblocal {version}\"; exit {code}; fi\nexit 0\n"
+        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo \"localith {version}\"; exit {code}; fi\nexit 0\n"
     )
     .into_bytes()
 }
@@ -68,11 +68,11 @@ fn build_linux_tarball(binary_bytes: &[u8], include_desktop: bool) -> Vec<u8> {
         header.set_size(binary_bytes.len() as u64);
         header.set_mode(0o755);
         header.set_cksum();
-        tar.append_data(&mut header, "dblocal", binary_bytes)
+        tar.append_data(&mut header, "localith", binary_bytes)
             .unwrap();
 
         if include_desktop {
-            let desktop = b"[Desktop Entry]\nName=DBLocal\nExec=/usr/bin/dblocal\nTryExec=/usr/bin/dblocal\nIcon=dblocal\n";
+            let desktop = b"[Desktop Entry]\nName=Localith\nExec=/usr/bin/localith\nTryExec=/usr/bin/localith\nIcon=localith\n";
             let mut h = tar::Header::new_gnu();
             h.set_size(desktop.len() as u64);
             h.set_mode(0o644);
@@ -94,7 +94,7 @@ fn build_linux_tarball(binary_bytes: &[u8], include_desktop: bool) -> Vec<u8> {
             h.set_cksum();
             tar.append_data(
                 &mut h,
-                "share/icons/hicolor/64x64/apps/dblocal.png",
+                "share/icons/hicolor/64x64/apps/localith.png",
                 &png[..],
             )
             .unwrap();
@@ -152,7 +152,7 @@ fn spawn_fake_server(
 fn install_kind_detection_covers_linux_and_windows_paths() {
     // Windows per-user MSI (self-updatable) vs per-machine MSI (refused)
     let per_user = detect_for_os(
-        Path::new("C:\\Users\\alice\\AppData\\Local\\DBLocal\\dblocal.exe"),
+        Path::new("C:\\Users\\alice\\AppData\\Local\\Localith\\localith.exe"),
         Os::Windows,
     );
     assert!(matches!(per_user, InstallKind::WindowsMsi { .. }));
@@ -160,7 +160,7 @@ fn install_kind_detection_covers_linux_and_windows_paths() {
     assert_eq!(per_user.expected_asset_kind(), Some(UpdateAssetKind::Msi));
 
     let per_machine = detect_for_os(
-        Path::new("C:\\Program Files\\DBLocal\\dblocal.exe"),
+        Path::new("C:\\Program Files\\Localith\\localith.exe"),
         Os::Windows,
     );
     assert!(matches!(per_machine, InstallKind::WindowsMsi { .. }));
@@ -174,7 +174,7 @@ fn install_kind_detection_covers_linux_and_windows_paths() {
 
     // Windows portable zip
     let win_zip = detect_for_os(
-        Path::new("C:\\Users\\alice\\Tools\\DBLocal\\dblocal.exe"),
+        Path::new("C:\\Users\\alice\\Tools\\Localith\\localith.exe"),
         Os::Windows,
     );
     assert!(matches!(win_zip, InstallKind::WindowsZip { .. }));
@@ -183,7 +183,7 @@ fn install_kind_detection_covers_linux_and_windows_paths() {
 
     // Windows dev build
     let win_dev = detect_for_os(
-        Path::new("C:\\repo\\target\\debug\\dblocal.exe"),
+        Path::new("C:\\repo\\target\\debug\\localith.exe"),
         Os::Windows,
     );
     assert!(matches!(win_dev, InstallKind::Unknown { .. }));
@@ -191,7 +191,7 @@ fn install_kind_detection_covers_linux_and_windows_paths() {
 
     // macOS deferred
     let mac = detect_for_os(
-        Path::new("/Applications/DBLocal.app/Contents/MacOS/dblocal"),
+        Path::new("/Applications/Localith.app/Contents/MacOS/localith"),
         Os::Macos,
     );
     assert!(matches!(mac, InstallKind::MacApp { .. }));
@@ -200,7 +200,7 @@ fn install_kind_detection_covers_linux_and_windows_paths() {
 
     // Linux dev build under shared CARGO_TARGET_DIR
     let linux_dev = detect_for_os(
-        Path::new("/home/u/.cache/dblocal-target-gui/debug/dblocal"),
+        Path::new("/home/u/.cache/localith-target-gui/debug/localith"),
         Os::Linux,
     );
     assert!(matches!(linux_dev, InstallKind::Unknown { .. }));
@@ -214,25 +214,25 @@ async fn check_selects_asset_matching_install_kind_and_ignores_prereleases() {
             "tag_name": "v0.3.0-rc.1",
             "draft": false,
             "prerelease": true,
-            "html_url": "https://github.com/rezkycodes/dblocal/releases/tag/v0.3.0-rc.1",
+            "html_url": "https://github.com/rezkycodes/localith/releases/tag/v0.3.0-rc.1",
             "body": "rc notes",
             "assets": [
-                {"name": "dblocal-v0.3.0-rc.1-linux-x86_64.tar.gz", "browser_download_url": "https://github.com/rezkycodes/dblocal/releases/download/v0.3.0-rc.1/dblocal-v0.3.0-rc.1-linux-x86_64.tar.gz", "size": 100},
-                {"name": "checksums.txt", "browser_download_url": "https://github.com/rezkycodes/dblocal/releases/download/v0.3.0-rc.1/checksums.txt", "size": 80}
+                {"name": "localith-v0.3.0-rc.1-linux-x86_64.tar.gz", "browser_download_url": "https://github.com/rezkycodes/localith/releases/download/v0.3.0-rc.1/localith-v0.3.0-rc.1-linux-x86_64.tar.gz", "size": 100},
+                {"name": "checksums.txt", "browser_download_url": "https://github.com/rezkycodes/localith/releases/download/v0.3.0-rc.1/checksums.txt", "size": 80}
             ]
         },
         {
             "tag_name": "v0.2.0",
             "draft": false,
             "prerelease": false,
-            "html_url": "https://github.com/rezkycodes/dblocal/releases/tag/v0.2.0",
+            "html_url": "https://github.com/rezkycodes/localith/releases/tag/v0.2.0",
             "body": "stable notes",
             "assets": [
-                {"name": "dblocal-v0.2.0-linux-x86_64.AppImage", "browser_download_url": "https://github.com/rezkycodes/dblocal/releases/download/v0.2.0/dblocal-v0.2.0-linux-x86_64.AppImage", "size": 200},
-                {"name": "dblocal-v0.2.0-linux-x86_64.tar.gz", "browser_download_url": "https://github.com/rezkycodes/dblocal/releases/download/v0.2.0/dblocal-v0.2.0-linux-x86_64.tar.gz", "size": 150},
-                {"name": "dblocal_0.2.0_amd64.deb", "browser_download_url": "https://github.com/rezkycodes/dblocal/releases/download/v0.2.0/dblocal_0.2.0_amd64.deb", "size": 160},
-                {"name": "dblocal-0.2.0-1.x86_64.rpm", "browser_download_url": "https://github.com/rezkycodes/dblocal/releases/download/v0.2.0/dblocal-0.2.0-1.x86_64.rpm", "size": 170},
-                {"name": "checksums.txt", "browser_download_url": "https://github.com/rezkycodes/dblocal/releases/download/v0.2.0/checksums.txt", "size": 80}
+                {"name": "localith-v0.2.0-linux-x86_64.AppImage", "browser_download_url": "https://github.com/rezkycodes/localith/releases/download/v0.2.0/localith-v0.2.0-linux-x86_64.AppImage", "size": 200},
+                {"name": "localith-v0.2.0-linux-x86_64.tar.gz", "browser_download_url": "https://github.com/rezkycodes/localith/releases/download/v0.2.0/localith-v0.2.0-linux-x86_64.tar.gz", "size": 150},
+                {"name": "localith_0.2.0_amd64.deb", "browser_download_url": "https://github.com/rezkycodes/localith/releases/download/v0.2.0/localith_0.2.0_amd64.deb", "size": 160},
+                {"name": "localith-0.2.0-1.x86_64.rpm", "browser_download_url": "https://github.com/rezkycodes/localith/releases/download/v0.2.0/localith-0.2.0-1.x86_64.rpm", "size": 170},
+                {"name": "checksums.txt", "browser_download_url": "https://github.com/rezkycodes/localith/releases/download/v0.2.0/checksums.txt", "size": 80}
             ]
         }
     ])
@@ -241,17 +241,17 @@ async fn check_selects_asset_matching_install_kind_and_ignores_prereleases() {
     let hits = Arc::new(AtomicUsize::new(0));
     let mut routes = HashMap::new();
     routes.insert(
-        "/repos/rezkycodes/dblocal/releases?per_page=20".to_owned(),
+        "/repos/rezkycodes/localith/releases?per_page=20".to_owned(),
         (200, json.into_bytes()),
     );
     let (base, server) = spawn_fake_server(routes, hits);
     let fetcher = ReqwestUpdateFetcher::loopback_for_tests().unwrap();
 
     // PortableTarball -> .tar.gz (NOT AppImage!)
-    let opts = UpdateCheckOptions::for_repo("rezkycodes/dblocal")
+    let opts = UpdateCheckOptions::for_repo("rezkycodes/localith")
         .with_platform(Os::Linux, Arch::X86_64)
         .with_install_kind(InstallKind::PortableTarball {
-            exe_path: "/home/u/.local/bin/dblocal".into(),
+            exe_path: "/home/u/.local/bin/localith".into(),
         })
         .with_api_base_url(&base);
     let res = check(&Version::parse("0.1.3").unwrap(), &fetcher, &opts)
@@ -262,12 +262,12 @@ async fn check_selects_asset_matching_install_kind_and_ignores_prereleases() {
     assert_eq!(avail.asset().kind(), UpdateAssetKind::TarGz);
     assert_eq!(
         avail.release_url(),
-        "https://github.com/rezkycodes/dblocal/releases/tag/v0.2.0"
+        "https://github.com/rezkycodes/localith/releases/tag/v0.2.0"
     );
 
     // AppImage -> .AppImage
     let opts = opts.with_install_kind(InstallKind::AppImage {
-        appimage_path: "/home/u/DBLocal.AppImage".into(),
+        appimage_path: "/home/u/Localith.AppImage".into(),
     });
     let res = check(&Version::parse("0.1.3").unwrap(), &fetcher, &opts)
         .await
@@ -279,7 +279,7 @@ async fn check_selects_asset_matching_install_kind_and_ignores_prereleases() {
 
     // Dpkg -> .deb matching asset name for hint
     let opts = opts.with_install_kind(InstallKind::DistPackage {
-        exe_path: "/usr/bin/dblocal".into(),
+        exe_path: "/usr/bin/localith".into(),
         hint: PackageManagerHint::Dpkg,
     });
     let res = check(&Version::parse("0.1.3").unwrap(), &fetcher, &opts)
@@ -287,11 +287,11 @@ async fn check_selects_asset_matching_install_kind_and_ignores_prereleases() {
         .unwrap();
     let deb = res.available().unwrap();
     assert_eq!(deb.asset().kind(), UpdateAssetKind::Deb);
-    assert_eq!(deb.asset().name(), "dblocal_0.2.0_amd64.deb");
+    assert_eq!(deb.asset().name(), "localith_0.2.0_amd64.deb");
 
     // Rpm -> .rpm matching asset name for hint
     let opts = opts.with_install_kind(InstallKind::DistPackage {
-        exe_path: "/usr/bin/dblocal".into(),
+        exe_path: "/usr/bin/localith".into(),
         hint: PackageManagerHint::Rpm,
     });
     let res = check(&Version::parse("0.1.3").unwrap(), &fetcher, &opts)
@@ -299,7 +299,7 @@ async fn check_selects_asset_matching_install_kind_and_ignores_prereleases() {
         .unwrap();
     let rpm = res.available().unwrap();
     assert_eq!(rpm.asset().kind(), UpdateAssetKind::Rpm);
-    assert_eq!(rpm.asset().name(), "dblocal-0.2.0-1.x86_64.rpm");
+    assert_eq!(rpm.asset().name(), "localith-0.2.0-1.x86_64.rpm");
 
     // Up to date when already on 0.2.0
     let res = check(&Version::parse("0.2.0").unwrap(), &fetcher, &opts)
@@ -345,7 +345,7 @@ fn malicious_tarballs_are_rejected_before_touching_target() {
         h.set_entry_type(tar::EntryType::Symlink);
         h.set_size(0);
         h.set_mode(0o777);
-        tar.append_link(&mut h, "dblocal", "/bin/sh").unwrap();
+        tar.append_link(&mut h, "localith", "/bin/sh").unwrap();
         tar.finish().unwrap();
     }
     let err = extract_linux_tarball(&sym_path, &dir.path().join("out2")).expect_err("symlink");
@@ -362,7 +362,7 @@ fn malicious_tarballs_are_rejected_before_touching_target() {
         h.set_size(data.len() as u64);
         h.set_mode(0o755);
         h.set_cksum();
-        tar.append_data(&mut h, "dblocal", &data[..]).unwrap();
+        tar.append_data(&mut h, "localith", &data[..]).unwrap();
         let mut h2 = tar::Header::new_gnu();
         h2.set_size(4);
         h2.set_mode(0o644);
@@ -388,7 +388,7 @@ fn concurrent_update_lock_rejects_second_holder() {
 async fn disk_space_preflight_blocks_download_when_low() {
     let dir = tempdir().unwrap();
     let asset = ReleaseAsset::new(
-        "dblocal-v0.2.0-linux-x86_64.tar.gz",
+        "localith-v0.2.0-linux-x86_64.tar.gz",
         "http://127.0.0.1:9/asset",
         1024,
         UpdateAssetKind::TarGz,
@@ -435,14 +435,14 @@ async fn verifier_seam_can_reject_manifest_signature() {
     }
 
     let sums_bytes =
-        format!("{}  dblocal-v0.2.0-linux-x86_64.tar.gz\n", "a".repeat(64)).into_bytes();
+        format!("{}  localith-v0.2.0-linux-x86_64.tar.gz\n", "a".repeat(64)).into_bytes();
     let hits = Arc::new(AtomicUsize::new(0));
     let mut routes = HashMap::new();
     routes.insert("/checksums.txt".to_owned(), (200, sums_bytes.clone()));
     let (base, server) = spawn_fake_server(routes, hits);
 
     let asset = ReleaseAsset::new(
-        "dblocal-v0.2.0-linux-x86_64.tar.gz",
+        "localith-v0.2.0-linux-x86_64.tar.gz",
         format!("{base}/asset"),
         100,
         UpdateAssetKind::TarGz,
@@ -516,16 +516,16 @@ fn sign_ed25519_for_test(payload: &[u8]) -> (Arc<dyn ReleaseVerifier>, Vec<u8>) 
 #[test]
 fn end_to_end_service_tarball_update_with_progress_desktop_icons_and_cache() {
     let tmp = tempdir().unwrap();
-    let home = tmp.path().join("dblocal-home");
+    let home = tmp.path().join("localith-home");
     let bin_dir = tmp.path().join("prefix/bin");
     let data_home = tmp.path().join("prefix/share");
-    let exe_path = bin_dir.join("dblocal");
+    let exe_path = bin_dir.join("localith");
     write_fake_exe(&exe_path, "0.1.3", true);
 
     let new_bin = fake_binary_bytes("0.2.0", true);
     let tarball = build_linux_tarball(&new_bin, true);
     let tarball_hash = sha256_hex(&tarball);
-    let asset_name = "dblocal-v0.2.0-linux-x86_64.tar.gz";
+    let asset_name = "localith-v0.2.0-linux-x86_64.tar.gz";
     let checksums = format!("{tarball_hash}  {asset_name}\n").into_bytes();
     let (verifier, sig) = sign_ed25519_for_test(&checksums);
 
@@ -544,7 +544,7 @@ fn end_to_end_service_tarball_update_with_progress_desktop_icons_and_cache() {
             "tag_name": "v0.2.0",
             "draft": false,
             "prerelease": false,
-            "html_url": "https://github.com/rezkycodes/dblocal/releases/tag/v0.2.0",
+            "html_url": "https://github.com/rezkycodes/localith/releases/tag/v0.2.0",
             "body": "Release 0.2.0",
             "assets": [
                 {"name": asset_name, "browser_download_url": format!("{base_url}/{asset_name}"), "size": tarball.len()},
@@ -557,7 +557,7 @@ fn end_to_end_service_tarball_update_with_progress_desktop_icons_and_cache() {
 
         let mut routes = HashMap::new();
         routes.insert(
-            "/repos/rezkycodes/dblocal/releases?per_page=20".to_owned(),
+            "/repos/rezkycodes/localith/releases?per_page=20".to_owned(),
             (200, releases),
         );
         routes.insert(format!("/{asset_name}"), (200, tarball));
@@ -677,23 +677,23 @@ fn end_to_end_service_tarball_update_with_progress_desktop_icons_and_cache() {
         String::from_utf8_lossy(&out.stdout).contains("0.2.0"),
         "expected 0.2.0"
     );
-    assert!(bin_dir.join("dblocal.old").is_file());
+    assert!(bin_dir.join("localith.old").is_file());
 
     // Verify desktop file was rewritten with absolute binary path and icons were installed.
     let desktop =
-        std::fs::read_to_string(data_home.join("applications/dev.dblocal.DBLocal.desktop"))
+        std::fs::read_to_string(data_home.join("applications/dev.localith.Localith.desktop"))
             .unwrap();
     let canonical_exe = std::fs::canonicalize(&exe_path).unwrap();
     assert!(desktop.contains(&format!("Exec={}", canonical_exe.display())));
     assert!(desktop.contains(&format!("TryExec={}", canonical_exe.display())));
     assert!(
         data_home
-            .join("icons/hicolor/scalable/apps/dblocal.svg")
+            .join("icons/hicolor/scalable/apps/localith.svg")
             .is_file()
     );
     assert!(
         data_home
-            .join("icons/hicolor/64x64/apps/dblocal.png")
+            .join("icons/hicolor/64x64/apps/localith.png")
             .is_file()
     );
 
@@ -704,11 +704,11 @@ fn end_to_end_service_tarball_update_with_progress_desktop_icons_and_cache() {
 #[test]
 fn end_to_end_cancellation_during_download_cleans_up() {
     let tmp = tempdir().unwrap();
-    let home = tmp.path().join("dblocal-home");
-    let exe_path = tmp.path().join("bin/dblocal");
+    let home = tmp.path().join("localith-home");
+    let exe_path = tmp.path().join("bin/localith");
     write_fake_exe(&exe_path, "0.1.3", true);
 
-    let asset_name = "dblocal-v0.2.0-linux-x86_64.tar.gz";
+    let asset_name = "localith-v0.2.0-linux-x86_64.tar.gz";
     let checksums = format!("{}  {asset_name}\n", "a".repeat(64)).into_bytes();
 
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -725,7 +725,7 @@ fn end_to_end_cancellation_during_download_cleans_up() {
             "tag_name": "v0.2.0",
             "draft": false,
             "prerelease": false,
-            "html_url": "https://github.com/rezkycodes/dblocal/releases/tag/v0.2.0",
+            "html_url": "https://github.com/rezkycodes/localith/releases/tag/v0.2.0",
             "body": "notes",
             "assets": [
                 {"name": asset_name, "browser_download_url": format!("{base}/{asset_name}"), "size": 10000},
@@ -845,7 +845,7 @@ fn background_check_is_quiet_when_offline_or_rate_limited() {
     let hits = Arc::new(AtomicUsize::new(0));
     let mut routes = HashMap::new();
     routes.insert(
-        "/repos/rezkycodes/dblocal/releases?per_page=20".to_owned(),
+        "/repos/rezkycodes/localith/releases?per_page=20".to_owned(),
         (429, b"API rate limit exceeded".to_vec()),
     );
     let server = SyncServer::start(routes, hits);
@@ -856,7 +856,7 @@ fn background_check_is_quiet_when_offline_or_rate_limited() {
         arch: Some(Arch::X86_64),
         current_version: Some(Version::parse("0.1.3").unwrap()),
         install_kind: Some(InstallKind::PortableTarball {
-            exe_path: tmp.path().join("dblocal"),
+            exe_path: tmp.path().join("localith"),
         }),
         update_fetcher: Some(Arc::new(
             ReqwestUpdateFetcher::loopback_for_tests().unwrap(),
@@ -867,7 +867,7 @@ fn background_check_is_quiet_when_offline_or_rate_limited() {
     let svc = LocalService::new(DblPaths::with_root(tmp.path().join("home")), options).unwrap();
     // Rate limited -> quiet Ok(None) for background check!
     assert!(svc.check_update_if_due().unwrap().is_none());
-    // Manual check still surfaces DBL-8003!
+    // Manual check still surfaces LTH-8003!
     let err = svc
         .check_update()
         .expect_err("manual check reports rate limit");
@@ -879,13 +879,13 @@ fn background_check_is_quiet_when_offline_or_rate_limited() {
 fn end_to_end_appimage_atomic_replace_and_rollback_on_bad_binary() {
     let tmp = tempdir().unwrap();
     let home = tmp.path().join("home");
-    let appimage = tmp.path().join("DBLocal.AppImage");
+    let appimage = tmp.path().join("Localith.AppImage");
     write_fake_exe(&appimage, "0.1.3", true);
 
     // 1. Good AppImage update replaces atomically and keeps .old
     let good_bytes = fake_binary_bytes("0.2.0", true);
     let good_hash = sha256_hex(&good_bytes);
-    let asset_name = "dblocal-v0.2.0-linux-x86_64.AppImage";
+    let asset_name = "localith-v0.2.0-linux-x86_64.AppImage";
     let checksums = format!("{good_hash}  {asset_name}\n").into_bytes();
     let (verifier, sig) = sign_ed25519_for_test(&checksums);
 
@@ -904,7 +904,7 @@ fn end_to_end_appimage_atomic_replace_and_rollback_on_bad_binary() {
             "tag_name": "v0.2.0",
             "draft": false,
             "prerelease": false,
-            "html_url": "https://github.com/rezkycodes/dblocal/releases/tag/v0.2.0",
+            "html_url": "https://github.com/rezkycodes/localith/releases/tag/v0.2.0",
             "body": "AppImage 0.2.0",
             "assets": [
                 {"name": asset_name, "browser_download_url": format!("{base}/{asset_name}"), "size": good_bytes.len()},
@@ -917,7 +917,7 @@ fn end_to_end_appimage_atomic_replace_and_rollback_on_bad_binary() {
 
         let mut routes = HashMap::new();
         routes.insert(
-            "/repos/rezkycodes/dblocal/releases?per_page=20".to_owned(),
+            "/repos/rezkycodes/localith/releases?per_page=20".to_owned(),
             (200, releases),
         );
         routes.insert(format!("/{asset_name}"), (200, good_bytes));
@@ -984,7 +984,7 @@ fn end_to_end_appimage_atomic_replace_and_rollback_on_bad_binary() {
         .output()
         .unwrap();
     assert!(String::from_utf8_lossy(&out.stdout).contains("0.2.0"));
-    assert!(tmp.path().join("DBLocal.AppImage.old").is_file());
+    assert!(tmp.path().join("Localith.AppImage.old").is_file());
 
     // 2. Bad tarball binary fails pre-swap smoke check and leaves target untouched!
     let bad_tarball_path = tmp.path().join("bad.tar.gz");
@@ -994,7 +994,7 @@ fn end_to_end_appimage_atomic_replace_and_rollback_on_bad_binary() {
         Version::parse("0.3.0").unwrap(),
         bad_tarball_path,
         tmp.path().to_path_buf(),
-        "dblocal-v0.3.0-linux-x86_64.tar.gz".to_owned(),
+        "localith-v0.3.0-linux-x86_64.tar.gz".to_owned(),
         UpdateAssetKind::TarGz,
     );
     let err = apply_staged_update(
@@ -1021,12 +1021,12 @@ fn windows_zip_extraction_accepts_valid_and_rejects_unexpected_or_traversal() {
     use std::io::Write as _;
     let dir = tempdir().unwrap();
 
-    // Valid zip containing only dblocal.exe
+    // Valid zip containing only localith.exe
     let good_zip = dir.path().join("good.zip");
     {
         let f = std::fs::File::create(&good_zip).unwrap();
         let mut zw = zip::ZipWriter::new(f);
-        zw.start_file("dblocal.exe", zip::write::SimpleFileOptions::default())
+        zw.start_file("localith.exe", zip::write::SimpleFileOptions::default())
             .unwrap();
         zw.write_all(b"MZ-fake-exe").unwrap();
         zw.finish().unwrap();
@@ -1039,7 +1039,7 @@ fn windows_zip_extraction_accepts_valid_and_rejects_unexpected_or_traversal() {
     {
         let f = std::fs::File::create(&extra_zip).unwrap();
         let mut zw = zip::ZipWriter::new(f);
-        zw.start_file("dblocal.exe", zip::write::SimpleFileOptions::default())
+        zw.start_file("localith.exe", zip::write::SimpleFileOptions::default())
             .unwrap();
         zw.write_all(b"MZ").unwrap();
         zw.start_file("evil.dll", zip::write::SimpleFileOptions::default())
@@ -1072,22 +1072,22 @@ fn advisory_lock_ignores_empty_or_garbled_lockfile_and_releases_on_drop() {
 #[test]
 fn windows_msi_helper_runs_from_staging_copy_not_install_target_and_cleans_up_later() {
     let tmp = tempdir().unwrap();
-    let install_dir = tmp.path().join("AppData").join("Local").join("DBLocal");
+    let install_dir = tmp.path().join("AppData").join("Local").join("Localith");
     std::fs::create_dir_all(&install_dir).unwrap();
-    let target_exe = install_dir.join("dblocal.exe");
+    let target_exe = install_dir.join("localith.exe");
     std::fs::write(&target_exe, b"MZ-installed-exe").unwrap();
 
     let staging_root = tmp.path().join("update");
     let run_dir = staging_root.join("run-123-abcdef");
     std::fs::create_dir_all(&run_dir).unwrap();
-    let msi_file = run_dir.join("dblocal-update.bin");
+    let msi_file = run_dir.join("localith-update.bin");
     std::fs::write(&msi_file, b"MSI-BYTES").unwrap();
 
     let staged = StagedUpdate::new_for_test_any(
         Version::parse("0.2.0").unwrap(),
         msi_file.clone(),
         run_dir.clone(),
-        "dblocal-0.2.0-windows-x86_64.msi".to_owned(),
+        "localith-0.2.0-windows-x86_64.msi".to_owned(),
         UpdateAssetKind::Msi,
     );
     let action = apply_staged_update(
@@ -1143,7 +1143,7 @@ fn windows_msi_helper_runs_from_staging_copy_not_install_target_and_cleans_up_la
 fn windows_helper_handles_timeout_3010_and_failure_relaunch_with_persisted_error() {
     use std::sync::atomic::AtomicBool;
     let tmp = tempdir().unwrap();
-    let target = tmp.path().join("dblocal.exe");
+    let target = tmp.path().join("localith.exe");
     std::fs::write(&target, b"MZ-old").unwrap();
     let msi = tmp.path().join("update.msi");
     std::fs::write(&msi, b"MSI").unwrap();
@@ -1221,7 +1221,7 @@ fn windows_helper_handles_timeout_3010_and_failure_relaunch_with_persisted_error
 fn linux_tarball_desktop_sync_is_non_fatal_and_respects_ownership() {
     let tmp = tempdir().unwrap();
     let bin_dir = tmp.path().join("bin");
-    let exe_path = bin_dir.join("dblocal");
+    let exe_path = bin_dir.join("localith");
     write_fake_exe(&exe_path, "0.1.3", true);
 
     let tarball_path = tmp.path().join("update.tar.gz");
@@ -1234,7 +1234,7 @@ fn linux_tarball_desktop_sync_is_non_fatal_and_respects_ownership() {
         Version::parse("0.2.0").unwrap(),
         tarball_path,
         tmp.path().to_path_buf(),
-        "dblocal-v0.2.0-linux-x86_64.tar.gz".to_owned(),
+        "localith-v0.2.0-linux-x86_64.tar.gz".to_owned(),
         UpdateAssetKind::TarGz,
     );
 
@@ -1242,8 +1242,8 @@ fn linux_tarball_desktop_sync_is_non_fatal_and_respects_ownership() {
     let data_home_other = tmp.path().join("share-other");
     let apps_other = data_home_other.join("applications");
     std::fs::create_dir_all(&apps_other).unwrap();
-    let existing_desktop = apps_other.join("dev.dblocal.DBLocal.desktop");
-    let original_desktop = "[Desktop Entry]\nName=DBLocal\nExec=/some/other/dblocal\n";
+    let existing_desktop = apps_other.join("dev.localith.Localith.desktop");
+    let original_desktop = "[Desktop Entry]\nName=Localith\nExec=/some/other/localith\n";
     std::fs::write(&existing_desktop, original_desktop).unwrap();
 
     apply_staged_update(
@@ -1293,7 +1293,7 @@ fn ed25519_verifier_verifies_exact_openssl_release_yml_signature_and_fails_close
     let sums_file = tmp.path().join("checksums.txt");
     let sig_file = tmp.path().join("checksums.txt.sig");
 
-    let checksums_body = format!("{}  dblocal-v0.2.0-linux-x86_64.tar.gz\n", "a".repeat(64));
+    let checksums_body = format!("{}  localith-v0.2.0-linux-x86_64.tar.gz\n", "a".repeat(64));
     std::fs::write(&sums_file, &checksums_body).unwrap();
 
     // Exact OpenSSL commands used by generate-key.sh and release.yml:
@@ -1363,7 +1363,7 @@ fn ed25519_verifier_verifies_exact_openssl_release_yml_signature_and_fails_close
     tampered_sig[0] ^= 0xff;
     let err = verifier
         .verify_manifest(
-            format!("{}  dblocal-v0.2.0-linux-x86_64.tar.gz\n", "a".repeat(64)).as_bytes(),
+            format!("{}  localith-v0.2.0-linux-x86_64.tar.gz\n", "a".repeat(64)).as_bytes(),
             Some(&tampered_sig),
         )
         .expect_err("tampered sig");
@@ -1388,12 +1388,12 @@ fn ed25519_verifier_verifies_exact_openssl_release_yml_signature_and_fails_close
 fn windows_zip_swap_rollback_restores_original_bytes_on_smoke_failure() {
     use std::sync::atomic::AtomicBool;
     let tmp = tempdir().unwrap();
-    let target = tmp.path().join("dblocal.exe");
-    let staged = tmp.path().join("run-42-abcd/extracted/dblocal.exe");
+    let target = tmp.path().join("localith.exe");
+    let staged = tmp.path().join("run-42-abcd/extracted/localith.exe");
     std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
 
-    let original_bytes = b"#!/bin/sh\n# original-0.1.3-marker\necho 'dblocal 0.1.3'\n";
-    let broken_bytes = b"#!/bin/sh\n# broken-0.9.9-marker\necho 'dblocal 0.9.9'\n";
+    let original_bytes = b"#!/bin/sh\n# original-0.1.3-marker\necho 'localith 0.1.3'\n";
+    let broken_bytes = b"#!/bin/sh\n# broken-0.9.9-marker\necho 'localith 0.9.9'\n";
     std::fs::write(&target, original_bytes).unwrap();
     std::fs::write(&staged, broken_bytes).unwrap();
     {
@@ -1438,7 +1438,7 @@ fn windows_zip_swap_rollback_restores_original_bytes_on_smoke_failure() {
         restored, original_bytes,
         "rollback must restore exact original bytes, not the broken staged binary"
     );
-    let backup = target.with_file_name("dblocal.exe.old");
+    let backup = target.with_file_name("localith.exe.old");
     assert_eq!(
         std::fs::read(&backup).unwrap(),
         original_bytes,
@@ -1504,9 +1504,9 @@ fn startup_cleanup_protects_pending_and_locked_staging_and_reclaims_completed_or
     let helper_run = staging.join("run-300-helper");
     std::fs::create_dir_all(&helper_run).unwrap();
     mark_staging_pending(&helper_run);
-    let msi = helper_run.join("dblocal-update.bin");
+    let msi = helper_run.join("localith-update.bin");
     std::fs::write(&msi, b"MSI").unwrap();
-    let target = tmp.path().join("dblocal.exe");
+    let target = tmp.path().join("localith.exe");
     std::fs::write(&target, b"MZ").unwrap();
     let lock_blocked_during_helper = AtomicBool::new(false);
     let staging_for_closure = staging.clone();
@@ -1599,14 +1599,14 @@ async fn check_rejects_mismatched_or_versionless_asset_names_including_msi() {
     };
 
     let current = Version::parse("0.1.3").unwrap();
-    let win_msi_opts = UpdateCheckOptions::for_repo("rezkycodes/dblocal")
+    let win_msi_opts = UpdateCheckOptions::for_repo("rezkycodes/localith")
         .with_platform(Os::Windows, Arch::X86_64)
         .with_install_kind(InstallKind::WindowsMsi {
-            exe_path: PathBuf::from(r"C:\Users\u\AppData\Local\DBLocal\dblocal.exe"),
+            exe_path: PathBuf::from(r"C:\Users\u\AppData\Local\Localith\localith.exe"),
         });
 
     // 1. Older MSI re-uploaded under newer tag v0.2.0 -> refused.
-    let fetcher = StaticFetcher(make_json("v0.2.0", "dblocal-0.1.2-windows-x86_64.msi"));
+    let fetcher = StaticFetcher(make_json("v0.2.0", "localith-0.1.2-windows-x86_64.msi"));
     let res = check(&current, &fetcher, &win_msi_opts).await.unwrap();
     assert!(
         matches!(res, UpdateCheck::UpToDate { .. }),
@@ -1614,7 +1614,7 @@ async fn check_rejects_mismatched_or_versionless_asset_names_including_msi() {
     );
 
     // 2. Versionless MSI under tag v0.2.0 -> refused.
-    let fetcher = StaticFetcher(make_json("v0.2.0", "dblocal-windows-x86_64.msi"));
+    let fetcher = StaticFetcher(make_json("v0.2.0", "localith-windows-x86_64.msi"));
     let res = check(&current, &fetcher, &win_msi_opts).await.unwrap();
     assert!(
         matches!(res, UpdateCheck::UpToDate { .. }),
@@ -1622,14 +1622,14 @@ async fn check_rejects_mismatched_or_versionless_asset_names_including_msi() {
     );
 
     // 3. Prerelease tarball under stable tag v0.2.0 -> refused.
-    let linux_opts = UpdateCheckOptions::for_repo("rezkycodes/dblocal")
+    let linux_opts = UpdateCheckOptions::for_repo("rezkycodes/localith")
         .with_platform(Os::Linux, Arch::X86_64)
         .with_install_kind(InstallKind::PortableTarball {
-            exe_path: PathBuf::from("/home/u/.local/bin/dblocal"),
+            exe_path: PathBuf::from("/home/u/.local/bin/localith"),
         });
     let fetcher = StaticFetcher(make_json(
         "v0.2.0",
-        "dblocal-0.2.0-rc.1-linux-x86_64.tar.gz",
+        "localith-0.2.0-rc.1-linux-x86_64.tar.gz",
     ));
     let res = check(&current, &fetcher, &linux_opts).await.unwrap();
     assert!(
@@ -1638,12 +1638,12 @@ async fn check_rejects_mismatched_or_versionless_asset_names_including_msi() {
     );
 
     // 4. Matching versioned MSI -> accepted.
-    let fetcher = StaticFetcher(make_json("v0.2.0", "dblocal-0.2.0-windows-x86_64.msi"));
+    let fetcher = StaticFetcher(make_json("v0.2.0", "localith-0.2.0-windows-x86_64.msi"));
     let res = check(&current, &fetcher, &win_msi_opts).await.unwrap();
     match res {
         UpdateCheck::Available(u) => {
             assert_eq!(u.version().to_string(), "0.2.0");
-            assert_eq!(u.asset().name(), "dblocal-0.2.0-windows-x86_64.msi");
+            assert_eq!(u.asset().name(), "localith-0.2.0-windows-x86_64.msi");
         }
         other => panic!("expected Available for matching MSI, got {other:?}"),
     }
@@ -1725,7 +1725,7 @@ fn generate_key_script_backup_guards_and_fake_gh_upload() {
     // 4. Succeeds with --no-backup using fake gh; never prints private key.
     let out = std::process::Command::new("bash")
         .arg(&script)
-        .args(["--no-backup", "--repo", "example/dblocal"])
+        .args(["--no-backup", "--repo", "example/localith"])
         .env("PATH", &path_env)
         .output()
         .unwrap();
@@ -1750,7 +1750,7 @@ fn generate_key_script_backup_guards_and_fake_gh_upload() {
     let uploaded = std::fs::read_to_string(&captured_key).unwrap();
     assert!(uploaded.contains("BEGIN PRIVATE KEY"));
     let gh_args = std::fs::read_to_string(&captured_args).unwrap();
-    assert!(gh_args.contains("secret set RELEASE_SIGNING_KEY --repo example/dblocal"));
+    assert!(gh_args.contains("secret set RELEASE_SIGNING_KEY --repo example/localith"));
 
     // 5. Succeeds with --backup <outside-temp-file> driven through a PTY so OpenSSL
     // prompts interactively (never via env var or CLI arg).
@@ -1763,7 +1763,7 @@ def set_ctty():
     os.setsid()
     fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
 proc = subprocess.Popen(
-    ["bash", script, "--backup", backup_path, "--repo", "example/dblocal"],
+    ["bash", script, "--backup", backup_path, "--repo", "example/localith"],
     stdin=slave, stdout=slave, stderr=slave, close_fds=True, preexec_fn=set_ctty,
 )
 os.close(slave)

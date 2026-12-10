@@ -99,7 +99,7 @@ impl Ops {
     /// A guard held by a **real** operation refuses at once: that is a genuine
     /// busy instance. A guard held by **startup reconciliation** is waited on,
     /// bounded, because a user command issued within milliseconds of process start
-    /// (a one-shot `dblocal stop`, a tray click right after launch) did nothing
+    /// (a one-shot `localith stop`, a tray click right after launch) did nothing
     /// wrong and the reconciliation pass is short. If reconciliation does not
     /// release within [`RECONCILE_LOCK_WAIT_MS`], the call is refused as busy just
     /// like any other.

@@ -4,7 +4,7 @@
 //! uniform: ~1,400 `archive` objects have no `sha256` (release candidates,
 //! enterprise `ppc64le`/`rhel10` builds, pre-3.x `linux_x86_64` bundles, ...).
 //! A parse of the whole document must survive those entries, while the few
-//! entries DBLocal actually ships must still be validated strictly.
+//! entries Localith actually ships must still be validated strictly.
 //!
 //! The offline tests use `tests/fixtures/mongodb-full-sparse.json`, a trimmed
 //! document with the live shapes. One `#[ignore]`d test checks the real file.

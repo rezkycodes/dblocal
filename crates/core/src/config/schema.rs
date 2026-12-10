@@ -6,7 +6,7 @@
 //! (`tests/config_engine_e2e.rs`), so a catalog bump that changes a default
 //! fails the e2e instead of silently showing a stale number.
 //!
-//! Only the keys below are editable. Everything DBLocal manages itself — the
+//! Only the keys below are editable. Everything Localith manages itself — the
 //! port, the socket paths, the log and pid paths, `requirepass`, `datadir`,
 //! `basedir`, `bind`, `dir`, `listen_addresses`, `unix_socket_directories` — is
 //! refused here: the port goes through [`change_port`](crate::service::DblService::change_port)
@@ -48,7 +48,7 @@ pub const DEFAULTS_PROVENANCE: &[(&str, &str, &str)] = &[
     (
         "mongodb",
         "8.0.38",
-        "command-line-configured server; DBLocal manages no mongod settings yet",
+        "command-line-configured server; Localith manages no mongod settings yet",
     ),
 ];
 
@@ -362,7 +362,7 @@ pub fn settings_for(engine: EngineKey) -> &'static [SettingSpec] {
         EngineKey::Valkey | EngineKey::Redis => VALKEY_SETTINGS,
         EngineKey::Rustfs => &[],
         // MongoDB is configured by mongod command-line flags, not a managed
-        // config file DBLocal edits yet (out of scope for this release).
+        // config file Localith edits yet (out of scope for this release).
         EngineKey::Mongodb => &[],
     }
 }
@@ -385,7 +385,7 @@ pub fn spec_for(engine: EngineKey, key: &str) -> Option<&'static SettingSpec> {
     settings_for(engine).iter().find(|spec| spec.key == key)
 }
 
-/// True when a key is DBLocal-managed and must go through its own command.
+/// True when a key is Localith-managed and must go through its own command.
 pub fn is_managed_key(key: &str) -> bool {
     const MANAGED: &[&str] = &[
         "port",

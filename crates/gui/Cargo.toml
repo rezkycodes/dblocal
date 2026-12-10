@@ -1,5 +1,5 @@
 [package]
-name = "dblocal-gui"
+name = "localith-gui"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,10 +7,10 @@ license.workspace = true
 
 [features]
 default = []
-demo = ["dblocal-core/mock"]
+demo = ["localith-core/mock"]
 
 [dependencies]
-dblocal-core = { workspace = true }
+localith-core = { workspace = true }
 gpui-kit = { workspace = true }
 flume = { version = "0.11", default-features = false, features = ["async"] }
 tracing = { workspace = true }
@@ -29,7 +29,7 @@ tray-icon = { workspace = true }
 wgpu = { version = "30.0.1", default-features = true }
 
 [dev-dependencies]
-dblocal-core = { workspace = true, features = ["mock"] }
+localith-core = { workspace = true, features = ["mock"] }
 gpui-kit = { workspace = true, features = ["test-support"] }
 image = "0.25"
 # The guard tests poke the local channel directly (a bad peer, a silent peer)

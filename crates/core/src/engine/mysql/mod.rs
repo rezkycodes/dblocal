@@ -24,7 +24,7 @@ use crate::service::UriFormat;
 /// MySQL listens on loopback only.
 pub const BIND: &str = "127.0.0.1";
 /// Name of the one-shot init SQL file used to bootstrap credentials.
-const INIT_FILE_NAME: &str = "dblocal-init.sql";
+const INIT_FILE_NAME: &str = "localith-init.sql";
 
 /// MySQL adapter.
 #[derive(Debug, Clone, Copy, Default)]

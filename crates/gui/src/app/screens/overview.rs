@@ -4,8 +4,8 @@
 //! plaintext is fetched from the service only while the user has it revealed
 //! and is dropped again on hide and on tab close.
 
-use dblocal_core::model::{AuthMode, InstanceStatus};
-use dblocal_core::strings;
+use localith_core::model::{AuthMode, InstanceStatus};
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -26,7 +26,7 @@ use crate::app::design;
 impl Workspace {
     pub(crate) fn render_overview(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme().clone();
@@ -73,7 +73,7 @@ impl Workspace {
 
     fn render_overview_diagnosis(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -133,7 +133,7 @@ impl Workspace {
     /// (`F-CFG-01` AC3): shown where the failure is, not only in the Config tab.
     fn render_restore_banner(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -192,7 +192,7 @@ impl Workspace {
     /// The Connection card: masked URI, reveal, copy actions, the `.env` block.
     fn render_connection(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -316,7 +316,7 @@ impl Workspace {
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.copy_uri(
                                     id_copy.clone(),
-                                    dblocal_core::service::UriFormat::Uri,
+                                    localith_core::service::UriFormat::Uri,
                                     window,
                                     cx,
                                 );
@@ -330,7 +330,7 @@ impl Workspace {
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.copy_uri(
                                     id_env.clone(),
-                                    dblocal_core::service::UriFormat::DotEnv,
+                                    localith_core::service::UriFormat::DotEnv,
                                     window,
                                     cx,
                                 );
@@ -341,12 +341,12 @@ impl Workspace {
                     // distinct from the header menu's. RustFS is an S3 server
                     // and has no SQL/Redis client here.
                     .when(
-                        view.engine != dblocal_core::model::EngineKey::Rustfs,
+                        view.engine != localith_core::model::EngineKey::Rustfs,
                         |this| this.child(self.render_open_in(view, "connection", theme, cx)),
                     ),
             )
             .when_some(
-                (view.engine == dblocal_core::model::EngineKey::Rustfs)
+                (view.engine == localith_core::model::EngineKey::Rustfs)
                     .then_some(view.extra_port)
                     .flatten(),
                 |this, console_port| {
@@ -410,7 +410,7 @@ impl Workspace {
     /// how big" before the reader reaches any card.
     fn render_stat_strip(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
     ) -> impl IntoElement {
         let status_colour = crate::app::components::status_colour(view.status, theme);
@@ -483,7 +483,7 @@ impl Workspace {
     /// The Detail group: engine, superuser, port, data dir and data size.
     fn render_detail(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
     ) -> impl IntoElement {
         let arch = std::env::consts::ARCH;
@@ -552,7 +552,7 @@ impl Workspace {
     /// the autostart switch (`set_autostart`).
     fn render_process(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -627,7 +627,7 @@ impl Workspace {
     /// The last few log lines, with a link into the Logs tab.
     fn render_recent_logs(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -684,7 +684,7 @@ impl Workspace {
     /// The engine PID, when the view carries one. The frozen read model does
     /// not expose a PID, so this is `None` in the product build and the card
     /// prints the prototype's `—`.
-    fn pid_for(&self, _view: &dblocal_core::service::InstanceView) -> Option<u32> {
+    fn pid_for(&self, _view: &localith_core::service::InstanceView) -> Option<u32> {
         None
     }
 }

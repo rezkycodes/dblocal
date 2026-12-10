@@ -107,7 +107,7 @@ fn store_status_is_reported_without_panicking() {
 #[test]
 fn get_returns_a_secret_that_redacts() {
     let backend = ok_backend();
-    let secret = backend.get(&reference("dblocal:get-ok")).expect("get");
+    let secret = backend.get(&reference("localith:get-ok")).expect("get");
     assert_eq!(secret.expose(), "value-from-keychain");
     assert_eq!(format!("{secret:?}"), "SecretString(***)");
     assert_eq!(format!("{secret}"), "***");
@@ -116,7 +116,7 @@ fn get_returns_a_secret_that_redacts() {
 #[test]
 fn set_and_delete_report_success() {
     let backend = ok_backend();
-    let ref_ = reference("dblocal:ok");
+    let ref_ = reference("localith:ok");
     backend
         .set(&ref_, &SecretString::from("pass-through-value"))
         .expect("set");
@@ -153,7 +153,7 @@ fn operations_map_no_entry_to_not_found() {
         Err(|| keyring::Error::NoEntry),
         Err(|| keyring::Error::NoEntry),
     );
-    let ref_ = reference("dblocal:missing");
+    let ref_ = reference("localith:missing");
     assert_eq!(
         backend.get(&ref_).expect_err("get").code(),
         crate::error::CODE_NOT_FOUND
@@ -178,7 +178,7 @@ fn operations_map_an_unusable_store_to_unsupported() {
         Err(|| keyring::Error::PlatformFailure("bus down".into())),
         Err(|| keyring::Error::NoStorageAccess("locked".into())),
     );
-    let ref_ = reference("dblocal:unusable");
+    let ref_ = reference("localith:unusable");
     assert_eq!(
         backend.get(&ref_).expect_err("get").code(),
         crate::error::CODE_UNSUPPORTED
@@ -198,17 +198,17 @@ fn operations_map_an_unusable_store_to_unsupported() {
 
 #[test]
 fn no_entry_maps_to_not_found() {
-    let ref_ = reference("dblocal:missing");
+    let ref_ = reference("localith:missing");
     let err = classify(keyring::Error::NoEntry, &ref_);
     assert_eq!(err.code(), crate::error::CODE_NOT_FOUND);
     // The key reference is metadata, not a secret. The user-facing message must
     // still never carry it.
-    assert!(!err.user_message().contains("dblocal:missing"));
+    assert!(!err.user_message().contains("localith:missing"));
 }
 
 #[test]
 fn absent_store_maps_to_unsupported() {
-    let ref_ = reference("dblocal:absent-store");
+    let ref_ = reference("localith:absent-store");
     for upstream in [
         keyring::Error::NoDefaultStore,
         keyring::Error::NoStorageAccess("locked".into()),
@@ -225,7 +225,7 @@ fn absent_store_maps_to_unsupported() {
 
 #[test]
 fn malformed_store_data_maps_to_secret_error() {
-    let ref_ = reference("dblocal:malformed");
+    let ref_ = reference("localith:malformed");
     for upstream in [
         keyring::Error::BadEncoding(vec![0xff]),
         keyring::Error::BadStoreFormat("junk".to_owned()),
@@ -250,7 +250,7 @@ fn malformed_store_data_maps_to_secret_error() {
 
 #[test]
 fn classification_never_leaks_upstream_text() {
-    let ref_ = reference("dblocal:redaction");
+    let ref_ = reference("localith:redaction");
     let err = classify(keyring::Error::PlatformFailure("bus down".into()), &ref_);
     let text = format!("{err:?} {err} {}", err.diagnostic());
     assert!(!text.contains("bus down"));
@@ -263,7 +263,7 @@ fn entry_for_validates_keys() {
 
     // Built when a store exists, Unsupported on a bare host. Neither path may
     // panic or carry secret material.
-    match entry_for(&reference("dblocal:entry-for")) {
+    match entry_for(&reference("localith:entry-for")) {
         Ok(_) => {}
         Err(err) => assert_eq!(err.code(), crate::error::CODE_UNSUPPORTED),
     }
@@ -273,7 +273,7 @@ fn entry_for_validates_keys() {
 /// and may block on a desktop unlock prompt:
 ///
 /// ```sh
-/// cargo test -p dblocal-core --lib secrets::keyring -- --ignored
+/// cargo test -p localith-core --lib secrets::keyring -- --ignored
 /// ```
 #[test]
 #[ignore = "e2e: needs a live OS keychain (Secret Service / Keychain / Credential Manager)"]
@@ -284,7 +284,7 @@ fn real_keychain_round_trip() {
         return;
     }
 
-    let ref_ = reference(&format!("dblocal:smoke-{}", std::process::id()));
+    let ref_ = reference(&format!("localith:smoke-{}", std::process::id()));
     let secret = SecretString::from("keychain-smoke-value");
     backend.set(&ref_, &secret).expect("set");
     assert_eq!(backend.get(&ref_).expect("get").expose(), secret.expose());

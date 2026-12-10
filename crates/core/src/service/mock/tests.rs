@@ -178,7 +178,7 @@ async fn stopping_a_stopped_instance_is_an_invalid_transition() {
         InstanceStatus::Stopped,
     );
     let err = service.stop_instance(&id).expect_err("cannot stop");
-    assert_eq!(err.code(), "DBL-1004");
+    assert_eq!(err.code(), "LTH-1004");
 }
 
 #[tokio::test]
@@ -193,7 +193,7 @@ async fn port_in_use_failure_surfaces_a_code_and_diagnosis() {
     let err = drain_until_finished(&mut rx)
         .await
         .expect_err("must fail with port in use");
-    assert_eq!(err.code, "DBL-1005");
+    assert_eq!(err.code, "LTH-1005");
     assert_eq!(err.diagnosis, Some(crate::model::StartFailure::PortInUse));
 
     let view = service
@@ -204,7 +204,7 @@ async fn port_in_use_failure_surfaces_a_code_and_diagnosis() {
         .expect("instance");
     assert_eq!(view.status, InstanceStatus::Failed);
     let failure = view.failure.expect("failure detail");
-    assert_eq!(failure.code, "DBL-1005");
+    assert_eq!(failure.code, "LTH-1005");
     assert_eq!(failure.diagnosis, crate::model::StartFailure::PortInUse);
     assert!(!failure.log_tail.is_empty());
 }
@@ -220,7 +220,7 @@ async fn download_failure_marks_the_instance_failed() {
     let err = drain_until_finished(&mut rx)
         .await
         .expect_err("download must fail");
-    assert_eq!(err.code, "DBL-3002");
+    assert_eq!(err.code, "LTH-3002");
     let view = service
         .list_instances()
         .expect("list")
@@ -243,7 +243,7 @@ async fn start_timeout_failure_is_reported() {
     let err = drain_until_finished(&mut rx)
         .await
         .expect_err("start must time out");
-    assert_eq!(err.code, "DBL-4001");
+    assert_eq!(err.code, "LTH-4001");
     let view = service
         .list_instances()
         .expect("list")
@@ -295,11 +295,11 @@ async fn validate_spec_rejects_duplicate_names_and_ports() {
     let duplicate_name = service
         .validate_spec(&spec("taken", EngineKey::Postgresql, "17.4", 5433))
         .expect_err("name taken");
-    assert_eq!(duplicate_name.code(), "DBL-1003");
+    assert_eq!(duplicate_name.code(), "LTH-1003");
     let duplicate_port = service
         .validate_spec(&spec("fresh", EngineKey::Postgresql, "17.4", 5432))
         .expect_err("port taken");
-    assert_eq!(duplicate_port.code(), "DBL-1001");
+    assert_eq!(duplicate_port.code(), "LTH-1001");
     assert!(duplicate_port.to_string().contains("taken"));
     service
         .validate_spec(&spec("fresh", EngineKey::Postgresql, "17.4", 5500))
@@ -503,7 +503,7 @@ async fn refresh_catalog_emits_catalog_updated() {
 fn deterministic_config_pins_the_platform_regardless_of_the_host() {
     // "deterministic" must mean the same thing on every host: the CLI tests
     // create a Valkey on it, which the D-26 gate only allows on Linux x86_64.
-    // A host-derived platform made those tests fail on Windows CI with DBL-6001.
+    // A host-derived platform made those tests fail on Windows CI with LTH-6001.
     let config = super::MockConfig::deterministic();
     let service = super::MockService::with_config(config);
     let runtimes = service.list_runtimes().expect("runtimes");
@@ -530,7 +530,7 @@ async fn cancel_marks_the_operation() {
     let err = drain_until_finished(&mut rx)
         .await
         .expect_err("cancelled create reports an error");
-    assert_eq!(err.code, "DBL-7001");
+    assert_eq!(err.code, "LTH-7001");
 }
 
 #[tokio::test]
@@ -559,7 +559,7 @@ async fn change_port_rejects_a_port_owned_by_another_instance() {
     let err = service
         .change_port(&a, Port::new(5433).expect("valid"))
         .expect_err("port owned");
-    assert_eq!(err.code(), "DBL-1001");
+    assert_eq!(err.code(), "LTH-1001");
     service
         .change_port(&a, Port::new(5440).expect("valid"))
         .expect("free port");

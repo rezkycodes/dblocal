@@ -5,7 +5,7 @@
 //! when the failure is the typed port-in-use error, implemented as
 //! `suggest_port` + `change_port` + `start_instance` (`F-PRT-02` AC1–AC2).
 
-use dblocal_core::strings;
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -30,7 +30,7 @@ const LOG_ROW_HEIGHT: f32 = 18.0;
 impl Workspace {
     pub(crate) fn render_logs(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme().clone();
@@ -44,7 +44,7 @@ impl Workspace {
     /// The failed-start banner: code, diagnosis, the fix and the report action.
     fn render_diagnosis_banner(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -120,7 +120,7 @@ impl Workspace {
     /// The log panel: header with follow and copy, then the virtualised lines.
     fn render_log_viewer(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {

@@ -6,15 +6,15 @@
 use std::io::{IsTerminal, Write};
 use std::time::Duration;
 
-use dblocal_core::DblError;
-use dblocal_core::model::{InstanceId, InstanceStatus};
-use dblocal_core::service::{DblService, InstanceView, OperationId, ServiceEvent, UserFacingError};
+use localith_core::DblError;
+use localith_core::model::{InstanceId, InstanceStatus};
+use localith_core::service::{DblService, InstanceView, OperationId, ServiceEvent, UserFacingError};
 
 use crate::cli::{EXIT_BAD_ARGS, EXIT_ENGINE_FAILED, EXIT_GENERAL, EXIT_NOT_FOUND};
 use crate::messages;
 
 /// Writes a line to stdout. Errors are ignored because a broken pipe during
-/// piping (e.g. `dblocal uri | ...`) should not panic.
+/// piping (e.g. `localith uri | ...`) should not panic.
 pub fn stdout_line(out: &mut dyn Write, line: &str) {
     let _ = writeln!(out, "{line}");
 }
@@ -30,7 +30,7 @@ pub fn report_error(err_out: &mut dyn Write, err: &DblError) -> u8 {
 
 /// Reports a [`UserFacingError`] that already carries its module-local code.
 ///
-/// The admin, update and client calls keep their own `DBL-8xxx` ranges, so the
+/// The admin, update and client calls keep their own `LTH-8xxx` ranges, so the
 /// CLI prints the code the module chose rather than re-deriving one from
 /// `DblError`.
 pub fn report_facing(err_out: &mut dyn Write, err: &UserFacingError) -> u8 {
@@ -40,13 +40,13 @@ pub fn report_facing(err_out: &mut dyn Write, err: &UserFacingError) -> u8 {
 
 /// Exit code for a module-local error, keyed on its code.
 ///
-/// `DBL-81xx` (admin) validation failures are bad arguments; `DBL-8301` (a
+/// `LTH-81xx` (admin) validation failures are bad arguments; `LTH-8301` (a
 /// client disappeared) maps to not-found; an update that cannot apply or an
 /// engine-backed admin failure is a general error.
 pub fn code_for_facing(err: &UserFacingError) -> u8 {
     let number = err
         .code
-        .strip_prefix("DBL-")
+        .strip_prefix("LTH-")
         .and_then(|digits| digits.parse::<u16>().ok());
     match number {
         Some(8101..=8111) => EXIT_BAD_ARGS,
@@ -60,7 +60,7 @@ pub fn code_for_facing(err: &UserFacingError) -> u8 {
 }
 
 /// One JSON array of `{name, owner, size_bytes}` for `db list --json`.
-pub fn format_databases_json(databases: &[dblocal_core::service::DatabaseInfo]) -> String {
+pub fn format_databases_json(databases: &[localith_core::service::DatabaseInfo]) -> String {
     let items: Vec<serde_json::Value> = databases
         .iter()
         .map(|db| {
@@ -77,7 +77,7 @@ pub fn format_databases_json(databases: &[dblocal_core::service::DatabaseInfo]) 
 /// Aligned table of databases: NAME, OWNER, SIZE.
 ///
 /// Plain text on every stream; `db list` has no colour option, matching `list`.
-pub fn format_database_table(databases: &[dblocal_core::service::DatabaseInfo]) -> String {
+pub fn format_database_table(databases: &[localith_core::service::DatabaseInfo]) -> String {
     let headers = ["NAME", "OWNER", "SIZE"];
     let rows: Vec<[String; 3]> = databases
         .iter()
@@ -141,7 +141,7 @@ pub fn human_size_u64(bytes: u64) -> String {
 }
 
 /// One JSON line describing an update check, for `update check --json`.
-pub fn format_update_json(status: &dblocal_core::service::UpdateStatus) -> String {
+pub fn format_update_json(status: &localith_core::service::UpdateStatus) -> String {
     let available = status.available.as_ref().map(|available| {
         serde_json::json!({
             "version": available.version,
@@ -166,7 +166,7 @@ pub fn format_update_json(status: &dblocal_core::service::UpdateStatus) -> Strin
 /// `--dry-run` prints this: the program, argv, and (when present) the URL and the
 /// secure launcher's presence. The password never appears because it only lives
 /// inside the launcher script the spawner materialises.
-pub fn format_launch_plan(plan: &dblocal_core::clients::LaunchPlan) -> String {
+pub fn format_launch_plan(plan: &localith_core::clients::LaunchPlan) -> String {
     let mut out = format!("program: {}", plan.program().display());
     if !plan.argv().is_empty() {
         out.push_str("\nargs:");
@@ -198,7 +198,7 @@ pub fn code_for(err: &DblError) -> u8 {
     }
 }
 
-/// Table for `dblocal list`. Columns: NAME, ENGINE, VERSION, PORT, STATUS.
+/// Table for `localith list`. Columns: NAME, ENGINE, VERSION, PORT, STATUS.
 ///
 /// The table is plain text on every stream: `list` has no colour path, so no
 /// caller can be misled into thinking a `--color` flag exists.
@@ -286,12 +286,12 @@ pub fn format_list_json(instances: &[InstanceView]) -> String {
     serde_json::Value::Array(items).to_string()
 }
 
-/// Table for `dblocal runtime list`. Columns: ENGINE, VERSION, ARCH, SIZE, USERS.
+/// Table for `localith runtime list`. Columns: ENGINE, VERSION, ARCH, SIZE, USERS.
 ///
 /// `USERS` names the instances that share the runtime, or `unused` so a runtime
 /// that is safe to remove is obvious.
 pub fn format_runtime_list_table(
-    runtimes: &[dblocal_core::model::Runtime],
+    runtimes: &[localith_core::model::Runtime],
     instances: &[InstanceView],
 ) -> String {
     let headers = ["ENGINE", "VERSION", "ARCH", "SIZE", "USERS"];
@@ -313,7 +313,7 @@ pub fn format_runtime_list_table(
 /// One JSON line array of `{engine, version, arch, size_bytes, users}` for
 /// `runtime list --json`.
 pub fn format_runtime_list_json(
-    runtimes: &[dblocal_core::model::Runtime],
+    runtimes: &[localith_core::model::Runtime],
     instances: &[InstanceView],
 ) -> String {
     let items: Vec<serde_json::Value> = runtimes
@@ -334,7 +334,7 @@ pub fn format_runtime_list_json(
 
 /// Sorted names of the instances that share `runtime`.
 fn shared_instances<'a>(
-    runtime: &dblocal_core::model::Runtime,
+    runtime: &localith_core::model::Runtime,
     instances: &'a [InstanceView],
 ) -> Vec<&'a str> {
     let mut names: Vec<&str> = instances
@@ -347,7 +347,7 @@ fn shared_instances<'a>(
 }
 
 /// `USERS` cell: the instance names, or `unused`.
-fn runtime_users(runtime: &dblocal_core::model::Runtime, instances: &[InstanceView]) -> String {
+fn runtime_users(runtime: &localith_core::model::Runtime, instances: &[InstanceView]) -> String {
     let names = shared_instances(runtime, instances);
     if names.is_empty() {
         messages::RUNTIME_UNUSED.to_owned()
@@ -512,7 +512,7 @@ fn settled(
     }
 }
 
-fn failure_error(failure: Option<dblocal_core::service::FailureInfo>) -> UserFacingError {
+fn failure_error(failure: Option<localith_core::service::FailureInfo>) -> UserFacingError {
     match failure {
         Some(failure) => {
             let mut err = UserFacingError::new(failure.code, failure.message);
@@ -575,7 +575,7 @@ pub fn wait_for_status_rx(
 }
 
 /// One download-progress line, TTY-only.
-fn report_download(err_out: &mut dyn Write, progress: &dblocal_core::model::DownloadProgress) {
+fn report_download(err_out: &mut dyn Write, progress: &localith_core::model::DownloadProgress) {
     let pct = (progress.fraction() * 100.0).round() as u64;
     stderr_line(
         err_out,

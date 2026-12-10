@@ -1,4 +1,4 @@
-//! Detect how DBLocal was installed, which determines whether self-update is
+//! Detect how Localith was installed, which determines whether self-update is
 //! allowed and what apply strategy to use.
 
 use std::path::{Path, PathBuf};
@@ -18,12 +18,12 @@ pub enum InstallKind {
     PortableTarball { exe_path: PathBuf },
     /// Windows zip/portable install; binary can be swapped in place or via helper.
     WindowsZip { exe_path: PathBuf },
-    /// Windows MSI install (`%LOCALAPPDATA%\DBLocal` is per-user and self-updatable;
+    /// Windows MSI install (`%LOCALAPPDATA%\Localith` is per-user and self-updatable;
     /// `Program Files` is per-machine and refused without elevation).
     WindowsMsi { exe_path: PathBuf },
     /// macOS `.app` bundle (self-update deferred).
     MacApp { bundle_path: PathBuf },
-    /// Installed by a distro package manager (`/usr/bin/dblocal`).
+    /// Installed by a distro package manager (`/usr/bin/localith`).
     DistPackage {
         exe_path: PathBuf,
         hint: PackageManagerHint,
@@ -35,7 +35,7 @@ pub enum InstallKind {
 }
 
 impl InstallKind {
-    /// Returns true when this install can be self-updated by DBLocal without elevation.
+    /// Returns true when this install can be self-updated by Localith without elevation.
     pub fn can_self_update(&self) -> bool {
         match self {
             Self::AppImage { .. } | Self::PortableTarball { .. } | Self::WindowsZip { .. } => true,
@@ -126,10 +126,10 @@ impl InstallKind {
     }
 }
 
-/// Returns true when a Windows MSI path is a per-user install under `%LOCALAPPDATA%\DBLocal`.
+/// Returns true when a Windows MSI path is a per-user install under `%LOCALAPPDATA%\Localith`.
 pub fn is_per_user_windows_msi(exe_path: &Path) -> bool {
     let lower = path_to_lower(exe_path).replace('\\', "/");
-    lower.contains("/appdata/local/dblocal/")
+    lower.contains("/appdata/local/localith/")
 }
 
 /// User-facing hint for package-manager-managed installs.
@@ -151,16 +151,16 @@ impl PackageManagerHint {
     pub fn message(&self) -> String {
         match self {
             Self::Dpkg => {
-                "Updates are managed by the package manager (dpkg/apt). Update DBLocal through your package manager.".to_owned()
+                "Updates are managed by the package manager (dpkg/apt). Update Localith through your package manager.".to_owned()
             }
             Self::Rpm => {
-                "Updates are managed by the package manager (rpm/dnf/yum). Update DBLocal through your package manager.".to_owned()
+                "Updates are managed by the package manager (rpm/dnf/yum). Update Localith through your package manager.".to_owned()
             }
             Self::Homebrew => {
-                "Updates are managed by Homebrew. Update DBLocal through Homebrew.".to_owned()
+                "Updates are managed by Homebrew. Update Localith through Homebrew.".to_owned()
             }
             Self::Other { manager } => format!(
-                "Updates are managed by the package manager ({manager}). Update DBLocal through your package manager."
+                "Updates are managed by the package manager ({manager}). Update Localith through your package manager."
             ),
         }
     }
@@ -301,7 +301,7 @@ fn detect_linux(exe_path: &Path) -> InstallKind {
     }
 }
 
-/// Managed system prefixes: a copy of DBLocal living here is owned by the
+/// Managed system prefixes: a copy of Localith living here is owned by the
 /// distribution, so self-update must not replace it. Matched at the start of
 /// the canonical path only, so a portable copy under `~/opt` or `~/work/app`
 /// stays updatable.
@@ -314,7 +314,7 @@ const DENIED_SUFFIXES: [&str; 6] = [
     "/target/release/",
     "/debug/deps/",
     "/release/deps/",
-    "/dblocal-target",
+    "/localith-target",
 ];
 
 /// Why a Linux executable location cannot self-update. Typed so each rule can
@@ -389,7 +389,7 @@ fn looks_like_portable_linux(exe_path: &Path) -> bool {
     let Some(name) = exe_path.file_name().and_then(|n| n.to_str()) else {
         return false;
     };
-    if name != "dblocal" {
+    if name != "localith" {
         return false;
     }
     exe_path.is_file()
@@ -405,7 +405,7 @@ const WINDOWS_DEV_MARKERS: [&str; 6] = [
     "\\target\\release\\",
     "\\debug\\deps\\",
     "\\release\\deps\\",
-    "\\dblocal-target",
+    "\\localith-target",
 ];
 
 fn detect_windows(exe_path: &Path) -> InstallKind {
@@ -418,7 +418,7 @@ fn detect_windows(exe_path: &Path) -> InstallKind {
     }
     if lower.contains("\\program files\\")
         || lower.contains("\\program files (x86)\\")
-        || lower.contains("\\appdata\\local\\dblocal\\")
+        || lower.contains("\\appdata\\local\\localith\\")
     {
         return InstallKind::WindowsMsi {
             exe_path: exe_path.to_path_buf(),

@@ -27,4 +27,4 @@ catalog/*.json text eol=lf
 packaging/deb/postinst  text eol=lf
 packaging/deb/postrm    text eol=lf
 packaging/deb/control.template text eol=lf
-packaging/rpm/dblocal.spec     text eol=lf
+packaging/rpm/localith.spec     text eol=lf

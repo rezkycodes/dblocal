@@ -128,7 +128,7 @@ pub(crate) fn view(inner: &Inner, id: &InstanceId) -> ServiceResult<ConfigView> 
     })
 }
 
-/// Reads the authentication methods the DBLocal-managed `pg_hba.conf` host lines
+/// Reads the authentication methods the Localith-managed `pg_hba.conf` host lines
 /// use (read-only in this task).
 fn authentication_method(inner: &Inner, instance: &Instance) -> Option<String> {
     let hba = inner.paths.data_dir(instance.name()).join("pg_hba.conf");

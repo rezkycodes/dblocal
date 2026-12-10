@@ -8,8 +8,8 @@
 use std::sync::Arc;
 use std::thread;
 
-use dblocal_core::model::{DownloadProgress, InstanceId};
-use dblocal_core::service::{
+use localith_core::model::{DownloadProgress, InstanceId};
+use localith_core::service::{
     DblService, InstanceView, OperationId, OperationStage, ServiceEvent, UserFacingError,
 };
 use flume::{Receiver, Sender};
@@ -69,7 +69,7 @@ pub enum UiEvent {
         /// Operation that is updating.
         id: OperationId,
         /// Current stage.
-        progress: dblocal_core::update::UpdateProgress,
+        progress: localith_core::update::UpdateProgress,
     },
     /// A stop escalated to a forced kill; tell the user it was forced.
     StopForced(InstanceId),
@@ -91,7 +91,7 @@ pub fn spawn_bridge(service: Arc<dyn DblService>) -> Receiver<UiEvent> {
     let (tx, rx) = flume::unbounded::<UiEvent>();
     // Subscribe before starting the thread so no early event is missed.
     let events = service.subscribe();
-    let builder = thread::Builder::new().name("dblocal-service-bridge".to_owned());
+    let builder = thread::Builder::new().name("localith-service-bridge".to_owned());
     let handle = builder.spawn(move || {
         let runtime = match tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -186,11 +186,11 @@ pub fn send(tx: &Sender<UiEvent>, event: UiEvent) {
 mod tests {
     use std::time::Duration;
 
-    use dblocal_core::model::{
+    use localith_core::model::{
         AuthMode, CatalogStatus, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus,
         Port,
     };
-    use dblocal_core::service::UserFacingError;
+    use localith_core::service::UserFacingError;
 
     use super::*;
 
@@ -203,7 +203,7 @@ mod tests {
             AuthMode::Password,
         )
         .expect("spec");
-        let instance = dblocal_core::model::Instance::new(
+        let instance = localith_core::model::Instance::new(
             &spec,
             InstanceId::new(),
             InstanceStatus::Running,
@@ -239,7 +239,7 @@ mod tests {
 
         let finished = translate(ServiceEvent::OperationFinished {
             id: OperationId::new("op"),
-            result: Err(UserFacingError::new("DBL-1005", "busy")),
+            result: Err(UserFacingError::new("LTH-1005", "busy")),
         });
         assert!(matches!(finished, Some(UiEvent::OperationFinished { .. })));
     }
@@ -261,7 +261,7 @@ mod tests {
     fn translate_maps_download_progress() {
         let event = translate(ServiceEvent::DownloadProgress {
             id: OperationId::new("op"),
-            progress: dblocal_core::model::DownloadProgress::new(1, 2, 3, None),
+            progress: localith_core::model::DownloadProgress::new(1, 2, 3, None),
         });
         match event {
             Some(UiEvent::DownloadProgress { progress, .. }) => {
@@ -273,7 +273,7 @@ mod tests {
 
     #[tokio::test]
     async fn bridge_forwards_a_real_service_event() {
-        use dblocal_core::service::mock::MockService;
+        use localith_core::service::mock::MockService;
 
         let service = MockService::deterministic();
         let id = service.seed_instance(

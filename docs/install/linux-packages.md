@@ -1,6 +1,6 @@
 # Linux package compatibility (deb/rpm/AppImage/tarball)
 
-DBLocal Linux release artifacts are built from the same prebuilt release binary in CI
+Localith Linux release artifacts are built from the same prebuilt release binary in CI
 (inside a digest-pinned `ubuntu:22.04` container on `ubuntu-24.04` and `ubuntu-24.04-arm`
 runners). Package metadata is generated from that binary.
 
@@ -11,7 +11,7 @@ runners). Package metadata is generated from that binary.
 
 ## GLIBC floor
 
-The Linux build job enforces an anti-regression gate (`dblocal_glibc_check_max ... 2.35`)
+The Linux build job enforces an anti-regression gate (`localith_glibc_check_max ... 2.35`)
 immediately after `cargo build --release`, failing the build if the binary requires any
 `GLIBC_*` symbol newer than `2.35`.
 
@@ -48,7 +48,7 @@ The `.deb` build derives `Depends` directly from the binary's `DT_NEEDED` entrie
 via an explicit soname-to-Debian-package table in `packaging/deb/build-deb.sh` (unmapped sonames
 fail the build). The `.rpm` build relies on `rpmbuild`'s automatic shared-library Requires.
 
-In addition to `DT_NEEDED` libraries, DBLocal loads some graphics backends through `dlopen`
+In addition to `DT_NEEDED` libraries, Localith loads some graphics backends through `dlopen`
 (Vulkan/EGL/Wayland client). Linux packages declare:
 
 - **Depends/hard requires:** derived from `DT_NEEDED` (typically `libc6`, `libgcc-s1`, `libxcb1`,

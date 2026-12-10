@@ -406,7 +406,7 @@ async fn fail(
 ///
 /// The identity is only cleared when a post-attempt probe proves the process is
 /// gone. A failed start whose launcher still runs must keep its identity, or the
-/// engine becomes an orphan DBLocal can never stop again.
+/// engine becomes an orphan Localith can never stop again.
 async fn fail_with_tail(
     inner: &Arc<Inner>,
     id: &InstanceId,

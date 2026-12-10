@@ -111,12 +111,12 @@ fn parse_directive_handles_absent_empty_spaces_comments_and_quotes() {
         None
     );
     assert_eq!(
-        parse_directive("[mysqld]\n socket = /tmp/dblocal-1/m1.sock \n", "socket"),
-        Some("/tmp/dblocal-1/m1.sock".to_owned())
+        parse_directive("[mysqld]\n socket = /tmp/localith-1/m1.sock \n", "socket"),
+        Some("/tmp/localith-1/m1.sock".to_owned())
     );
     assert_eq!(
-        parse_directive("[mysqld]\nsocket=   /tmp/dblocal-1/m1.sock  \n", "socket"),
-        Some("/tmp/dblocal-1/m1.sock".to_owned())
+        parse_directive("[mysqld]\nsocket=   /tmp/localith-1/m1.sock  \n", "socket"),
+        Some("/tmp/localith-1/m1.sock".to_owned())
     );
     assert_eq!(
         parse_directive(
@@ -158,12 +158,12 @@ fn read_directive_reads_a_file_and_treats_a_missing_file_as_no_key() {
     let cnf = dir.path().join("my.cnf");
     fs::write(
         &cnf,
-        "[mysqld]\nsocket=/tmp/dblocal-1/m1.sock\ntmpdir=/run/tmp\n",
+        "[mysqld]\nsocket=/tmp/localith-1/m1.sock\ntmpdir=/run/tmp\n",
     )
     .expect("write");
     assert_eq!(
         read_directive(&cnf, "socket"),
-        Some("/tmp/dblocal-1/m1.sock".to_owned())
+        Some("/tmp/localith-1/m1.sock".to_owned())
     );
     assert_eq!(read_directive(&cnf, "tmpdir"), Some("/run/tmp".to_owned()));
     assert_eq!(read_directive(&cnf, "port"), None);

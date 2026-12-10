@@ -1,7 +1,7 @@
 //! MongoDB Community Server builds from `downloads.mongodb.org/full.json`.
 //!
 //! `full.json` lists every release with its `downloads[]` entries, each naming
-//! `target`, `arch`, `edition`, and an `archive.url` + `archive.sha256`. DBLocal
+//! `target`, `arch`, `edition`, and an `archive.url` + `archive.sha256`. Localith
 //! offers only the **latest patch of the three LTS lines** (9.0, 8.0, 7.0),
 //! newest first, on the lowest-glibc `ubuntu2204` Linux build plus the Windows
 //! `base` zip. macOS is deferred, so no `macos` artifacts are emitted.
@@ -14,11 +14,11 @@
 //! and pre-3.x bundles routinely omit `archive.sha256` (and live data can drop
 //! any other field the same way). Deserialization therefore treats every field
 //! as optional, and strictness is enforced only on the handful of entries
-//! DBLocal ships: [`resolve_builds`] requires an HTTPS `archive.url` and a
+//! Localith ships: [`resolve_builds`] requires an HTTPS `archive.url` and a
 //! well-formed `archive.sha256` for those, and fails the build loudly otherwise.
 //! A missing hash is never papered over.
 //!
-//! SSPL is the upstream licence; DBLocal never redistributes the archive (it is
+//! SSPL is the upstream licence; Localith never redistributes the archive (it is
 //! downloaded from mongodb.com on the user's request), but the version row
 //! records the licence for the dialog note.
 
@@ -36,11 +36,11 @@ pub const MONGODB_FULL_JSON: &str = "https://downloads.mongodb.org/full.json";
 /// Licence expression shown for MongoDB Community Server.
 pub const MONGODB_LICENSE: &str = "SSPL-1.0";
 
-/// The LTS lines DBLocal offers, newest first.
+/// The LTS lines Localith offers, newest first.
 pub const MONGODB_LINES: &[(u64, u64)] = &[(9, 0), (8, 0), (7, 0)];
 
 /// Reads a JSON `null` as `T::default()`; with `#[serde(default)]` an absent key
-/// does too. Used for every field of entries DBLocal may not ship, so a stray
+/// does too. Used for every field of entries Localith may not ship, so a stray
 /// `null` upstream cannot fail the whole document.
 fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
@@ -68,7 +68,7 @@ pub struct MongodbRelease {
 /// One `downloads[]` entry: a build for one target, arch and edition.
 ///
 /// Missing identity fields read as empty strings, which match none of the
-/// builds DBLocal pins.
+/// builds Localith pins.
 #[derive(Debug, Clone, Deserialize)]
 pub struct MongodbDownload {
     /// Build target, for example `ubuntu2204` or `windows`.
@@ -87,7 +87,7 @@ pub struct MongodbDownload {
 /// The archive descriptor inside a download entry.
 ///
 /// Upstream omits `sha256` on many entries (release candidates, enterprise-only
-/// targets, pre-3.x bundles), so both fields are optional here. Entries DBLocal
+/// targets, pre-3.x bundles), so both fields are optional here. Entries Localith
 /// ships are checked strictly by [`validated_archive`], never by serde.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MongodbArchive {
@@ -162,7 +162,7 @@ pub fn select_lts_versions(full: &MongodbFull) -> Result<Vec<PickedMongodbVersio
     Ok(picked)
 }
 
-/// The Linux target DBLocal pins (lowest glibc; the archive is dynamically
+/// The Linux target Localith pins (lowest glibc; the archive is dynamically
 /// linked against libcurl4 + libssl3).
 const LINUX_TARGET: &str = "ubuntu2204";
 
@@ -202,7 +202,7 @@ struct ResolvedBuild {
     sha256: String,
 }
 
-/// Finds and validates the archive of every build DBLocal offers for `picked`.
+/// Finds and validates the archive of every build Localith offers for `picked`.
 ///
 /// Only the pinned `(target, arch, edition)` entries of the picked releases are
 /// inspected, so the many unrelated entries that lack a SHA-256 upstream are
@@ -343,7 +343,7 @@ fn catalog_artifact(build: ResolvedBuild, size_bytes: u64) -> CatalogArtifact {
     }
 }
 
-/// One artifact DBLocal emits for a version.
+/// One artifact Localith emits for a version.
 struct ArtifactSpec {
     os: Os,
     arch: Arch,
@@ -366,13 +366,13 @@ impl ArtifactSpec {
             (Os::Windows, _) => format!("mongodb-win32-x86_64-windows-{version}"),
             (Os::Macos, _) => format!("mongodb-macos-{version}"),
             // `Os`/`Arch` are `#[non_exhaustive]`; a future variant keeps the
-            // deterministic archive root DBLocal would expect.
+            // deterministic archive root Localith would expect.
             _ => format!("mongodb-{version}"),
         })
     }
 }
 
-/// The exact builds DBLocal offers for every line.
+/// The exact builds Localith offers for every line.
 fn artifact_specs(_version: &str) -> Vec<ArtifactSpec> {
     vec![
         ArtifactSpec {

@@ -1,8 +1,8 @@
-//! One GUI app per DBLocal data home, and the tiny local channel it listens on.
+//! One GUI app per Localith data home, and the tiny local channel it listens on.
 //!
 //! # Why this exists
 //!
-//! A desktop-menu launch, a bare `dblocal` and the login item all used to start a
+//! A desktop-menu launch, a bare `localith` and the login item all used to start a
 //! fresh window, tray and service for the same data home. Two of them could run at
 //! once — the owner saw an old 0.4.3 tray process next to a new 0.4.4 one — and an
 //! in-app update from the second one restarted only that copy.
@@ -51,8 +51,8 @@
 //!
 //! # What does not take part
 //!
-//! CLI subcommands, `dblocal --apply-update` and a headless or demo GUI never take
-//! the app lock, so `dblocal list` and friends behave as before while the window
+//! CLI subcommands, `localith --apply-update` and a headless or demo GUI never take
+//! the app lock, so `localith list` and friends behave as before while the window
 //! is open. Only a real GUI process (window mode or login-item mode) is a
 //! single-instance participant.
 
@@ -95,4 +95,4 @@ pub const LOCK_FILE: &str = "app.lock";
 /// Local socket file name inside the IPC directory (every Unix).
 pub const SOCKET_FILE: &str = "app.sock";
 /// Named-pipe name prefix on Windows, completed with the home key.
-pub const PIPE_PREFIX: &str = "dblocal-app";
+pub const PIPE_PREFIX: &str = "localith-app";

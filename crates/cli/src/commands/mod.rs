@@ -21,7 +21,7 @@ pub mod user;
 
 use std::io::Write;
 
-use dblocal_core::service::DblService;
+use localith_core::service::DblService;
 
 use crate::cli::{Command, RuntimeCommand};
 use crate::output;
@@ -75,7 +75,7 @@ pub fn dispatch(ctx: &mut Ctx<'_>, command: &Command) -> u8 {
             output::stderr_line(
                 ctx.err,
                 &crate::messages::code_line(
-                    dblocal_core::error::CODE_INVALID_INPUT,
+                    localith_core::error::CODE_INVALID_INPUT,
                     "autostart-run is not available in this mode",
                 ),
             );
@@ -105,7 +105,7 @@ pub fn dispatch(ctx: &mut Ctx<'_>, command: &Command) -> u8 {
             output::stderr_line(
                 ctx.err,
                 &crate::messages::code_line(
-                    dblocal_core::error::CODE_INVALID_INPUT,
+                    localith_core::error::CODE_INVALID_INPUT,
                     "toolchain commands run outside the service",
                 ),
             );
@@ -118,7 +118,7 @@ pub fn dispatch(ctx: &mut Ctx<'_>, command: &Command) -> u8 {
 pub fn find_instance(
     ctx: &mut Ctx<'_>,
     name: &str,
-) -> Result<dblocal_core::service::InstanceView, u8> {
+) -> Result<localith_core::service::InstanceView, u8> {
     let views = match ctx.service.list_instances() {
         Ok(v) => v,
         Err(e) => return Err(output::report_error(ctx.err, &e)),
@@ -129,7 +129,7 @@ pub fn find_instance(
             output::stderr_line(
                 ctx.err,
                 &crate::messages::code_line(
-                    dblocal_core::error::CODE_NOT_FOUND,
+                    localith_core::error::CODE_NOT_FOUND,
                     &format!("{}: {name}", crate::messages::ERR_INSTANCE_NOT_FOUND),
                 ),
             );

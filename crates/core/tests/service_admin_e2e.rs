@@ -4,19 +4,19 @@
 //! archive. The engine is started by [`admin_support::cluster::AdminCluster`]
 //! (the same `initdb`/`pg_ctl` the production adapter builds); the admin calls
 //! under test go through **`LocalService`**, which reads the credential pointer
-//! from the store, dials loopback through [`PgAdmin`](dblocal_core::admin::PgAdmin)
+//! from the store, dials loopback through [`PgAdmin`](localith_core::admin::PgAdmin)
 //! and runs the statements. So the assertions exercise the wiring, not just the
 //! admin library.
 //!
 //! Run it under the machine-wide e2e lock (Common Rules 12):
 //!
 //! ```sh
-//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
-//! DBLOCAL_E2E=1 flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   cargo test -p dblocal-core --test service_admin_e2e -- --ignored --test-threads=1 --nocapture
+//! export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
+//! LOCALITH_E2E=1 flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   cargo test -p localith-core --test service_admin_e2e -- --ignored --test-threads=1 --nocapture
 //! ```
 //!
-//! Everything stays inside a temp home (`HOME`/`DBLOCAL_HOME`), on a port in
+//! Everything stays inside a temp home (`HOME`/`LOCALITH_HOME`), on a port in
 //! 20000-29999, and the guard kills any `postgres` whose executable lives in the
 //! temp tree even on panic.
 
@@ -28,19 +28,19 @@ mod admin_support;
 
 use std::sync::Arc;
 
-use dblocal_core::admin::Identifier;
-use dblocal_core::error::Result as DblResult;
-use dblocal_core::model::{
+use localith_core::admin::Identifier;
+use localith_core::error::Result as DblResult;
+use localith_core::model::{
     AuthMode, CredentialBackend, CredentialRef, EngineKey, Instance, InstanceId, InstanceName,
     InstanceSpec, InstanceStatus, Port,
 };
-use dblocal_core::paths::DblPaths;
-use dblocal_core::secret::SecretString;
-use dblocal_core::secrets::{BackendKind, FileBackend, SecretBackend};
-use dblocal_core::service::{
+use localith_core::paths::DblPaths;
+use localith_core::secret::SecretString;
+use localith_core::secrets::{BackendKind, FileBackend, SecretBackend};
+use localith_core::service::{
     DblService, LocalService, PrivilegeLevel, SecretAccess, ServiceOptions, UriFormat,
 };
-use dblocal_core::store::Store;
+use localith_core::store::Store;
 use tokio_postgres::{Client, NoTls};
 
 use admin_support::cluster::{AdminCluster, SUPERUSER};
@@ -48,13 +48,13 @@ use admin_support::{TempHome, port};
 
 const PASSWORD: &str = "service-admin-canary-pw-2024";
 
-/// Refuses to run without `DBLOCAL_E2E=1`.
+/// Refuses to run without `LOCALITH_E2E=1`.
 fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E").ok().as_deref() != Some("1") {
+    if std::env::var("LOCALITH_E2E").ok().as_deref() != Some("1") {
         panic!(
-            "service_admin_e2e needs `DBLOCAL_E2E=1`; run \
-             `DBLOCAL_E2E=1 flock -w 3600 $HOME/.cache/dblocal-e2e.lock \
-             cargo test -p dblocal-core --test service_admin_e2e -- --ignored`"
+            "service_admin_e2e needs `LOCALITH_E2E=1`; run \
+             `LOCALITH_E2E=1 flock -w 3600 $HOME/.cache/localith-e2e.lock \
+             cargo test -p localith-core --test service_admin_e2e -- --ignored`"
         );
     }
 }
@@ -86,7 +86,7 @@ impl FileSecrets {
 impl SecretAccess for FileSecrets {
     fn set(&self, reference: &CredentialRef, secret: &SecretString) -> DblResult<BackendKind> {
         if self.fail_writes.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(dblocal_core::DblError::Secret {
+            return Err(localith_core::DblError::Secret {
                 reason: "injected keychain failure".to_owned(),
             });
         }
@@ -101,7 +101,7 @@ impl SecretAccess for FileSecrets {
     fn delete(&self, reference: &CredentialRef) -> DblResult<()> {
         match self.file.delete(reference) {
             Ok(()) => Ok(()),
-            Err(dblocal_core::DblError::NotFound { .. }) => Ok(()),
+            Err(localith_core::DblError::NotFound { .. }) => Ok(()),
             Err(err) => Err(err),
         }
     }
@@ -143,7 +143,7 @@ impl Fixture {
             std::time::SystemTime::now(),
         );
         let reference =
-            dblocal_core::secrets::credential_ref_for(&id, CredentialBackend::File, SUPERUSER);
+            localith_core::secrets::credential_ref_for(&id, CredentialBackend::File, SUPERUSER);
         Store::open(&paths)
             .expect("store")
             .insert_instance_with_credential(&instance, &reference)
@@ -252,23 +252,23 @@ fn superuser(fixture: &Fixture) -> Sql {
         fixture.cluster.port(),
         SUPERUSER,
         PASSWORD,
-        dblocal_core::consts::DEFAULT_DATABASE,
+        localith_core::consts::DEFAULT_DATABASE,
     )
     .expect("connect as the superuser")
 }
 
 fn find<'a>(
-    databases: &'a [dblocal_core::service::DatabaseInfo],
+    databases: &'a [localith_core::service::DatabaseInfo],
     name: &str,
-) -> Option<&'a dblocal_core::service::DatabaseInfo> {
+) -> Option<&'a localith_core::service::DatabaseInfo> {
     databases.iter().find(|db| db.name() == name)
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn create_list_and_drop_database_through_the_service() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-w4a-create-");
+    let fixture = Fixture::new("localith-w4a-create-");
 
     // Create: UTF-8, and it appears with a non-zero size.
     fixture
@@ -294,7 +294,7 @@ fn create_list_and_drop_database_through_the_service() {
         .service
         .drop_database(&fixture.id, "appdb", false)
         .expect_err("a live connection must block the drop");
-    assert_eq!(err.code, dblocal_core::admin::error::CODE_DATABASE_IN_USE);
+    assert_eq!(err.code, localith_core::admin::error::CODE_DATABASE_IN_USE);
     assert!(
         find(
             &fixture.service.list_databases(&fixture.id).expect("list"),
@@ -321,10 +321,10 @@ fn create_list_and_drop_database_through_the_service() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn read_only_user_can_select_but_not_insert_through_the_service() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-w4a-ro-");
+    let fixture = Fixture::new("localith-w4a-ro-");
 
     fixture
         .service
@@ -340,7 +340,7 @@ fn read_only_user_can_select_but_not_insert_through_the_service() {
         .service
         .create_user(&fixture.id, "ro_user", "rodb", PrivilegeLevel::ReadOnly)
         .expect("create read-only user");
-    assert_eq!(password.len(), dblocal_core::consts::PASSWORD_LEN);
+    assert_eq!(password.len(), localith_core::consts::PASSWORD_LEN);
 
     let ro = Sql::connect(fixture.cluster.port(), "ro_user", password.expose(), "rodb")
         .expect("read-only user connects");
@@ -356,10 +356,10 @@ fn read_only_user_can_select_but_not_insert_through_the_service() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn read_write_user_can_insert_through_the_service() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-w4a-rw-");
+    let fixture = Fixture::new("localith-w4a-rw-");
 
     fixture
         .service
@@ -386,23 +386,23 @@ fn read_write_user_can_insert_through_the_service() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn create_user_in_a_missing_database_reports_database_not_found() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-w4a-nodb-");
+    let fixture = Fixture::new("localith-w4a-nodb-");
 
-    // F2: the server is up, so a missing target database must be DBL-8105, not
-    // DBL-8100 "server unreachable".
+    // F2: the server is up, so a missing target database must be LTH-8105, not
+    // LTH-8100 "server unreachable".
     let err = fixture
         .service
         .create_user(&fixture.id, "u9", "nosuchdb", PrivilegeLevel::ReadOnly)
         .expect_err("missing database");
     assert_eq!(
         err.code,
-        dblocal_core::admin::error::CODE_DATABASE_NOT_FOUND,
+        localith_core::admin::error::CODE_DATABASE_NOT_FOUND,
         "a missing database is not a connect failure"
     );
-    assert_ne!(err.code, dblocal_core::admin::error::CODE_CONNECT);
+    assert_ne!(err.code, localith_core::admin::error::CODE_CONNECT);
 
     // No role was left behind: the existence check runs before the create.
     let sql = superuser(&fixture);
@@ -415,10 +415,10 @@ fn create_user_in_a_missing_database_reports_database_not_found() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn password_reset_updates_engine_credential_and_uri() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-w4a-reset-");
+    let fixture = Fixture::new("localith-w4a-reset-");
 
     let new_password = fixture
         .service
@@ -432,7 +432,7 @@ fn password_reset_updates_engine_credential_and_uri() {
         fixture.cluster.port(),
         SUPERUSER,
         new_password.expose(),
-        dblocal_core::consts::DEFAULT_DATABASE,
+        localith_core::consts::DEFAULT_DATABASE,
     )
     .expect("the new password authenticates");
     assert!(
@@ -440,7 +440,7 @@ fn password_reset_updates_engine_credential_and_uri() {
             fixture.cluster.port(),
             SUPERUSER,
             PASSWORD,
-            dblocal_core::consts::DEFAULT_DATABASE
+            localith_core::consts::DEFAULT_DATABASE
         )
         .is_err(),
         "the old password must stop working"
@@ -461,10 +461,10 @@ fn password_reset_updates_engine_credential_and_uri() {
 }
 
 #[test]
-#[ignore = "e2e: real PostgreSQL; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: real PostgreSQL; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn a_failed_reset_rolls_back_and_leaves_the_old_password_working() {
     require_e2e();
-    let fixture = Fixture::new("dblocal-w4a-failsink-");
+    let fixture = Fixture::new("localith-w4a-failsink-");
 
     let before = fixture.pointer();
     // The sink refuses every write: the engine applies the new password and
@@ -475,14 +475,14 @@ fn a_failed_reset_rolls_back_and_leaves_the_old_password_working() {
         .service
         .reset_superuser_password(&fixture.id)
         .expect_err("the sink refusal must surface");
-    assert_eq!(err.code, dblocal_core::admin::error::CODE_CREDENTIAL_STORE);
+    assert_eq!(err.code, localith_core::admin::error::CODE_CREDENTIAL_STORE);
 
     // F-DBU-03 AC2: the old password still works.
     Sql::connect(
         fixture.cluster.port(),
         SUPERUSER,
         PASSWORD,
-        dblocal_core::consts::DEFAULT_DATABASE,
+        localith_core::consts::DEFAULT_DATABASE,
     )
     .expect("the old password must still authenticate after a failed reset");
 

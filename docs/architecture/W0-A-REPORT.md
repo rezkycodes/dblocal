@@ -2,7 +2,7 @@
 
 ## 1. Summary
 - Created compile-clean Cargo workspace (`core`, `gui`, `cli`, `xtask`) with pinned toolchain/lints and shared deps.
-- Implemented tested core contract: errors (`DBL-NNNN`), consts, secret, platform, paths, model/state machine, engine trait + stubs, `DblService` trait/events/views.
+- Implemented tested core contract: errors (`LTH-NNNN`), consts, secret, platform, paths, model/state machine, engine trait + stubs, `DblService` trait/events/views.
 - Delivered CLI/xtask stubs and `docs/architecture/CONTRACT.md` for Wave 1 workers.
 
 ## 2. Branch and diff
@@ -57,35 +57,35 @@
 
 ## 3. Quality gates (pass/fail + key output)
 
-- `cargo build --workspace` (CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"): **PASS**
+- `cargo build --workspace` (CARGO_TARGET_DIR="$HOME/.cache/localith-target"): **PASS**
   - `Finished \`dev\` profile [unoptimized + debuginfo] target(s) in 3.30s`
 - `cargo xtask ci`: **PASS**
   - `==> cargo fmt --all -- --check`
   - `==> cargo clippy --workspace --all-targets -- -D warnings`
   - `==> cargo test --workspace`
-  - `test result: ok. 8 passed; 0 failed; 0 ignored` (dblocal-cli)
-  - `test result: ok. 52 passed; 0 failed; 0 ignored` (dblocal-core lib)
-  - `test result: ok. 0 passed; 0 failed; 0 ignored` (dblocal-gui, xtask, doc-tests)
+  - `test result: ok. 8 passed; 0 failed; 0 ignored` (localith-cli)
+  - `test result: ok. 52 passed; 0 failed; 0 ignored` (localith-core lib)
+  - `test result: ok. 0 passed; 0 failed; 0 ignored` (localith-gui, xtask, doc-tests)
   - `xtask ci: all gates passed`
 - `cargo fmt --all -- --check`: **PASS** (exit 0)
-- `cargo clippy -p dblocal-core -p dblocal-gui -p dblocal-cli -p xtask --all-targets -- -D warnings`: **PASS** (covered by xtask ci / direct run, exit 0)
-- `cargo test -p dblocal-core -p dblocal-gui -p dblocal-cli -p xtask`: **PASS** (see xtask ci results; `cargo test -p dblocal-core`: 52 passed)
-- `cargo run -p dblocal-cli -- --help`: **PASS** (exit 0)
+- `cargo clippy -p localith-core -p localith-gui -p localith-cli -p xtask --all-targets -- -D warnings`: **PASS** (covered by xtask ci / direct run, exit 0)
+- `cargo test -p localith-core -p localith-gui -p localith-cli -p xtask`: **PASS** (see xtask ci results; `cargo test -p localith-core`: 52 passed)
+- `cargo run -p localith-cli -- --help`: **PASS** (exit 0)
   - Printed usage with commands: `list status start stop uri create delete logs help`
-- `cargo run -p dblocal-cli` (no args): **PASS** (exit 0)
-  - GUI stub `dblocal_gui::run()` returns `Ok(())` per Phase 0 behavior/evidence requirement
-- `cargo run -p dblocal-cli -- list`: **PASS contract behavior** (stub subcommand, exit 1)
-  - `[DBL-9001] This feature is not available in this version yet.` / `RC:1`
-- `cargo run -p dblocal-cli -- bogus` (unknown subcommand): **PASS contract behavior** (exit 2)
+- `cargo run -p localith-cli` (no args): **PASS** (exit 0)
+  - GUI stub `localith_gui::run()` returns `Ok(())` per Phase 0 behavior/evidence requirement
+- `cargo run -p localith-cli -- list`: **PASS contract behavior** (stub subcommand, exit 1)
+  - `[LTH-9001] This feature is not available in this version yet.` / `RC:1`
+- `cargo run -p localith-cli -- bogus` (unknown subcommand): **PASS contract behavior** (exit 2)
   - `error: unrecognized subcommand 'bogus'` / `RC:2`
 - `cargo run -p xtask -- catalog`: **PASS stub contract** (exit 1, prints `not implemented`)
-- `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p dblocal-core`: **PASS** (exit 0, zero warnings)
-  - `Generated /home/rezkycodes/.cache/dblocal-target/doc/dblocal_core/index.html`
-- `cargo check -p dblocal-core --features mock`: **PASS** (empty `service/mock.rs` behind feature)
+- `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p localith-core`: **PASS** (exit 0, zero warnings)
+  - `Generated /home/rezkycodes/.cache/localith-target/doc/localith_core/index.html`
+- `cargo check -p localith-core --features mock`: **PASS** (empty `service/mock.rs` behind feature)
 - `cargo deny check licenses bans`: **FAIL (environment/ownership)** — `deny.toml` is owned by W0-D and absent in this workspace; default policy rejects many transitive licenses (e.g. MIT/Apache-2.0 crates flagged as not explicitly allowed under default config). `bans ok`. Cargo.lock changed as required by workspace creation; license policy enforcement is W0-D’s responsibility. Not fixed here because I must not create `deny.toml`.
-- `cargo llvm-cov -p dblocal-core --summary-only`: **PASS**
+- `cargo llvm-cov -p localith-core --summary-only`: **PASS**
 
-## 4. Coverage (files owned in dblocal-core)
+## 4. Coverage (files owned in localith-core)
 
 Overall: **95.97% lines**, **96.34% regions**, **94.91% functions** (52 tests).
 
@@ -105,9 +105,9 @@ Overall: **95.97% lines**, **96.34% regions**, **94.91% functions** (52 tests).
 | **TOTAL** | **1811** | **73** | **95.97%** |
 
 ## 5. Deviations from task/PRD/contract and why
-- **`spawn_command` signature:** implemented as `fn spawn_command(&self, ctx: &RunContext) -> Command` (infallible) to match PRD §9’s `EngineAdapter` sketch and the stated contract in `CONTRACT.md`; stub adapters cannot return a real `NotImplemented` `Command`, so they return a placeholder `dblocal-stub` command and surface `NotImplemented` via fallible operations (`initialize/health_check/shutdown`). This keeps the trait aligned with the PRD while preserving stub behavior.
-- **GUI stub returns `Ok(())`:** `dblocal_gui::run()` logs and returns success so `cargo run -p dblocal-cli` exits 0 as required by the task evidence; real GPUI app is W1-G’s responsibility.
-- **CLI prints `err.diagnostic()` (`[DBL-NNNN] ...`):** preserves stable error codes in user-visible output while keeping `DblError::user_message()`/`Display` semantics consistent; exit codes still follow `F-CLI`.
+- **`spawn_command` signature:** implemented as `fn spawn_command(&self, ctx: &RunContext) -> Command` (infallible) to match PRD §9’s `EngineAdapter` sketch and the stated contract in `CONTRACT.md`; stub adapters cannot return a real `NotImplemented` `Command`, so they return a placeholder `localith-stub` command and surface `NotImplemented` via fallible operations (`initialize/health_check/shutdown`). This keeps the trait aligned with the PRD while preserving stub behavior.
+- **GUI stub returns `Ok(())`:** `localith_gui::run()` logs and returns success so `cargo run -p localith-cli` exits 0 as required by the task evidence; real GPUI app is W1-G’s responsibility.
+- **CLI prints `err.diagnostic()` (`[LTH-NNNN] ...`):** preserves stable error codes in user-visible output while keeping `DblError::user_message()`/`Display` semantics consistent; exit codes still follow `F-CLI`.
 - **Workspace deps added in `[workspace.dependencies]` and declared in `crates/core`:** all requested crates declared; `keyring` intentionally omitted with `# W1-E adds keyring` comment. Added `gpui = { package = "gpui-pre", version = "=0.3.12" }`, `gpui-component = "=0.10.0"`, `tray-icon = "0.26"` to `[workspace.dependencies]` (not consumed yet) to satisfy AGENTS pin table and ease W1-G without Cargo.toml conflicts; `cargo metadata`/`cargo check` resolve cleanly.
 - **`cargo deny check licenses bans` not green:** no `deny.toml` (owned by W0-D), so default config rejects licenses; I did not create it.
 - **No `git push/merge/rebase`:** respected worker rules.
@@ -123,7 +123,7 @@ Overall: **95.97% lines**, **96.34% regions**, **94.91% functions** (52 tests).
 ## Required tests implemented
 - State machine: table test covers every valid `F-INS` transition and asserts `InvalidTransition` for every other (status,event) pair.
 - `InstanceName` and `Port` boundary cases; `EngineKey` string round trip/families/ports.
-- `DblPaths` layout under `with_root`, unsafe segment rejection, `resolve` honors `DBLOCAL_HOME` semantics without mutating process env.
+- `DblPaths` layout under `with_root`, unsafe segment rejection, `resolve` honors `LOCALITH_HOME` semantics without mutating process env.
 - `SecretString` never leaks via `Debug`/`Display`/nested `Debug`.
-- Error codes unique and match `^DBL-\d{4}$`; `user_message()` non-empty for every variant.
+- Error codes unique and match `^LTH-\d{4}$`; `user_message()` non-empty for every variant.
 - CLI: parses PRD §8 commands, `--help`/no-args succeed (exit 0), unknown subcommand rejected (exit 2), stub subcommands exit 1, exit-code mapping covered.

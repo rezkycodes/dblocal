@@ -71,7 +71,7 @@ impl Spawner for SystemSpawner {
             }
         };
         std::thread::Builder::new()
-            .name("dblocal-client-wait".to_owned())
+            .name("localith-client-wait".to_owned())
             .spawn(move || {
                 let _ = child.wait();
             })
@@ -146,7 +146,7 @@ mod tests {
     #[test]
     fn missing_required_client_returns_not_found() {
         let plan = LaunchPlan::new("missing-client", vec![], vec![], None, None, None)
-            .with_required_path("/tmp/definitely-missing-dblocal-client");
+            .with_required_path("/tmp/definitely-missing-localith-client");
         let err = SystemSpawner::default().spawn(&plan).unwrap_err();
         assert!(matches!(err, ClientError::ClientNotFound { .. }), "{err:?}");
     }

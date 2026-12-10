@@ -7,8 +7,8 @@
 //! `toolchain_state.rs`. Every paint comes from the active theme or
 //! [`crate::theme::tokens`] (zero colour literals).
 
-use dblocal_core::strings;
-use dblocal_core::toolchain::catalog::{Profile, ToolId};
+use localith_core::strings;
+use localith_core::toolchain::catalog::{Profile, ToolId};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;

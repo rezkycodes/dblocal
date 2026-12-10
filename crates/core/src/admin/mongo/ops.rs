@@ -15,7 +15,7 @@
 //! ## Where users live
 //!
 //! In MongoDB a user belongs to one *authentication* database and may hold roles
-//! on any database. DBLocal creates every managed login in the `admin`
+//! on any database. Localith creates every managed login in the `admin`
 //! authentication database with no roles, then grants the requested role on the
 //! target database with `updateUser` (the [`AdminExecutor`] split between
 //! `create_user` and `grant`). Superusers are `root` on `admin`.

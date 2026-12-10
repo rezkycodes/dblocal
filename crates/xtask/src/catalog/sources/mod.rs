@@ -29,11 +29,11 @@ pub use tracked::find as find_tracked;
 pub use tracked::{TrackedVersion, for_engine as tracked_for_engine};
 pub use valkey::{WAVE_ONE_VARIANTS, valkey_from_sidecars};
 
-pub use dblocal_core::catalog::{
+pub use localith_core::catalog::{
     CATALOG_SCHEMA_VERSION, CatalogArtifact, CatalogDocument, CatalogVersion,
 };
-pub use dblocal_core::model::ArchiveFormat;
-pub use dblocal_core::platform::{Arch, Os};
+pub use localith_core::model::ArchiveFormat;
+pub use localith_core::platform::{Arch, Os};
 
 /// Builds the MariaDB REST API URL for one version.
 pub fn mariadb_api_url(version: &str) -> String {
@@ -47,12 +47,12 @@ pub fn mariadb_api_url(version: &str) -> String {
 /// rejecting `redis` or `deb` entries, and older v0.1.x clients keep reading
 /// `catalog/engines.json` (`schema_version: 1`).
 pub const CATALOG_SOURCE_URL: &str =
-    "https://raw.githubusercontent.com/rezkycodes/dblocal/main/catalog/engines-v3.json";
+    "https://raw.githubusercontent.com/rezkycodes/localith/main/catalog/engines-v3.json";
 
 /// Refresh URL written into the compatible `catalog/engines-v2.json` output
 /// for released `v0.1.3`/`v0.1.4` clients.
 pub const CATALOG_V2_SOURCE_URL: &str =
-    "https://raw.githubusercontent.com/rezkycodes/dblocal/main/catalog/engines-v2.json";
+    "https://raw.githubusercontent.com/rezkycodes/localith/main/catalog/engines-v2.json";
 
 /// Failure of a source adapter.
 #[derive(Debug)]
@@ -145,7 +145,7 @@ impl HttpSource {
     fn build(github_token: Option<String>, https_only: bool) -> Result<Self, SourceError> {
         let client = reqwest::blocking::Client::builder()
             .timeout(std::time::Duration::from_secs(120))
-            .user_agent("dblocal-catalog-builder")
+            .user_agent("localith-catalog-builder")
             .https_only(https_only)
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 let previous = attempt.previous().len();

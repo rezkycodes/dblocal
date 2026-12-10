@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Build an .rpm package from a prebuilt DBLocal release binary (F-PKG-04).
+# Build an .rpm package from a prebuilt Localith release binary (F-PKG-04).
 #
 # Usage:
 #   packaging/rpm/build-rpm.sh [--version <ver>] [--arch <rpm-arch>] [--output <dir>]
 #
 # Inputs:
-#   DBLOCAL_BIN   Path to prebuilt release binary
-#                 (default: $HOME/.cache/dblocal-target-gui/release/dblocal)
+#   LOCALITH_BIN   Path to prebuilt release binary
+#                 (default: $HOME/.cache/localith-target-gui/release/localith)
 #
-# The script does NOT compile DBLocal. It packages a prebuilt binary.
+# The script does NOT compile Localith. It packages a prebuilt binary.
 # It does NOT install the resulting package on this machine.
 #
 # rpmbuild is required. If it is missing, this script exits with a clear error
@@ -53,12 +53,12 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-DBLOCAL_BIN="${DBLOCAL_BIN:-$HOME/.cache/dblocal-target-gui/release/dblocal}"
+LOCALITH_BIN="${LOCALITH_BIN:-$HOME/.cache/localith-target-gui/release/localith}"
 
 # F2: explicit --version is validated; untagged default becomes 0.0.0~git<hash>.
 # F1: prerelease '-' maps to '~' in package version for correct ordering.
 # RPM Version allows '~' for prerelease ordering; keep tag/file naming raw.
-dblocal_version_default_or_validate "$VERSION_INPUT" "$repo_root" VERSION_RAW RPM_VERSION VERSION_SNAPSHOT
+localith_version_default_or_validate "$VERSION_INPUT" "$repo_root" VERSION_RAW RPM_VERSION VERSION_SNAPSHOT
 if [ "$VERSION_SNAPSHOT" = "1" ]; then
   echo "info: snapshot build; package version $RPM_VERSION (raw: $VERSION_RAW)" >&2
 fi
@@ -71,28 +71,28 @@ if [ -z "$ARCH" ]; then
   esac
 fi
 
-if [ ! -f "$DBLOCAL_BIN" ]; then
-  echo "error: prebuilt binary not found: $DBLOCAL_BIN" >&2
-  echo "Set DBLOCAL_BIN to a prebuilt release binary. This script does not compile DBLocal." >&2
+if [ ! -f "$LOCALITH_BIN" ]; then
+  echo "error: prebuilt binary not found: $LOCALITH_BIN" >&2
+  echo "Set LOCALITH_BIN to a prebuilt release binary. This script does not compile Localith." >&2
   exit 1
 fi
-if [ ! -x "$DBLOCAL_BIN" ]; then
-  echo "error: DBLOCAL_BIN is not executable: $DBLOCAL_BIN" >&2
+if [ ! -x "$LOCALITH_BIN" ]; then
+  echo "error: LOCALITH_BIN is not executable: $LOCALITH_BIN" >&2
   exit 1
 fi
 
 # F3: compute libc floor from the binary (same check as deb). rpmbuild
 # auto-generates GLIBC requires; we log the computed floor so the build record
 # shows the real minimum. Fail clearly if readelf is missing or finds nothing.
-GLIBC_FLOOR="$(dblocal_glibc_floor "$DBLOCAL_BIN")"
-echo "info: computed libc floor from $DBLOCAL_BIN: GLIBC_${GLIBC_FLOOR}; rpmbuild will auto-generate matching libc requires" >&2
+GLIBC_FLOOR="$(localith_glibc_floor "$LOCALITH_BIN")"
+echo "info: computed libc floor from $LOCALITH_BIN: GLIBC_${GLIBC_FLOOR}; rpmbuild will auto-generate matching libc requires" >&2
 
 if ! command -v rpmbuild >/dev/null 2>&1; then
   cat >&2 <<'ERR'
 error: rpmbuild not found.
 This script cannot install packages (no sudo, no dnf/apt). Install rpm-build
 on a build machine/CI runner, or use the release workflow's RPM job.
-You can still validate the spec with: rpmspec -P packaging/rpm/dblocal.spec
+You can still validate the spec with: rpmspec -P packaging/rpm/localith.spec
 ERR
   exit 1
 fi
@@ -104,11 +104,11 @@ trap cleanup EXIT INT TERM
 topdir="$workdir/rpmbuild"
 mkdir -p "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 
-cp "$DBLOCAL_BIN" "$topdir/SOURCES/dblocal"
-cp "$repo_root/packaging/linux/dev.dblocal.DBLocal.desktop" "$topdir/SOURCES/dev.dblocal.DBLocal.desktop"
-cp "$repo_root/packaging/linux/dblocal.svg" "$topdir/SOURCES/dblocal.svg"
+cp "$LOCALITH_BIN" "$topdir/SOURCES/localith"
+cp "$repo_root/packaging/linux/dev.localith.Localith.desktop" "$topdir/SOURCES/dev.localith.Localith.desktop"
+cp "$repo_root/packaging/linux/localith.svg" "$topdir/SOURCES/localith.svg"
 for icon_size in 16 24 32 48 64 128 256 512; do
-  cp "$repo_root/packaging/icons/png/dblocal-${icon_size}.png" "$topdir/SOURCES/dblocal-${icon_size}.png"
+  cp "$repo_root/packaging/icons/png/localith-${icon_size}.png" "$topdir/SOURCES/localith-${icon_size}.png"
 done
 cp "$repo_root/COPYING" "$topdir/SOURCES/COPYING"
 if [ -f "$repo_root/docs/release/LICENSE-RING-AWSLC-NOTES.md" ]; then
@@ -116,13 +116,13 @@ if [ -f "$repo_root/docs/release/LICENSE-RING-AWSLC-NOTES.md" ]; then
 else
   : > "$topdir/SOURCES/LICENSE-RING-AWSLC-NOTES.md"
 fi
-cp "$script_dir/dblocal.spec" "$topdir/SPECS/dblocal.spec"
+cp "$script_dir/localith.spec" "$topdir/SPECS/localith.spec"
 
 rpmbuild -bb \
   --define "_topdir $topdir" \
-  --define "_dblocal_version $RPM_VERSION" \
+  --define "_localith_version $RPM_VERSION" \
   --target "$ARCH" \
-  "$topdir/SPECS/dblocal.spec" >&2
+  "$topdir/SPECS/localith.spec" >&2
 
 mkdir -p "$OUTPUT"
 rpm_path="$(find "$topdir/RPMS" -type f -name '*.rpm' | head -n 1)"

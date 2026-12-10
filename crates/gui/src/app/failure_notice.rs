@@ -6,8 +6,8 @@
 //! The heading follows the operation: a failed create says "could not be
 //! created", a failed start/restart says "could not start".
 
-use dblocal_core::service::{OperationId, UserFacingError};
-use dblocal_core::strings;
+use localith_core::service::{OperationId, UserFacingError};
+use localith_core::strings;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme, Sizable, Theme, h_flex, v_flex};

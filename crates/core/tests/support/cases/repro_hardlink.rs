@@ -8,7 +8,7 @@
 //! Run:
 //!
 //! ```sh
-//! DBLOCAL_E2E=1 cargo test -p dblocal-core --test service_e2e -- --ignored \
+//! LOCALITH_E2E=1 cargo test -p localith-core --test service_e2e -- --ignored \
 //!   --nocapture repro::hardlink
 //! ```
 
@@ -17,8 +17,8 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use dblocal_core::download::{ExtractOptions, extract_runtime};
-use dblocal_core::model::ArchiveFormat;
+use localith_core::download::{ExtractOptions, extract_runtime};
+use localith_core::model::ArchiveFormat;
 
 /// Builds a `.tar.gz` holding `root/bin/engine` plus a hard link in the same
 /// directory, `root/bin/alias -> root/bin/engine`. This is exactly the shape the
@@ -67,7 +67,7 @@ fn extract(
     archive: &Path,
     final_dir: &Path,
     options: &ExtractOptions,
-) -> dblocal_core::Result<PathBuf> {
+) -> localith_core::Result<PathBuf> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -88,7 +88,7 @@ fn extract(
 /// a regression test: the extractor accepts the link and both names resolve to
 /// the same regular-file content.
 #[test]
-#[ignore = "e2e: run with DBLOCAL_E2E=1 cargo test --test service_e2e -- --ignored repro::hardlink"]
+#[ignore = "e2e: run with LOCALITH_E2E=1 cargo test --test service_e2e -- --ignored repro::hardlink"]
 fn repro_a_safe_in_tree_hard_link_is_accepted() {
     super::require_e2e();
 
@@ -126,12 +126,12 @@ fn repro_a_safe_in_tree_hard_link_is_accepted() {
 /// regression test: the real archive extracts, the expected binaries exist, and
 /// hard-linked timezone files remain readable.
 #[test]
-#[ignore = "e2e: run with DBLOCAL_E2E=1 cargo test --test service_e2e -- --ignored repro::hardlink"]
+#[ignore = "e2e: run with LOCALITH_E2E=1 cargo test --test service_e2e -- --ignored repro::hardlink"]
 fn repro_the_shipped_postgres_archive_extracts() {
     super::require_e2e();
 
     let Some(archive) = cached_archive("postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz") else {
-        eprintln!("skipping: the PostgreSQL 18.7.0 archive is not cached in ~/.cache/dblocal-dev");
+        eprintln!("skipping: the PostgreSQL 18.7.0 archive is not cached in ~/.cache/localith-dev");
         return;
     };
     let dir = tempfile::tempdir().expect("tempdir");
@@ -175,7 +175,7 @@ fn repro_the_shipped_postgres_archive_extracts() {
 }
 
 fn cached_archive(name: &str) -> Option<PathBuf> {
-    let cache = std::env::var_os("HOME").map(|home| Path::new(&home).join(".cache/dblocal-dev"))?;
+    let cache = std::env::var_os("HOME").map(|home| Path::new(&home).join(".cache/localith-dev"))?;
     let path = cache.join(name);
     path.is_file().then_some(path)
 }

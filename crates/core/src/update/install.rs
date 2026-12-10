@@ -1,7 +1,7 @@
 //! Install planning, atomic application, desktop/icon sync, rollback, and restart
 //! for self-updates.
 //!
-//! Replacing DBLocal never touches or signals any running database server: engine
+//! Replacing Localith never touches or signals any running database server: engine
 //! processes are spawned detached and adopted on next startup by reconciliation.
 
 use std::path::{Path, PathBuf};
@@ -32,7 +32,7 @@ pub const MSI_EXIT_REBOOT_REQUIRED: i32 = 3010;
 pub const LAST_UPDATE_ERROR_FILE: &str = "last-error.txt";
 /// File name of the copied updater binary placed inside the private staging
 /// directory so Windows never executes the helper from the target being replaced.
-const STAGED_HELPER_EXE_NAME: &str = "dblocal-updater.exe";
+const STAGED_HELPER_EXE_NAME: &str = "localith-updater.exe";
 /// Marker file placed inside a `run-*` staging directory when a deferred
 /// Windows update is waiting for the user to restart (or for the helper to run).
 pub const STAGED_PENDING_MARKER: &str = "pending";
@@ -266,7 +266,7 @@ fn sibling_temp_path(target: &Path) -> PathBuf {
     let name = target
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "dblocal".to_owned());
+        .unwrap_or_else(|| "localith".to_owned());
     target.with_file_name(format!(".{name}.update-{}", std::process::id()))
 }
 
@@ -275,7 +275,7 @@ fn sibling_extract_dir(target: &Path) -> PathBuf {
     let name = target
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "dblocal".to_owned());
+        .unwrap_or_else(|| "localith".to_owned());
     target.with_file_name(format!(".{name}.stage-{}-{nonce:016x}", std::process::id()))
 }
 
@@ -283,7 +283,7 @@ fn backup_path(target: &Path) -> PathBuf {
     let name = target
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "dblocal".to_owned());
+        .unwrap_or_else(|| "localith".to_owned());
     target.with_file_name(format!("{name}.old"))
 }
 
@@ -298,7 +298,7 @@ fn backup_path(target: &Path) -> PathBuf {
 /// - `AppImage`: copies into a sibling temp file, runs `--version` smoke check
 ///   **before** swapping, backs up `<appimage>.old`, and atomically renames over
 ///   `$APPIMAGE`.
-/// - `WindowsZip`: extracts `dblocal.exe`, attempts in-place rename swap, or
+/// - `WindowsZip`: extracts `localith.exe`, attempts in-place rename swap, or
 ///   falls back to [`RestartAction::RunWindowsZipHelper`].
 /// - `WindowsMsi` (per-user): stages the `.msi` and returns
 ///   [`RestartAction::RunWindowsMsi`].
@@ -411,7 +411,7 @@ fn apply_linux_appimage(
     let stage_dir = sibling_extract_dir(&target);
     let outcome = (|| -> UpdateResult<RestartAction> {
         ensure_private_dir(&stage_dir)?;
-        let candidate = stage_dir.join("dblocal.AppImage");
+        let candidate = stage_dir.join("localith.AppImage");
         copy_with_mode(staged.staged_path(), &candidate, &target)?;
         ensure_executable(&candidate)?;
         fsync_path(&candidate)?;
@@ -474,7 +474,7 @@ fn apply_windows_zip(
     })
 }
 
-/// Copies `current_exe` into `run_dir/dblocal-updater.exe` so the detached
+/// Copies `current_exe` into `run_dir/localith-updater.exe` so the detached
 /// Windows helper runs from the private staging directory rather than from the
 /// installed target binary being replaced by `msiexec` or zip swap.
 fn stage_windows_helper_copy(current_exe: &Path, run_dir: &Path) -> UpdateResult<PathBuf> {
@@ -636,13 +636,13 @@ fn install_desktop_and_icons(
     }
 
     let apps_dir = data_home.join("applications");
-    let desktop_dest = apps_dir.join("dev.dblocal.DBLocal.desktop");
+    let desktop_dest = apps_dir.join("dev.localith.Localith.desktop");
 
     // Ownership guard:
     // - If a desktop entry already exists, only rewrite it when its Exec= points
     //   at THIS binary, so a second portable copy never hijacks the menu entry.
     // - If no desktop entry exists yet, only create one when installed where
-    //   `packaging/install.sh` installs by default (`$HOME/.local/bin/dblocal`,
+    //   `packaging/install.sh` installs by default (`$HOME/.local/bin/localith`,
     //   or an explicit test override).
     if desktop_dest.is_file() {
         if !desktop_entry_points_to(&desktop_dest, installed_bin) {
@@ -686,7 +686,7 @@ fn install_desktop_and_icons(
             reason: format!("could not read extracted SVG icon: {source}"),
         })?;
         atomic_write_file(
-            &data_home.join("icons/hicolor/scalable/apps/dblocal.svg"),
+            &data_home.join("icons/hicolor/scalable/apps/localith.svg"),
             &bytes,
             0o644,
         )?;
@@ -696,7 +696,7 @@ fn install_desktop_and_icons(
         let bytes = std::fs::read(png_src).map_err(|source| UpdateError::ApplyFailed {
             reason: format!("could not read extracted {size}x{size} PNG icon: {source}"),
         })?;
-        let dest = data_home.join(format!("icons/hicolor/{size}x{size}/apps/dblocal.png"));
+        let dest = data_home.join(format!("icons/hicolor/{size}x{size}/apps/localith.png"));
         atomic_write_file(&dest, &bytes, 0o644)?;
     }
 
@@ -736,7 +736,7 @@ fn is_default_install_sh_location(installed_bin: &Path) -> bool {
     if home.is_empty() {
         return false;
     }
-    let default_bin = PathBuf::from(home).join(".local/bin/dblocal");
+    let default_bin = PathBuf::from(home).join(".local/bin/localith");
     let expected = std::fs::canonicalize(&default_bin).unwrap_or(default_bin);
     let actual =
         std::fs::canonicalize(installed_bin).unwrap_or_else(|_| installed_bin.to_path_buf());
@@ -1121,7 +1121,7 @@ fn execute_restart_command(mut cmd: std::process::Command) -> UpdateResult<()> {
 }
 
 /// Derives `<staging_dir>/last-error.txt` from a staged helper path
-/// `<staging_dir>/run-.../dblocal-updater.exe`.
+/// `<staging_dir>/run-.../localith-updater.exe`.
 fn helper_error_file_for(helper_exe: &Path) -> Option<PathBuf> {
     let run_dir = helper_exe.parent()?;
     let staging_dir = run_dir.parent()?;
@@ -1135,7 +1135,7 @@ pub struct WindowsHelperArgs {
     pub pid: u32,
     /// Verified `.msi` installer path (mutually exclusive with `staged`).
     pub msi: Option<PathBuf>,
-    /// Verified extracted `dblocal.exe` path (mutually exclusive with `msi`).
+    /// Verified extracted `localith.exe` path (mutually exclusive with `msi`).
     pub staged: Option<PathBuf>,
     /// Installed executable path to replace and/or relaunch.
     pub target: PathBuf,
@@ -1149,14 +1149,14 @@ pub struct WindowsHelperArgs {
     pub relaunch_arg: Option<String>,
 }
 
-/// Executes the detached post-exit helper (`dblocal --apply-update ...`).
+/// Executes the detached post-exit helper (`localith --apply-update ...`).
 ///
 /// Waits up to 60 seconds for `args.pid` to exit; if it does not exit in time,
 /// aborts without modifying files and persists the error. Otherwise runs
 /// `msiexec.exe /i <msi> /passive` (accepting exit 0 and 3010 reboot-required)
 /// or swaps `staged` over `target` with backup + rollback. On failure, persists
 /// the error and relaunches the previous app so the user is never left without
-/// DBLocal or feedback.
+/// Localith or feedback.
 pub fn run_windows_apply_helper(args: &WindowsHelperArgs) -> UpdateResult<()> {
     run_windows_apply_helper_with(
         args,
@@ -1201,7 +1201,7 @@ pub(crate) fn run_windows_apply_helper_with(
     let result = (|| -> UpdateResult<()> {
         if !wait_fn(args.pid) {
             let reason = format!(
-                "previous DBLocal process (PID {}) did not exit within {}s; update aborted",
+                "previous Localith process (PID {}) did not exit within {}s; update aborted",
                 args.pid,
                 WINDOWS_HELPER_WAIT_TIMEOUT.as_secs()
             );

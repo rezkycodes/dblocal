@@ -366,7 +366,7 @@ fn seed_any(path: &std::path::Path, engine: EngineKey) {
 
 /// The backup directory for the test instance has no files yet.
 fn backup_count(harness: &Harness) -> usize {
-    let dir = harness.paths.root().join("dblocal-backups").join("cfg");
+    let dir = harness.paths.root().join("localith-backups").join("cfg");
     fs::read_dir(&dir)
         .map(|entries| entries.filter_map(Result::ok).count())
         .unwrap_or(0)

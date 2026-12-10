@@ -199,7 +199,7 @@ fn mock_check_update_reports_up_to_date_at_the_mock_version() {
 fn mock_apply_update_refuses_a_package_manager_install() {
     let service = MockService::deterministic();
     service.set_install_kind(InstallKind::DistPackage {
-        exe_path: "/usr/bin/dblocal".into(),
+        exe_path: "/usr/bin/localith".into(),
         hint: PackageManagerHint::Dpkg,
     });
     let err = service.apply_update().expect_err("refused");

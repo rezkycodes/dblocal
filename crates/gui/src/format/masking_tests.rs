@@ -1,6 +1,6 @@
 //! Masking tests, split from `format/tests.rs` to stay under the file limit.
 
-use dblocal_core::model::EngineKey;
+use localith_core::model::EngineKey;
 
 use super::*;
 
@@ -39,8 +39,8 @@ fn dotenv_masking_replaces_only_the_password_line() {
 
 #[test]
 fn dotenv_masking_with_secret_covers_real_builder_output() {
-    use dblocal_core::engine::{Credential, uri as core_uri};
-    use dblocal_core::secret::SecretString;
+    use localith_core::engine::{Credential, uri as core_uri};
+    use localith_core::secret::SecretString;
 
     // The secret contains characters that need percent-encoding in the URI.
     let raw = "p@ss:w/rd%";

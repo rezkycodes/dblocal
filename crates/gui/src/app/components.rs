@@ -16,8 +16,8 @@ use gpui_kit::{
     px, svg,
 };
 
-use dblocal_core::model::{EngineKey, InstanceStatus};
-use dblocal_core::toolchain::ToolId;
+use localith_core::model::{EngineKey, InstanceStatus};
+use localith_core::toolchain::ToolId;
 
 use crate::format::{self, StatusGlyph};
 use crate::theme::tokens;

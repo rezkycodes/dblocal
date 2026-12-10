@@ -9,8 +9,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::DblService;
+use localith_core::model::InstanceStatus;
+use localith_core::service::DblService;
 use gpui_kit::TestAppContext;
 
 use crate::app::scripted_service::ScriptedService;
@@ -31,7 +31,7 @@ pub(crate) fn fixture(
 /// differs from PostgreSQL's (MongoDB asks for an initial collection).
 pub(crate) fn fixture_with(
     cx: &mut TestAppContext,
-    extra: Vec<(dblocal_core::model::EngineKey, String)>,
+    extra: Vec<(localith_core::model::EngineKey, String)>,
 ) -> (
     gpui_kit::Entity<Workspace>,
     ScriptedService,
@@ -52,7 +52,7 @@ pub(crate) fn open_databases(
     view: &gpui_kit::Entity<Workspace>,
     service: &ScriptedService,
     cx: &mut gpui_kit::VisualTestContext,
-) -> dblocal_core::model::InstanceId {
+) -> localith_core::model::InstanceId {
     let id = service.id_with(InstanceStatus::Running);
     open_databases_for(view, &id, cx);
     id
@@ -61,7 +61,7 @@ pub(crate) fn open_databases(
 /// The same, for a specific instance (the MongoDB fixture has two running ones).
 pub(crate) fn open_databases_for(
     view: &gpui_kit::Entity<Workspace>,
-    id: &dblocal_core::model::InstanceId,
+    id: &localith_core::model::InstanceId,
     cx: &mut gpui_kit::VisualTestContext,
 ) {
     view.update(cx, |this, cx| this.open_tab(id.clone(), cx));

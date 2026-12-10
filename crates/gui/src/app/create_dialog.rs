@@ -10,9 +10,9 @@
 //! Validation goes through the service's `validate_spec`, so the form and the
 //! real backend agree on every rule.
 
-use dblocal_core::model::AuthMode;
-use dblocal_core::service::EngineEntry;
-use dblocal_core::strings;
+use localith_core::model::AuthMode;
+use localith_core::service::EngineEntry;
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;
@@ -446,10 +446,10 @@ fn latest_only_toggle(
 
 /// The colour of a row's support-status badge.
 fn status_badge_colour(
-    version: &dblocal_core::service::VersionEntry,
+    version: &localith_core::service::VersionEntry,
     theme: &Theme,
 ) -> gpui_kit::Hsla {
-    use dblocal_core::model::VersionStatus;
+    use localith_core::model::VersionStatus;
     match version.status {
         Some(VersionStatus::Lts) => theme.primary,
         Some(VersionStatus::Innovation) => theme.info,
@@ -489,7 +489,7 @@ fn render_fields(
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement {
     let _ = cx;
-    let is_rustfs = form.engine == dblocal_core::model::EngineKey::Rustfs;
+    let is_rustfs = form.engine == localith_core::model::EngineKey::Rustfs;
     let superuser_label = if is_rustfs {
         "Access key"
     } else {
@@ -566,7 +566,7 @@ fn render_engine_options(
     theme: &Theme,
     cx: &mut Context<Workspace>,
 ) -> AnyElement {
-    if form.engine == dblocal_core::model::EngineKey::Rustfs {
+    if form.engine == localith_core::model::EngineKey::Rustfs {
         let enabled = form.console_enabled;
         v_flex()
             .gap_1()
@@ -597,7 +597,7 @@ fn render_engine_options(
                 .pl(px(24.)),
             )
             .into_any_element()
-    } else if form.engine == dblocal_core::model::EngineKey::Mongodb {
+    } else if form.engine == localith_core::model::EngineKey::Mongodb {
         // MongoDB always authenticates from the first start, so the no-password
         // option is not offered; instead the SSPL licence note appears here,
         // where the engine is chosen.

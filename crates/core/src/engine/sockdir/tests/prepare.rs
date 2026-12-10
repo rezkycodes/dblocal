@@ -43,7 +43,7 @@ fn prepare_run_recreates_the_tmpdir_and_a_fallback_dir() {
     let l = layout();
     let xdg = l._dir.path().join("xdg");
     fs::create_dir_all(&xdg).expect("xdg");
-    let fb = xdg.join("dblocal");
+    let fb = xdg.join("localith");
     let sock = fb.join("m42200-abc123def456.sock");
     fs::write(
         &l.config,
@@ -82,7 +82,7 @@ fn prepare_run_removes_a_stale_socket_and_refuses_a_regular_file() {
     let l = layout();
     let xdg = l._dir.path().join("xdg");
     fs::create_dir_all(&xdg).expect("xdg");
-    let fb = private(&xdg.join("dblocal"));
+    let fb = private(&xdg.join("localith"));
     let sock = fb.join("m42200-abc123def456.sock");
     bind_socket(&sock);
     fs::write(&l.config, format!("[mysqld]\nsocket={}\n", sock.display())).expect("cnf");
@@ -102,14 +102,14 @@ fn prepare_run_refuses_a_symlinked_or_loose_fallback_dir() {
     let xdg = l._dir.path().join("xdg");
     fs::create_dir_all(&xdg).expect("xdg");
     let target = private(&l._dir.path().join("target"));
-    let link = xdg.join("dblocal");
+    let link = xdg.join("localith");
     symlink(&target, &link).expect("symlink");
     let sock = link.join("m42200-abc123def456.sock");
     fs::write(&l.config, format!("[mysqld]\nsocket={}\n", sock.display())).expect("cnf");
     let err = prepare_run(&spec(&l, Some(xdg.as_os_str().to_os_string()))).expect_err("symlink");
     assert!(err.to_string().contains("not a real directory"), "{err}");
 
-    let loose = l._dir.path().join("loose-xdg").join("dblocal");
+    let loose = l._dir.path().join("loose-xdg").join("localith");
     fs::create_dir_all(&loose).expect("loose");
     fs::set_permissions(&loose, fs::Permissions::from_mode(0o755)).expect("chmod");
     let sock = loose.join("m42200-abc123def456.sock");

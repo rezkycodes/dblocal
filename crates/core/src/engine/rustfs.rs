@@ -23,7 +23,7 @@ use crate::model::{AuthMode, EngineKey, StartFailure};
 use crate::secret::SecretString;
 use crate::service::UriFormat;
 
-/// Default upstream credentials that DBLocal must always refuse to use.
+/// Default upstream credentials that Localith must always refuse to use.
 const FORBIDDEN_DEFAULT_CREDENTIAL: &str = "rustfsadmin";
 /// Timeout for a single HTTP `/health/ready` probe.
 const HEALTH_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -145,7 +145,7 @@ impl EngineAdapter for RustfsAdapter {
 
 /// Prepares runtime directories and validates credentials before starting RustFS.
 ///
-/// No Linux shared-library preflight is needed because DBLocal ships the static
+/// No Linux shared-library preflight is needed because Localith ships the static
 /// musl build (`rustfs-linux-*-musl`) with zero dynamic library dependencies.
 pub fn prepare_run(ctx: &RunContext) -> Result<()> {
     let cred = ctx

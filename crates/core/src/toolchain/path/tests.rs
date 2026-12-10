@@ -57,7 +57,7 @@ fn apply_edits_every_existing_rc_file_and_writes_a_backup() {
     assert_eq!(report.changed.len(), 2);
     assert_eq!(report.failures.len(), 0);
     assert!(report.backups.len() == 2);
-    assert!(home_path.join(".bashrc.dblocal-backup").exists());
+    assert!(home_path.join(".bashrc.localith-backup").exists());
     let bashrc = std::fs::read_to_string(home_path.join(".bashrc")).expect("read");
     assert!(has_block(&bashrc));
     assert!(
@@ -113,7 +113,7 @@ fn block_shims_dir_is_read_back() {
 
 #[test]
 fn doctor_reports_missing_not_first_shadow_and_dangling() {
-    let shims = Path::new("/home/u/.dblocal/bin");
+    let shims = Path::new("/home/u/.localith/bin");
     // Missing.
     let findings = diagnose("/usr/bin:/bin", shims, Os::Linux, &[], None);
     assert!(
@@ -123,14 +123,14 @@ fn doctor_reports_missing_not_first_shadow_and_dangling() {
     );
 
     // First: clean.
-    let findings = diagnose("/home/u/.dblocal/bin:/usr/bin", shims, Os::Linux, &[], None);
+    let findings = diagnose("/home/u/.localith/bin:/usr/bin", shims, Os::Linux, &[], None);
     assert!(
         findings.is_empty(),
         "clean PATH must have no findings: {findings:?}"
     );
 
     // Not first.
-    let findings = diagnose("/usr/bin:/home/u/.dblocal/bin", shims, Os::Linux, &[], None);
+    let findings = diagnose("/usr/bin:/home/u/.localith/bin", shims, Os::Linux, &[], None);
     assert!(
         findings
             .iter()
@@ -166,7 +166,7 @@ fn doctor_reports_a_dangling_shim() {
     std::fs::create_dir_all(shim.parent().unwrap()).expect("mkdir");
     std::fs::write(
         &shim,
-        "#!/bin/sh\n# DBLocal shim\nexec '/does/not/exist/bin/php' \"$@\"\n",
+        "#!/bin/sh\n# Localith shim\nexec '/does/not/exist/bin/php' \"$@\"\n",
     )
     .expect("shim");
     let shims = vec![("php".to_owned(), shim)];
@@ -187,9 +187,9 @@ fn doctor_reports_a_dangling_shim() {
 
 #[test]
 fn doctor_reports_a_stale_block_dir() {
-    let shims = Path::new("/home/u/.dblocal/bin");
+    let shims = Path::new("/home/u/.localith/bin");
     let findings = diagnose(
-        "/home/u/.dblocal/bin:/usr/bin",
+        "/home/u/.localith/bin:/usr/bin",
         shims,
         Os::Linux,
         &[],
@@ -230,10 +230,10 @@ fn finding_codes_and_messages_are_present() {
 
 #[test]
 fn windows_path_round_trips() {
-    let shims = Path::new(r"C:\Users\u\.dblocal\bin");
+    let shims = Path::new(r"C:\Users\u\.localith\bin");
     let original = r"C:\Windows;C:\Windows\System32";
     let prepended = prepend_windows_path(original, shims);
-    assert!(prepended.starts_with(r"C:\Users\u\.dblocal\bin;"));
+    assert!(prepended.starts_with(r"C:\Users\u\.localith\bin;"));
     // Idempotent.
     assert_eq!(prepend_windows_path(&prepended, shims), prepended);
     // Removed exactly.
@@ -243,12 +243,12 @@ fn windows_path_round_trips() {
 
 #[test]
 fn windows_prepend_moves_an_existing_entry_to_the_front() {
-    let shims = Path::new(r"C:\Users\u\.dblocal\bin");
-    let current = r"C:\Windows;C:\Users\u\.dblocal\bin;C:\Windows\System32";
+    let shims = Path::new(r"C:\Users\u\.localith\bin");
+    let current = r"C:\Windows;C:\Users\u\.localith\bin;C:\Windows\System32";
     let result = prepend_windows_path(current, shims);
-    assert!(result.starts_with(r"C:\Users\u\.dblocal\bin;"), "{result}");
+    assert!(result.starts_with(r"C:\Users\u\.localith\bin;"), "{result}");
     assert_eq!(
-        result.matches("dblocal").count(),
+        result.matches("localith").count(),
         1,
         "no duplicate: {result}"
     );
@@ -256,9 +256,9 @@ fn windows_prepend_moves_an_existing_entry_to_the_front() {
 
 #[test]
 fn path_contains_is_case_and_separator_insensitive_on_windows() {
-    let shims = Path::new(r"C:\Users\u\.dblocal\bin");
+    let shims = Path::new(r"C:\Users\u\.localith\bin");
     assert!(path_contains(
-        r"c:\windows;c:\users\u\.dblocal\BIN",
+        r"c:\windows;c:\users\u\.localith\BIN",
         shims,
         Os::Windows
     ));
@@ -293,13 +293,13 @@ fn windows_env_trait_applies_and_removes_idempotently() {
     }
 
     let env = FakeWinEnv(std::cell::RefCell::new(Some(r"C:\Windows".to_owned())));
-    let shims = Path::new(r"C:\Users\u\.dblocal\bin");
+    let shims = Path::new(r"C:\Users\u\.localith\bin");
 
     let first = crate::toolchain::path::apply_windows_with(&env, shims).expect("apply 1");
     assert_eq!(first.changed.len(), 1);
     assert_eq!(
         env.0.borrow().as_deref(),
-        Some(r"C:\Users\u\.dblocal\bin;C:\Windows")
+        Some(r"C:\Users\u\.localith\bin;C:\Windows")
     );
 
     let second = crate::toolchain::path::apply_windows_with(&env, shims).expect("apply 2");
@@ -316,10 +316,10 @@ fn fish_fragment_created_idempotently_and_removed_safely() {
     let dir = tempdir().expect("tmp");
     let fish_dir = dir.path().join(".config/fish");
     std::fs::create_dir_all(&fish_dir).expect("mkdir fish");
-    let shims = dir.path().join(".dblocal/bin");
-    let frag = dir.path().join(".config/fish/conf.d/dblocal.fish");
+    let shims = dir.path().join(".localith/bin");
+    let frag = dir.path().join(".config/fish/conf.d/localith.fish");
 
-    // First apply creates conf.d/dblocal.fish with fish syntax (no POSIX `case`).
+    // First apply creates conf.d/localith.fish with fish syntax (no POSIX `case`).
     let first = apply_posix(dir.path(), &shims);
     assert!(first.changed.contains(&frag), "{first:?}");
     let text = std::fs::read_to_string(&frag).expect("read fish");
@@ -376,7 +376,7 @@ fn rc_write_is_atomic_and_preserves_symlink_and_mode() {
     let link_rc = dir.path().join(".bashrc");
     std::os::unix::fs::symlink(&real_rc, &link_rc).expect("symlink");
 
-    let shims = dir.path().join(".dblocal/bin");
+    let shims = dir.path().join(".localith/bin");
     let report = apply_posix(dir.path(), &shims);
     assert!(report.changed.contains(&link_rc), "{report:?}");
     assert!(

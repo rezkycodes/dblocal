@@ -4,7 +4,7 @@
 //! decides whether this process is *the* app for its data home:
 //!
 //! - It acquires the per-home lock and local channel from
-//!   [`dblocal_core::single_instance`].
+//!   [`localith_core::single_instance`].
 //! - If another app owns the home it sends one `show` or `autostart` request and
 //!   exits (`HandedOff` / `AlreadyRunning`), or, for a restart relaunch, waits out
 //!   and then retries.
@@ -17,8 +17,8 @@
 
 use std::sync::{Arc, OnceLock};
 
-use dblocal_core::paths::DblPaths;
-use dblocal_core::single_instance::{
+use localith_core::paths::DblPaths;
+use localith_core::single_instance::{
     self, AppGuard, AppGuardOutcome, ListenerExit, ShowRequest, SingleInstanceError,
 };
 
@@ -55,7 +55,7 @@ pub enum ListenerState {
     /// The accept loop is running.
     Serving,
     /// The loop ended because the listening handle became unusable; the text is
-    /// the error. Later launches report `DBL-8703` until the app restarts.
+    /// the error. Later launches report `LTH-8703` until the app restarts.
     Exited(String),
     /// The thread ended without reporting a reason, which means it panicked.
     Died,
@@ -237,7 +237,7 @@ fn start_serving(mut guard: AppGuard) -> Arc<AppGuardHandle> {
     let thread = guard.take_listener().and_then(|listener| {
         let tx = signal.sender();
         let ended = Arc::clone(&exit);
-        let builder = std::thread::Builder::new().name("dblocal-show-listener".to_owned());
+        let builder = std::thread::Builder::new().name("localith-show-listener".to_owned());
         builder
             .spawn(move || {
                 // The request is not secret; the sender's version is only used for
@@ -282,7 +282,7 @@ mod tests {
 
     use super::trail::{Trail, connect, exchange, read_reply, send};
     use super::*;
-    use dblocal_core::single_instance::SHOW_REQUEST_TIMEOUT;
+    use localith_core::single_instance::SHOW_REQUEST_TIMEOUT;
     use std::time::Duration;
 
     #[test]

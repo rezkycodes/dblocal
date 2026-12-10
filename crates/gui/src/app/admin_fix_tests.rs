@@ -6,8 +6,8 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::UserFacingError;
+use localith_core::model::InstanceStatus;
+use localith_core::service::UserFacingError;
 use gpui_kit::Focusable as _;
 use gpui_kit::TestAppContext;
 
@@ -228,7 +228,7 @@ fn a_successful_create_clears_the_name_fields(cx: &mut TestAppContext) {
 fn a_failed_create_keeps_the_name(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
-        script.create_database = Err(UserFacingError::new("DBL-8104", "already exists"));
+        script.create_database = Err(UserFacingError::new("LTH-8104", "already exists"));
     });
     let id = open_databases(&view, &service, cx);
     set_db_name(&view, "shop_db", cx);
@@ -277,7 +277,7 @@ fn a_drop_reports_itself_in_the_status_bar(cx: &mut TestAppContext) {
 fn a_failed_drop_does_not_confirm(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
-        script.drop_database = Err(UserFacingError::new("DBL-8106", "still in use"));
+        script.drop_database = Err(UserFacingError::new("LTH-8106", "still in use"));
     });
     let id = open_databases(&view, &service, cx);
     view.update(cx, |this, cx| {
@@ -297,12 +297,12 @@ fn a_failed_drop_does_not_confirm(cx: &mut TestAppContext) {
         !toast.contains("deleted"),
         "a failed drop must not claim it happened: {toast}"
     );
-    assert_eq!(error.as_deref(), Some("DBL-8106"));
+    assert_eq!(error.as_deref(), Some("LTH-8106"));
 }
 
 /// F5: no code from the core registry is invented on the dead no-database path.
 ///
-/// `create_user` used to build `DBL-8106` ("database in use") with the label
+/// `create_user` used to build `LTH-8106` ("database in use") with the label
 /// "Database" when nothing was chosen. The button is disabled in that state, so
 /// the branch is unreachable from the UI — but a stray code must not exist.
 #[gpui_kit::test]
@@ -374,7 +374,7 @@ fn admin_changed_invalidates_a_non_visible_instance(cx: &mut TestAppContext) {
         this.state.upsert_instance(changed);
         // Its rows are stale-but-ready, as a tab read before it went background.
         this.admin.entry(&other).data = Loadable::Ready(crate::app::admin_state::AdminData {
-            databases: vec![dblocal_core::service::DatabaseInfo::new(
+            databases: vec![localith_core::service::DatabaseInfo::new(
                 "stale", "postgres", 4096,
             )],
             users: Vec::new(),
@@ -430,9 +430,9 @@ fn the_one_time_secret_never_leaves_the_dialog(cx: &mut TestAppContext) {
     const CANARY: &str = "canary-pwd-8f3a";
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
-        script.create_user = Ok(dblocal_core::secret::SecretString::new(CANARY));
-        script.reset_password = Ok(dblocal_core::secret::SecretString::new(CANARY));
-        script.uri = Ok(dblocal_core::secret::SecretString::new(format!(
+        script.create_user = Ok(localith_core::secret::SecretString::new(CANARY));
+        script.reset_password = Ok(localith_core::secret::SecretString::new(CANARY));
+        script.uri = Ok(localith_core::secret::SecretString::new(format!(
             "postgresql://postgres:{CANARY}@127.0.0.1:5432/postgres"
         )));
     });
@@ -578,7 +578,7 @@ fn a_status_change_invalidates_a_non_visible_instance(cx: &mut TestAppContext) {
     let visible = open_databases(&view, &service, cx);
     let other = service.id_with(InstanceStatus::Stopped);
     // Its rows are a fresh, ready answer taken while it was the visible tab.
-    let planted = vec![dblocal_core::service::DatabaseInfo::new(
+    let planted = vec![localith_core::service::DatabaseInfo::new(
         "stale", "postgres", 4096,
     )];
     view.update(cx, |this, _| {

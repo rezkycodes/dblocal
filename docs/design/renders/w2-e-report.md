@@ -89,7 +89,7 @@ The test asserts 8 / 2 / 1 and, for the 200-line follow case, exactly
   `UriView` as a `SecretString`, redacted by `Debug`), extracts the password, and replaces the raw
   **and** percent-encoded forms everywhere. It also masks any value with `scheme://…:…@` userinfo
   and any `*PASSWORD` key. `masked_env_rows` uses it in the hidden path.
-- Tests use the real `dblocal_core::engine::uri::{build_uri, build_dotenv}` builder with the secret
+- Tests use the real `localith_core::engine::uri::{build_uri, build_dotenv}` builder with the secret
   `p@ss:w/rd%` for PostgreSQL, MySQL, MariaDB and Valkey; they assert the raw and encoded forms never
   appear, that Show reveals and Hide clears, and that the tab-close path (`forget_uri`) drops it.
 - Mutation proof: restoring the round-1 `mask_dotenv` (only `DB_PASSWORD=`/`REDIS_PASSWORD=` prefixes)
@@ -149,19 +149,19 @@ Only `copy_uri` writes the plaintext, and only from the two explicit copy button
 
 ## 4. Quality gates
 
-Target: `CARGO_TARGET_DIR=$HOME/.cache/dblocal-target-gui-w2-ui-port`.
+Target: `CARGO_TARGET_DIR=$HOME/.cache/localith-target-gui-w2-ui-port`.
 
 | Command | Result | Key output |
 |---|---|---|
 | `cargo fmt --all -- --check` | PASS | `FMT_OK` |
-| `cargo clippy -p dblocal-gui --all-targets -- -D warnings` | PASS | `Finished dev profile ... (0 warnings)` |
-| `cargo test -p dblocal-core --lib --features mock` | PASS | `563 passed; 0 failed; 1 ignored` |
-| `cargo test -p dblocal-gui --lib` | PASS | `123 passed; 0 failed` |
-| `cargo test -p dblocal-gui --lib` ×40 | PASS | `GUI_LIB_LOOP pass=40 fail=0` |
-| `cargo test -p dblocal-gui --test contrast_table` | PASS | `1 passed` |
-| `cargo test -p dblocal-gui --test render -- --test-threads=1` | PASS | `9 passed; 0 failed` |
+| `cargo clippy -p localith-gui --all-targets -- -D warnings` | PASS | `Finished dev profile ... (0 warnings)` |
+| `cargo test -p localith-core --lib --features mock` | PASS | `563 passed; 0 failed; 1 ignored` |
+| `cargo test -p localith-gui --lib` | PASS | `123 passed; 0 failed` |
+| `cargo test -p localith-gui --lib` ×40 | PASS | `GUI_LIB_LOOP pass=40 fail=0` |
+| `cargo test -p localith-gui --test contrast_table` | PASS | `1 passed` |
+| `cargo test -p localith-gui --test render -- --test-threads=1` | PASS | `9 passed; 0 failed` |
 | render binary, default threads ×20 | PASS | `RENDER_LOOP pass=20 fail=0`, no watchdog |
-| `cargo llvm-cov -p dblocal-gui --summary-only` | PASS | `TOTAL Lines 82.42%` |
+| `cargo llvm-cov -p localith-gui --summary-only` | PASS | `TOTAL Lines 82.42%` |
 | `cargo deny check licenses bans` | PASS | `bans ok, licenses ok` |
 
 Coverage for the files I touched: `format/mod.rs` 95.56 %, `format/placeholders.rs` 100 %,
@@ -169,7 +169,7 @@ Coverage for the files I touched: `format/mod.rs` 95.56 %, `format/placeholders.
 `app/preview.rs` 94.24 %, `app/screens/overview.rs` 87.94 %,
 `app/screens/databases.rs` 70.16 % (layout-heavy), `app/screens.rs` 78.04 % (layout).
 
-## 5. Renders regenerated (DBLOCAL_UPDATE_RENDERS=1)
+## 5. Renders regenerated (LOCALITH_UPDATE_RENDERS=1)
 
 Changed: `databases-product-light.png` (card-1 header row/padding), `logs-diagnosis-dark.png`,
 `logs-light.png`, `overview-dark.png`, `overview-light.png` (masked `.env`), `overview-failed-dark.png`,

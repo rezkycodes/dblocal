@@ -10,7 +10,7 @@
 //! has no poll/sleep interval; it parks on `broadcast::recv()` and forwards to
 //! flume, so the latency is the wake + model update cost, not a timer.
 //!
-//! Run: `cargo test -p dblocal-gui --lib tray_latency -- --nocapture`
+//! Run: `cargo test -p localith-gui --lib tray_latency -- --nocapture`
 
 #![cfg(test)]
 #![allow(clippy::expect_used, clippy::unwrap_used)]
@@ -19,13 +19,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use dblocal_core::error::Result;
-use dblocal_core::model::{
+use localith_core::error::Result;
+use localith_core::model::{
     ArchivedData, AuthMode, DeleteMode, EngineKey, InstanceId, InstanceName, InstanceSpec,
     InstanceStatus, Port, Runtime,
 };
-use dblocal_core::secret::SecretString;
-use dblocal_core::service::{
+use localith_core::secret::SecretString;
+use localith_core::service::{
     CatalogView, DblService, InstanceView, OperationId, ServiceEvent, UriFormat,
 };
 use tokio::sync::broadcast;
@@ -50,7 +50,7 @@ impl EchoService {
             AuthMode::Password,
         )
         .expect("spec");
-        let instance = dblocal_core::model::Instance::new(
+        let instance = localith_core::model::Instance::new(
             &spec,
             InstanceId::new(),
             InstanceStatus::Stopped,
@@ -72,7 +72,7 @@ impl DblService for EchoService {
     }
     fn catalog(&self) -> Result<CatalogView> {
         Ok(CatalogView {
-            status: dblocal_core::model::CatalogStatus::Fresh,
+            status: localith_core::model::CatalogStatus::Fresh,
             banner: None,
             engines: Vec::new(),
         })

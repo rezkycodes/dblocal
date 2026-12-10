@@ -1,11 +1,11 @@
-//! Integration tests against real engine binaries cached in `$HOME/.cache/dblocal-dev/`.
+//! Integration tests against real engine binaries cached in `$HOME/.cache/localith-dev/`.
 //!
 //! These are `#[ignore]`d so `cargo test` stays offline and never starts real
 //! engines. Run explicitly:
 //!
 //! ```sh
-//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
-//! DBLOCAL_E2E=1 cargo test -p dblocal-core --test engine_e2e -- --ignored --nocapture
+//! export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
+//! LOCALITH_E2E=1 cargo test -p localith-core --test engine_e2e -- --ignored --nocapture
 //! ```
 //!
 //! Ports 41200-41219 only. Every process and temp directory is cleaned up.
@@ -21,12 +21,12 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dblocal_core::engine::{
+use localith_core::engine::{
     EngineAdapter, PostgresAdapter, PostmasterIdentity, ValkeyAdapter, parse_pidfile,
     read_postmaster_pid,
 };
-use dblocal_core::model::{AuthMode, Port};
-use dblocal_core::secret::SecretString;
+use localith_core::model::{AuthMode, Port};
+use localith_core::secret::SecretString;
 
 const PG18_ARCHIVE: &str = "postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz";
 const PG17_ARCHIVE: &str = "postgresql-17.12.0-x86_64-unknown-linux-gnu.tar.gz";
@@ -46,12 +46,12 @@ impl Drop for KillOnDrop {
 
 fn cache_dir() -> PathBuf {
     let home = std::env::var_os("HOME").expect("HOME");
-    PathBuf::from(home).join(".cache/dblocal-dev")
+    PathBuf::from(home).join(".cache/localith-dev")
 }
 
 fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E").ok().as_deref() != Some("1") {
-        panic!("set DBLOCAL_E2E=1 to run real-engine integration tests");
+    if std::env::var("LOCALITH_E2E").ok().as_deref() != Some("1") {
+        panic!("set LOCALITH_E2E=1 to run real-engine integration tests");
     }
 }
 
@@ -157,8 +157,8 @@ fn pg_init_ctx(
     port: u16,
     auth: AuthMode,
     password: Option<&str>,
-) -> dblocal_core::engine::InitContext {
-    dblocal_core::engine::InitContext {
+) -> localith_core::engine::InitContext {
+    localith_core::engine::InitContext {
         instance_name: "pg-e2e".into(),
         runtime_dir: runtime.to_path_buf(),
         data_dir: data.to_path_buf(),
@@ -177,8 +177,8 @@ fn pg_run_ctx(
     port: u16,
     auth: AuthMode,
     password: Option<&str>,
-) -> dblocal_core::engine::RunContext {
-    dblocal_core::engine::RunContext {
+) -> localith_core::engine::RunContext {
+    localith_core::engine::RunContext {
         instance_name: "pg-e2e".into(),
         runtime_dir: runtime.to_path_buf(),
         data_dir: data.to_path_buf(),
@@ -189,7 +189,7 @@ fn pg_run_ctx(
         superuser: "postgres".into(),
         auth,
         credential: password
-            .map(|p| dblocal_core::engine::Credential::new("postgres", SecretString::from(p))),
+            .map(|p| localith_core::engine::Credential::new("postgres", SecretString::from(p))),
     }
 }
 
@@ -199,8 +199,8 @@ fn vk_init_ctx(
     port: u16,
     auth: AuthMode,
     password: Option<&str>,
-) -> dblocal_core::engine::InitContext {
-    dblocal_core::engine::InitContext {
+) -> localith_core::engine::InitContext {
+    localith_core::engine::InitContext {
         instance_name: "vk-e2e".into(),
         runtime_dir: runtime.to_path_buf(),
         data_dir: data.to_path_buf(),
@@ -219,8 +219,8 @@ fn vk_run_ctx(
     port: u16,
     auth: AuthMode,
     password: Option<&str>,
-) -> dblocal_core::engine::RunContext {
-    dblocal_core::engine::RunContext {
+) -> localith_core::engine::RunContext {
+    localith_core::engine::RunContext {
         instance_name: "vk-e2e".into(),
         runtime_dir: runtime.to_path_buf(),
         data_dir: data.to_path_buf(),
@@ -231,7 +231,7 @@ fn vk_run_ctx(
         superuser: "default".into(),
         auth,
         credential: password
-            .map(|p| dblocal_core::engine::Credential::new("default", SecretString::from(p))),
+            .map(|p| localith_core::engine::Credential::new("default", SecretString::from(p))),
     }
 }
 
@@ -332,7 +332,7 @@ fn pg_version(runtime: &Path, port: u16, password: &str) -> String {
 }
 
 #[test]
-#[ignore = "e2e: requires cached engine binaries; run with DBLOCAL_E2E=1 cargo test -p dblocal-core --test engine_e2e -- --ignored --nocapture"]
+#[ignore = "e2e: requires cached engine binaries; run with LOCALITH_E2E=1 cargo test -p localith-core --test engine_e2e -- --ignored --nocapture"]
 fn postgres_18_17_side_by_side_full_cycle() {
     require_e2e();
     let cache = cache_dir();
@@ -425,8 +425,8 @@ fn postgres_18_17_side_by_side_full_cycle() {
             Some(pw17),
         ))
         .expect("health 17");
-    assert!(matches!(h18, dblocal_core::engine::Health::Ready));
-    assert!(matches!(h17, dblocal_core::engine::Health::Ready));
+    assert!(matches!(h18, localith_core::engine::Health::Ready));
+    assert!(matches!(h17, localith_core::engine::Health::Ready));
 
     let v18 = pg_version(&rt18, port18, pw18);
     let v17 = pg_version(&rt17, port17, pw17);
@@ -486,8 +486,8 @@ fn postgres_18_17_side_by_side_full_cycle() {
             Some(pw17),
         ))
         .expect("health 17 restart");
-    assert!(matches!(h18b, dblocal_core::engine::Health::Ready));
-    assert!(matches!(h17b, dblocal_core::engine::Health::Ready));
+    assert!(matches!(h18b, localith_core::engine::Health::Ready));
+    assert!(matches!(h17b, localith_core::engine::Health::Ready));
 
     pg_stop(&rt18, &d18, &l18, &r18, port18, pw18);
     pg_stop(&rt17, &d17, &l17, &r17, port17, pw17);
@@ -525,7 +525,7 @@ fn vk_start(
 }
 
 #[test]
-#[ignore = "e2e: requires cached engine binaries; run with DBLOCAL_E2E=1 cargo test -p dblocal-core --test engine_e2e -- --ignored --nocapture"]
+#[ignore = "e2e: requires cached engine binaries; run with LOCALITH_E2E=1 cargo test -p localith-core --test engine_e2e -- --ignored --nocapture"]
 fn valkey_jammy_and_noble_full_cycle() {
     require_e2e();
     let cache = cache_dir();
@@ -571,7 +571,7 @@ fn valkey_jammy_and_noble_full_cycle() {
 
         let ctx = vk_run_ctx(&rt, &data, &logs, &run, port, AuthMode::Password, Some(&pw));
         let h = ValkeyAdapter.health_check(&ctx).expect("health valkey");
-        assert!(matches!(h, dblocal_core::engine::Health::Ready));
+        assert!(matches!(h, localith_core::engine::Health::Ready));
 
         ValkeyAdapter.shutdown(&ctx).expect("shutdown valkey");
         if let Some(mut c) = guard.0.take() {
@@ -593,7 +593,7 @@ fn valkey_jammy_and_noble_full_cycle() {
             read_log_tail(&logs.join("valkey.log"), 80)
         );
         let h2 = ValkeyAdapter.health_check(&ctx).expect("health restart");
-        assert!(matches!(h2, dblocal_core::engine::Health::Ready));
+        assert!(matches!(h2, localith_core::engine::Health::Ready));
         ValkeyAdapter.shutdown(&ctx).expect("shutdown restart");
         if let Some(mut c) = guard2.0.take() {
             let _ = c.wait();
@@ -604,7 +604,7 @@ fn valkey_jammy_and_noble_full_cycle() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached engine binaries; run with DBLOCAL_E2E=1 cargo test -p dblocal-core --test engine_e2e -- --ignored --nocapture"]
+#[ignore = "e2e: requires cached engine binaries; run with LOCALITH_E2E=1 cargo test -p localith-core --test engine_e2e -- --ignored --nocapture"]
 fn postgres_long_path_disables_unix_socket_and_stays_tcp_only() {
     require_e2e();
     let cache = cache_dir();
@@ -680,7 +680,7 @@ fn postgres_long_path_disables_unix_socket_and_stays_tcp_only() {
             Some(password),
         ))
         .expect("health over TCP");
-    assert!(matches!(health, dblocal_core::engine::Health::Ready));
+    assert!(matches!(health, localith_core::engine::Health::Ready));
     let version = pg_version(&runtime, port, password);
     assert!(version.contains("18.7"), "unexpected version: {version}");
     eprintln!("long-path postgres version over TCP: {version}");
@@ -717,7 +717,7 @@ fn postgres_long_path_disables_unix_socket_and_stays_tcp_only() {
             Some(password),
         ))
         .expect("health after restart");
-    assert!(matches!(health, dblocal_core::engine::Health::Ready));
+    assert!(matches!(health, localith_core::engine::Health::Ready));
     assert!(!socket_path.exists(), "no unix socket after restart");
     pg_stop(&runtime, &data, &logs, &run, port, password);
     assert!(wait_tcp_gone(port, Duration::from_secs(20)));
@@ -725,7 +725,7 @@ fn postgres_long_path_disables_unix_socket_and_stays_tcp_only() {
 }
 
 #[test]
-#[ignore = "e2e: requires cached engine binaries; run with DBLOCAL_E2E=1 cargo test -p dblocal-core --test engine_e2e -- --ignored --nocapture"]
+#[ignore = "e2e: requires cached engine binaries; run with LOCALITH_E2E=1 cargo test -p localith-core --test engine_e2e -- --ignored --nocapture"]
 fn postgres_spawn_command_argv_has_no_password() {
     require_e2e();
     let tmp = tempfile::tempdir().expect("tempdir");

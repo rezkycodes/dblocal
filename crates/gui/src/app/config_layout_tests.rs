@@ -9,10 +9,10 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::{
+use localith_core::model::{
     AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port, StartFailure,
 };
-use dblocal_core::service::{DblService, FailureInfo, mock::MockService};
+use localith_core::service::{DblService, FailureInfo, mock::MockService};
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use super::config_state::{config_action_id, config_row_id};
@@ -227,7 +227,7 @@ fn the_failed_overview_draws_the_restore_action_and_it_restores(cx: &mut TestApp
         let mut failed = workspace.instance(&id).cloned().expect("instance view");
         failed.status = InstanceStatus::Failed;
         failed.failure = Some(FailureInfo {
-            code: "DBL-4001".to_owned(),
+            code: "LTH-4001".to_owned(),
             message: "engine failed to start".to_owned(),
             diagnosis: StartFailure::Unknown,
             log_tail: Vec::new(),
@@ -258,10 +258,10 @@ fn the_failed_overview_draws_the_restore_action_and_it_restores(cx: &mut TestApp
 }
 
 /// A successful apply result, for the banner's `applied` flag.
-fn applied() -> dblocal_core::config::ConfigApplied {
-    dblocal_core::config::ConfigApplied {
+fn applied() -> localith_core::config::ConfigApplied {
+    localith_core::config::ConfigApplied {
         restart_required: true,
-        backup: dblocal_core::config::BackupInfo {
+        backup: localith_core::config::BackupInfo {
             taken_at: 1_700_000_000,
             taken_at_secs: 1_700_000_000,
             path: std::path::PathBuf::from("/mock/backups/postgresql.conf.1700000000.bak"),

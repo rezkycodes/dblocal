@@ -90,7 +90,7 @@ fn set_aside(files: &dyn RuntimeFiles, dir: &Path) -> Result<()> {
 }
 
 /// Set-aside trees and stale staging directories of `dir`. Links are skipped:
-/// DBLocal never creates one there.
+/// Localith never creates one there.
 fn leftovers(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let Some(parent) = dir.parent() else {
         return Ok(Vec::new());

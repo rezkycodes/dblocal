@@ -64,7 +64,7 @@ fn choose_socket_dir_enables_short_path() {
 fn choose_socket_dir_disables_overlong_path_instead_of_failing() {
     // A realistic deep home path that exceeds the kernel's sun_path limit.
     let long = PathBuf::from(format!(
-        "/home/{}/.dblocal/instances/{}/run/sock",
+        "/home/{}/.localith/instances/{}/run/sock",
         "u".repeat(32),
         "n".repeat(40)
     ));
@@ -134,7 +134,7 @@ fn prepare_run_returns_plan_and_creates_dir_when_enabled() {
 #[test]
 fn init_plan_disables_socket_for_overlong_path() {
     let long_run = format!(
-        "/home/{}/.dblocal/instances/{}/run",
+        "/home/{}/.localith/instances/{}/run",
         "u".repeat(32),
         "n".repeat(40)
     );
@@ -474,7 +474,7 @@ fn sync_port_rewrites_managed_block_atomically_and_keeps_comments() {
     fs::create_dir_all(&run).expect("run");
     fs::write(
         data.join("postgresql.conf"),
-        "# user comment\nmax_connections = 100\n\n# DBLocal managed settings\nlisten_addresses = '127.0.0.1'\nport = 5432\nunix_socket_directories = '/old'\n# DBLocal managed settings end\n",
+        "# user comment\nmax_connections = 100\n\n# Localith managed settings\nlisten_addresses = '127.0.0.1'\nport = 5432\nunix_socket_directories = '/old'\n# Localith managed settings end\n",
     )
     .expect("conf");
     let plan = sync_port(&data, &run, 5544).expect("sync");
@@ -586,7 +586,7 @@ fn initialize_succeeds_through_a_stub_initdb_and_writes_the_managed_block() {
     PostgresAdapter.initialize(&ctx).expect("initialize");
     let text = fs::read_to_string(data.join("postgresql.conf")).expect("conf");
     assert!(text.contains("# initdb base"));
-    assert!(text.contains("# DBLocal managed settings"));
+    assert!(text.contains("# Localith managed settings"));
     assert!(text.contains("port = 41010"));
 }
 
@@ -625,7 +625,7 @@ fn initialize_with_password_writes_and_removes_a_pwfile() {
         !data
             .parent()
             .expect("parent")
-            .join(".dblocal-pwfile")
+            .join(".localith-pwfile")
             .exists(),
         "the pwfile must be removed"
     );
@@ -712,7 +712,7 @@ fn pg_ctl_start_on_unix_names_the_log_file() {
 }
 
 /// Windows must not pass `-l`: `pg_ctl` reopens the file through `cmd.exe` and
-/// the open is refused while the supervisor's handle is open (`DBL-4001`).
+/// the open is refused while the supervisor's handle is open (`LTH-4001`).
 #[test]
 fn pg_ctl_start_on_windows_does_not_name_the_log_file() {
     let args = super::pg_ctl_start_args(&start_args_ctx(), true);

@@ -1,10 +1,10 @@
-//! `dblocal password reset` (`F-DBU-03`).
+//! `localith password reset` (`F-DBU-03`).
 //!
 //! After the reset the connect URI is re-rendered from the service and printed
 //! once to stdout, exactly like `uri`, so the password the engine now holds is
 //! the one in the printed URI (`F-DBU-03` AC1).
 
-use dblocal_core::service::UriFormat;
+use localith_core::service::UriFormat;
 
 use crate::cli::{EXIT_OK, PasswordCommand};
 use crate::commands::{Ctx, find_instance};

@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn login_item_for_exe_refuses_a_relative_path() {
-        let err = login_item_for_exe("dblocal").expect_err("relative");
+        let err = login_item_for_exe("localith").expect_err("relative");
         assert_eq!(err.code(), CODE_INVALID_EXE);
     }
 
@@ -176,7 +176,7 @@ mod tests {
         // Build the exe from the manifest dir so the path is absolute in this
         // host's own syntax: a POSIX `/usr/bin/...` literal is not absolute on
         // Windows, where the leading root alone is drive-relative.
-        let exe = Path::new(env!("CARGO_MANIFEST_DIR")).join("dblocal");
+        let exe = Path::new(env!("CARGO_MANIFEST_DIR")).join("localith");
         let item = login_item_for_exe(&exe).expect("item");
         assert_eq!(
             item.argv(),

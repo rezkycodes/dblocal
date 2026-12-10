@@ -197,7 +197,7 @@ pub trait EngineAdapter: Send + Sync {
     /// Engine identifier.
     fn key(&self) -> EngineKey;
 
-    /// Port DBLocal proposes when no instance of this engine exists yet.
+    /// Port Localith proposes when no instance of this engine exists yet.
     fn canonical_port(&self) -> u16 {
         self.key().canonical_port()
     }
@@ -340,7 +340,7 @@ mod tests {
         assert!(mysql.admin_ops().is_none());
         assert_ne!(
             mysql.spawn_command(&run).get_program(),
-            std::ffi::OsStr::new("dblocal-stub")
+            std::ffi::OsStr::new("localith-stub")
         );
 
         let mariadb = adapter_for(EngineKey::Mariadb);
@@ -349,7 +349,7 @@ mod tests {
         assert!(mariadb.admin_ops().is_none());
         assert_ne!(
             mariadb.spawn_command(&run).get_program(),
-            std::ffi::OsStr::new("dblocal-stub")
+            std::ffi::OsStr::new("localith-stub")
         );
     }
 

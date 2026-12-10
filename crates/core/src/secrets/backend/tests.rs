@@ -9,7 +9,7 @@ fn reference(key: &str) -> CredentialRef {
 #[test]
 fn key_ref_validation_accepts_realistic_keys() {
     for key in [
-        "dblocal:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+        "localith:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
         "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0.key",
         "abc",
     ] {
@@ -51,7 +51,7 @@ fn fake_backend_round_trips_and_reports_unavailability() {
     assert_eq!(backend.kind(), BackendKind::Keychain);
     assert!(backend.is_empty());
 
-    let ref_ = reference("dblocal:abc");
+    let ref_ = reference("localith:abc");
     let secret = SecretString::from("s3cret");
     backend.set(&ref_, &secret).expect("set");
     assert_eq!(backend.len(), 1);
@@ -93,10 +93,10 @@ fn fake_backend_defaults_to_file_kind() {
 
 #[test]
 fn error_helpers_shape_the_taxonomy() {
-    let ref_ = reference("dblocal:shaped");
+    let ref_ = reference("localith:shaped");
     let missing = not_found(&ref_);
     assert_eq!(missing.code(), crate::error::CODE_NOT_FOUND);
     let unsupported = unavailable(BackendKind::Keychain);
     assert_eq!(unsupported.code(), crate::error::CODE_UNSUPPORTED);
-    assert!(!unsupported.to_string().contains("dblocal:shaped"));
+    assert!(!unsupported.to_string().contains("localith:shaped"));
 }

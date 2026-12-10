@@ -1,4 +1,4 @@
-//! `dblocal autostart status|enable|disable` and the hidden login-item mode.
+//! `localith autostart status|enable|disable` and the hidden login-item mode.
 //!
 //! `autostart` needs no state database or service, so it is dispatched before
 //! the CLI builds one (a login item that runs before the store exists must not
@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::sync::Arc;
 
-use dblocal_core::autostart::{
+use localith_core::autostart::{
     self, AutostartBackend, AutostartError, CommandRunner, LoginItem, SystemRunner,
 };
 
@@ -76,7 +76,7 @@ pub fn run_action_with_exe(
             let _ = writeln!(
                 err,
                 "[{}] {}",
-                dblocal_core::error::CODE_INVALID_INPUT,
+                localith_core::error::CODE_INVALID_INPUT,
                 crate::messages::ERR_AUTOSTART_ACTION
             );
             return EXIT_BAD_ARGS;
@@ -131,10 +131,10 @@ fn print_status(
 fn print_refresh(
     out: &mut dyn Write,
     err: &mut dyn Write,
-    outcome: dblocal_core::autostart::UpgradeOutcome,
+    outcome: localith_core::autostart::UpgradeOutcome,
     json: bool,
 ) {
-    use dblocal_core::autostart::UpgradeOutcome;
+    use localith_core::autostart::UpgradeOutcome;
     let (label, warn) = match outcome {
         UpgradeOutcome::Upgraded => (crate::messages::AUTOSTART_REFRESH_UPGRADED, false),
         UpgradeOutcome::UpToDate => (crate::messages::AUTOSTART_REFRESH_UP_TO_DATE, false),
@@ -153,8 +153,8 @@ fn print_refresh(
 }
 
 /// The stable JSON token for a refresh outcome.
-fn outcome_str(outcome: dblocal_core::autostart::UpgradeOutcome) -> &'static str {
-    use dblocal_core::autostart::UpgradeOutcome;
+fn outcome_str(outcome: localith_core::autostart::UpgradeOutcome) -> &'static str {
+    use localith_core::autostart::UpgradeOutcome;
     match outcome {
         UpgradeOutcome::Upgraded => "upgraded",
         UpgradeOutcome::UpToDate => "up-to-date",
@@ -173,36 +173,36 @@ pub fn run_login_mode(_headless: bool) -> u8 {
     let mut stderr = std::io::stderr().lock();
     run_login_mode_with(
         &mut stderr,
-        dblocal_gui::gui_unavailable_reason().is_none(),
+        localith_gui::gui_unavailable_reason().is_none(),
         &|err| {
             // Built only here: the GUI opens its own service, and this one
             // settles dead rows the way a one-shot command does.
             let service = build_login_service().map_err(|e| e.to_string())?;
             report_pass(&service, err)
         },
-        &|| match dblocal_gui::run_autostart_guarded() {
-            dblocal_gui::RunOutcome::Ran | dblocal_gui::RunOutcome::HandedOff => EXIT_OK,
-            dblocal_gui::RunOutcome::Unreachable(err) => {
+        &|| match localith_gui::run_autostart_guarded() {
+            localith_gui::RunOutcome::Ran | localith_gui::RunOutcome::HandedOff => EXIT_OK,
+            localith_gui::RunOutcome::Unreachable(err) => {
                 eprintln!("{}", err.diagnostic());
                 EXIT_GENERAL
             }
-            dblocal_gui::RunOutcome::Failed(_) => EXIT_GENERAL,
+            localith_gui::RunOutcome::Failed(_) => EXIT_GENERAL,
         },
     )
 }
 
 /// Builds the production service for a headless login pass.
-pub fn build_login_service() -> dblocal_core::Result<Arc<dyn dblocal_core::service::DblService>> {
-    build_service_for_paths(dblocal_core::paths::DblPaths::from_env()?)
+pub fn build_login_service() -> localith_core::Result<Arc<dyn localith_core::service::DblService>> {
+    build_service_for_paths(localith_core::paths::DblPaths::from_env()?)
 }
 
 /// Builds a service over explicit paths; testable with a temp root.
 pub fn build_service_for_paths(
-    paths: dblocal_core::paths::DblPaths,
-) -> dblocal_core::Result<Arc<dyn dblocal_core::service::DblService>> {
-    let service = dblocal_core::service::LocalService::new(
+    paths: localith_core::paths::DblPaths,
+) -> localith_core::Result<Arc<dyn localith_core::service::DblService>> {
+    let service = localith_core::service::LocalService::new(
         paths,
-        dblocal_core::service::ServiceOptions::one_shot(),
+        localith_core::service::ServiceOptions::one_shot(),
     )?;
     Ok(Arc::new(service))
 }
@@ -238,19 +238,19 @@ pub fn run_login_mode_with(
 /// `refresh` is injected so tests never touch the host's real login item.
 fn report_login_item_refresh(
     err: &mut dyn Write,
-    refresh: &dyn Fn() -> dblocal_core::autostart::AutostartResult<
-        dblocal_core::autostart::UpgradeOutcome,
+    refresh: &dyn Fn() -> localith_core::autostart::AutostartResult<
+        localith_core::autostart::UpgradeOutcome,
     >,
 ) {
     match refresh() {
-        Ok(dblocal_core::autostart::UpgradeOutcome::Upgraded) => {
+        Ok(localith_core::autostart::UpgradeOutcome::Upgraded) => {
             let _ = writeln!(err, "{}", autostart::messages::REFRESH_UPGRADED);
         }
-        Ok(dblocal_core::autostart::UpgradeOutcome::Unrecognised) => {
+        Ok(localith_core::autostart::UpgradeOutcome::Unrecognised) => {
             let _ = writeln!(err, "{}", autostart::messages::REFRESH_UNRECOGNISED);
         }
-        Ok(dblocal_core::autostart::UpgradeOutcome::UpToDate)
-        | Ok(dblocal_core::autostart::UpgradeOutcome::NotApplicable) => {}
+        Ok(localith_core::autostart::UpgradeOutcome::UpToDate)
+        | Ok(localith_core::autostart::UpgradeOutcome::NotApplicable) => {}
         Err(e) => {
             let _ = writeln!(
                 err,
@@ -266,28 +266,28 @@ fn report_login_item_refresh(
 ///
 /// The pass waits for every start to finish (`run_pass`), so this writes the
 /// truth: one line per flagged instance with `started` or a failure carrying its
-/// `DBL-xxxx` code. Exit 0 only when every flagged instance started. The nonzero
-/// exit is what a person checks in the journal (`journalctl --user -u dblocal`);
+/// `LTH-xxxx` code. Exit 0 only when every flagged instance started. The nonzero
+/// exit is what a person checks in the journal (`journalctl --user -u localith`);
 /// the unit itself stays active because its `SuccessExitStatus=1` treats that exit
 /// as expected, which is what keeps a partial pass from tearing its servers down.
 fn report_pass(
-    service: &Arc<dyn dblocal_core::service::DblService>,
+    service: &Arc<dyn localith_core::service::DblService>,
     err: &mut dyn Write,
 ) -> Result<u8, String> {
     report_pass_with(
         service,
         err,
-        &dblocal_core::autostart::refresh_host_login_item,
+        &localith_core::autostart::refresh_host_login_item,
     )
 }
 
 /// The injectable form of [`report_pass`]: `refresh` reports the login-item
 /// refresh outcome, and tests pass a stub so no unit file is ever written.
 fn report_pass_with(
-    service: &Arc<dyn dblocal_core::service::DblService>,
+    service: &Arc<dyn localith_core::service::DblService>,
     err: &mut dyn Write,
-    refresh: &dyn Fn() -> dblocal_core::autostart::AutostartResult<
-        dblocal_core::autostart::UpgradeOutcome,
+    refresh: &dyn Fn() -> localith_core::autostart::AutostartResult<
+        localith_core::autostart::UpgradeOutcome,
     >,
 ) -> Result<u8, String> {
     // A login pass may be the first run of a *new* binary under an old unit; make
@@ -332,7 +332,7 @@ fn report_pass_with(
 /// Only the canonical token counts, so the mode is never triggered by accident.
 pub fn launched_by_login_item(args: &[OsString]) -> bool {
     args.iter()
-        .any(|arg| arg == dblocal_core::autostart::AUTOSTART_FLAG)
+        .any(|arg| arg == localith_core::autostart::AUTOSTART_FLAG)
 }
 
 /// Resolves the executable a login item should launch (D5).
@@ -364,8 +364,8 @@ pub fn resolve_login_exe_from(
 }
 
 /// The OS for which we are registering.
-pub fn current_os() -> dblocal_core::platform::Os {
-    dblocal_core::platform::Os::current()
+pub fn current_os() -> localith_core::platform::Os {
+    localith_core::platform::Os::current()
 }
 
 #[cfg(test)]

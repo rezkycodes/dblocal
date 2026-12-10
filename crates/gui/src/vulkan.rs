@@ -13,12 +13,12 @@ use std::env;
 use std::ffi::OsString;
 use std::path::Path;
 
-/// Exit code when Vulkan is unavailable (`DBLOCAL_E_VULKAN`).
+/// Exit code when Vulkan is unavailable (`LOCALITH_E_VULKAN`).
 pub const EXIT_VULKAN: u8 = 78;
 
-/// Test-only escape hatch: set `DBLOCAL_SPIKE_SKIP_PREFLIGHT=1` to observe
+/// Test-only escape hatch: set `LOCALITH_SPIKE_SKIP_PREFLIGHT=1` to observe
 /// GPUI's own behaviour. Never set in a release build.
-const ENV_SKIP: &str = "DBLOCAL_SPIKE_SKIP_PREFLIGHT";
+const ENV_SKIP: &str = "LOCALITH_SPIKE_SKIP_PREFLIGHT";
 
 const DOCS_URL: &str = "docs/dev/linux-build-deps.md";
 
@@ -162,7 +162,7 @@ fn probe_vulkan_adapters() -> Option<String> {
 }
 
 fn report(reason: &str) -> String {
-    use dblocal_core::strings as s;
+    use localith_core::strings as s;
     let mut out = String::new();
     out.push_str(s::VULKAN_HEADLINE);
     out.push_str("\n\n");
@@ -182,7 +182,7 @@ fn report(reason: &str) -> String {
     out.push_str(s::VULKAN_HINT);
     out.push_str("\n\n");
     out.push_str(&format!(
-        "{}: {EXIT_VULKAN} (DBLOCAL_E_VULKAN).\n",
+        "{}: {EXIT_VULKAN} (LOCALITH_E_VULKAN).\n",
         s::VULKAN_EXIT_CODE
     ));
     out
@@ -236,7 +236,7 @@ mod tests {
             assert!(text.contains(needle), "missing {needle}");
         }
         assert!(text.contains(DOCS_URL));
-        assert!(text.ends_with(&format!("Exit code: {EXIT_VULKAN} (DBLOCAL_E_VULKAN).\n")));
+        assert!(text.ends_with(&format!("Exit code: {EXIT_VULKAN} (LOCALITH_E_VULKAN).\n")));
     }
 
     #[test]
@@ -299,7 +299,7 @@ mod tests {
         let result = preflight_with_skip(false);
         match result {
             Ok(()) => {}
-            Err(report) => assert!(report.contains("DBLocal cannot start")),
+            Err(report) => assert!(report.contains("Localith cannot start")),
         }
     }
 

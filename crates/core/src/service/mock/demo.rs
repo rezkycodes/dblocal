@@ -1,6 +1,6 @@
 //! The prototype's demo scenario, seeded through the real service surface.
 //!
-//! `docs/design/prototype/dblocal-gpui/` renders a fixed cast: a running
+//! `docs/design/prototype/localith-gpui/` renders a fixed cast: a running
 //! `pg-app`, a stopped `pg-legacy`, a failed `pg-shop` whose start lost its port
 //! to a foreign process, a running `cache-dev`, a stopped `laravel-hr`, a running
 //! `wp-blog`, one runtime nobody uses, and a download in flight. The GUI's
@@ -45,7 +45,7 @@ pub struct DemoInstance {
 /// A failure the demo seeds, as the service would report it after a bad start.
 #[derive(Debug, Clone, Copy)]
 pub struct DemoFailure {
-    /// Stable `DBL-NNNN` code.
+    /// Stable `LTH-NNNN` code.
     pub code: &'static str,
     /// Engine diagnosis, which drives the one-click fix.
     pub diagnosis: StartFailure,
@@ -67,7 +67,7 @@ const PG_SHOP_LOG: [&str; 8] = [
     "start requested by the GUI",
     "bind test 127.0.0.1:5434 … EADDRINUSE",
     "bind test [::1]:5434 … EADDRINUSE",
-    "port 5434 is used by another process; the engine was not started (DBL-1302)",
+    "port 5434 is used by another process; the engine was not started (LTH-1302)",
 ];
 
 const CACHE_LOG: [&str; 3] = [
@@ -121,7 +121,7 @@ pub const DEMO_INSTANCES: [DemoInstance; 6] = [
         status: InstanceStatus::Failed,
         auth: AuthMode::Password,
         failure: Some(DemoFailure {
-            code: "DBL-1005",
+            code: "LTH-1005",
             diagnosis: StartFailure::PortInUse,
         }),
         log: &PG_SHOP_LOG,
@@ -391,7 +391,7 @@ mod tests {
             .expect("pg-shop is seeded");
         assert_eq!(shop.port.get(), 5434);
         let failure = shop.failure.expect("failure detail");
-        assert_eq!(failure.code, "DBL-1005");
+        assert_eq!(failure.code, "LTH-1005");
         assert_eq!(failure.diagnosis, StartFailure::PortInUse);
         assert!(!failure.log_tail.is_empty());
     }

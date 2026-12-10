@@ -1,13 +1,13 @@
 //! Measures the three OPEN-08 numbers on this host.
 //!
 //! Run in release mode with a live session:
-//! `cargo run -p dblocal-gui --release --example measure`
+//! `cargo run -p localith-gui --release --example measure`
 //!
 //! It prints, for each phase, `VmRSS`/`VmHWM` from `/proc/self/status` and the
 //! process CPU time consumed per wall second:
 //!
-//! 1. `FLOOR`  — an empty GPUI window with no DBLocal view.
-//! 2. `IDLE`   — the DBLocal shell on the mock service, no downloads running.
+//! 1. `FLOOR`  — an empty GPUI window with no Localith view.
+//! 2. `IDLE`   — the Localith shell on the mock service, no downloads running.
 //! 3. `AFTER_DOWNLOAD` — the same shell once a mock create/download finished.
 //!
 //! If the empty window alone is above the 220 MB target, the floor is the
@@ -19,13 +19,13 @@ use std::fs;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use dblocal_core::service::{DblService, mock::MockService};
+use localith_core::service::{DblService, mock::MockService};
 use gpui_kit::{App, Bounds, WindowBounds, WindowKind, WindowOptions, div, prelude::*, px, size};
 
 const TARGET_RSS_MB: f64 = 220.0;
 const TARGET_CPU_PCT: f64 = 1.5;
 
-/// The floor view: an empty window with no DBLocal widgets.
+/// The floor view: an empty window with no Localith widgets.
 struct EmptyView;
 
 impl gpui_kit::Render for EmptyView {
@@ -100,7 +100,7 @@ fn main() {
         .with_target(false)
         .init();
 
-    // Floor first: an empty window, measured before anything DBLocal builds.
+    // Floor first: an empty window, measured before anything Localith builds.
     gpui_kit::platform::application()
         .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx: &mut App| {
@@ -132,7 +132,7 @@ fn main() {
 
     // Idle and post-download: the real shell on the mock service.
     let service: Arc<dyn DblService> = Arc::new(MockService::new());
-    if let Err(report) = dblocal_gui::vulkan::preflight() {
+    if let Err(report) = localith_gui::vulkan::preflight() {
         eprintln!("{report}");
         return;
     }
@@ -140,7 +140,7 @@ fn main() {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx: &mut App| {
             gpui_kit::component::init(cx);
-            dblocal_gui::theme::init(cx);
+            localith_gui::theme::init(cx);
             let bounds = Bounds::centered(None, size(px(1180.), px(760.)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -149,10 +149,10 @@ fn main() {
                 ..Default::default()
             };
             let service_for_window = service.clone();
-            let runtime = dblocal_gui::app::bootstrap::AppRuntime::new(service_for_window);
+            let runtime = localith_gui::app::bootstrap::AppRuntime::new(service_for_window);
             cx.set_global(runtime);
             let _ = cx.open_window(options, move |window, cx| {
-                let view = cx.new(|cx| dblocal_gui::app::Workspace::new(window, cx));
+                let view = cx.new(|cx| localith_gui::app::Workspace::new(window, cx));
                 cx.new(|cx| gpui_kit::component::Root::new(view, window, cx))
             });
 
@@ -168,12 +168,12 @@ fn main() {
 
                 // Kick a mock create (no runtime installed -> full download path).
                 let service = service.clone();
-                let spec = dblocal_core::model::InstanceSpec::new(
-                    dblocal_core::model::InstanceName::new("measure-db").expect("name"),
-                    dblocal_core::model::EngineKey::Postgresql,
+                let spec = localith_core::model::InstanceSpec::new(
+                    localith_core::model::InstanceName::new("measure-db").expect("name"),
+                    localith_core::model::EngineKey::Postgresql,
                     "16.6",
-                    Some(dblocal_core::model::Port::new(5600).expect("port")),
-                    dblocal_core::model::AuthMode::Password,
+                    Some(localith_core::model::Port::new(5600).expect("port")),
+                    localith_core::model::AuthMode::Password,
                 )
                 .expect("spec");
                 let _ = service.create_instance(spec);

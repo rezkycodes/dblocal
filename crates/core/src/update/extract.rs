@@ -1,11 +1,11 @@
-//! Safe, allowlisted archive extraction for DBLocal release archives.
+//! Safe, allowlisted archive extraction for Localith release archives.
 //!
 //! Only the exact files produced by `.github/workflows/release.yml` are
 //! accepted:
-//! - Linux `.tar.gz`: `dblocal`, optional `share/applications/dev.dblocal.DBLocal.desktop`,
-//!   optional `share/icons/hicolor/scalable/apps/dblocal.svg`, and optional
-//!   `share/icons/hicolor/{16,24,32,48,64,128,256,512}x{size}/apps/dblocal.png`.
-//! - Windows `.zip`: `dblocal.exe`.
+//! - Linux `.tar.gz`: `localith`, optional `share/applications/dev.localith.Localith.desktop`,
+//!   optional `share/icons/hicolor/scalable/apps/localith.svg`, and optional
+//!   `share/icons/hicolor/{16,24,32,48,64,128,256,512}x{size}/apps/localith.png`.
+//! - Windows `.zip`: `localith.exe`.
 //!
 //! Any path traversal (`..`), absolute path, symlink, hard link, device/FIFO,
 //! unexpected member, or oversized extraction is rejected before touching any
@@ -24,16 +24,16 @@ pub const MAX_UPDATE_EXTRACTED_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_UPDATE_ARCHIVE_ENTRIES: usize = 64;
 
 /// Allowed desktop entry path inside a Linux release tarball.
-pub const DESKTOP_ENTRY_REL: &str = "share/applications/dev.dblocal.DBLocal.desktop";
+pub const DESKTOP_ENTRY_REL: &str = "share/applications/dev.localith.Localith.desktop";
 /// Allowed scalable SVG icon path inside a Linux release tarball.
-pub const SVG_ICON_REL: &str = "share/icons/hicolor/scalable/apps/dblocal.svg";
+pub const SVG_ICON_REL: &str = "share/icons/hicolor/scalable/apps/localith.svg";
 /// Allowed PNG icon sizes shipped by `release.yml`.
 pub const ICON_SIZES: &[u32] = &[16, 24, 32, 48, 64, 128, 256, 512];
 
 /// Extracted payload of a Linux `.tar.gz` release archive.
 #[derive(Debug, Clone)]
 pub struct ExtractedLinuxTarball {
-    /// Path to the extracted `dblocal` executable inside the staging dir.
+    /// Path to the extracted `localith` executable inside the staging dir.
     pub binary: PathBuf,
     /// Optional extracted `.desktop` file path.
     pub desktop_entry: Option<PathBuf>,
@@ -138,7 +138,7 @@ pub(crate) fn extract_linux_tarball_with_cap(
     }
 
     let binary = binary.ok_or_else(|| UpdateError::UnsafeArchive {
-        reason: "update archive did not contain the 'dblocal' binary".to_owned(),
+        reason: "update archive did not contain the 'localith' binary".to_owned(),
     })?;
     Ok(ExtractedLinuxTarball {
         binary,
@@ -148,7 +148,7 @@ pub(crate) fn extract_linux_tarball_with_cap(
     })
 }
 
-/// Safely extracts `dblocal.exe` from a Windows `.zip` release archive into `dest_dir`.
+/// Safely extracts `localith.exe` from a Windows `.zip` release archive into `dest_dir`.
 pub fn extract_windows_zip(archive_path: &Path, dest_dir: &Path) -> UpdateResult<PathBuf> {
     extract_windows_zip_with_cap(archive_path, dest_dir, MAX_UPDATE_EXTRACTED_BYTES)
 }
@@ -198,23 +198,23 @@ pub(crate) fn extract_windows_zip_with_cap(
                 reason: format!("unexpected directory in update zip: {norm}"),
             });
         }
-        if !norm.eq_ignore_ascii_case("dblocal.exe") {
+        if !norm.eq_ignore_ascii_case("localith.exe") {
             return Err(UpdateError::UnsafeArchive {
                 reason: format!("unexpected file in update zip: {norm}"),
             });
         }
         if exe_out.is_some() {
             return Err(UpdateError::UnsafeArchive {
-                reason: "duplicate dblocal.exe in update zip".to_owned(),
+                reason: "duplicate localith.exe in update zip".to_owned(),
             });
         }
-        let out_path = dest_dir.join("dblocal.exe");
+        let out_path = dest_dir.join("localith.exe");
         write_bounded_file(&mut entry, &out_path, &mut total_bytes, max_bytes, &norm)?;
         exe_out = Some(out_path);
     }
 
     exe_out.ok_or_else(|| UpdateError::UnsafeArchive {
-        reason: "update zip did not contain 'dblocal.exe'".to_owned(),
+        reason: "update zip did not contain 'localith.exe'".to_owned(),
     })
 }
 
@@ -227,7 +227,7 @@ enum LinuxMember {
 }
 
 fn classify_allowed_linux_file(norm: &str) -> Option<LinuxMember> {
-    if norm == "dblocal" {
+    if norm == "localith" {
         return Some(LinuxMember::Binary);
     }
     if norm == DESKTOP_ENTRY_REL {
@@ -237,7 +237,7 @@ fn classify_allowed_linux_file(norm: &str) -> Option<LinuxMember> {
         return Some(LinuxMember::Svg);
     }
     for &size in ICON_SIZES {
-        let expected = format!("share/icons/hicolor/{size}x{size}/apps/dblocal.png");
+        let expected = format!("share/icons/hicolor/{size}x{size}/apps/localith.png");
         if norm == expected {
             return Some(LinuxMember::Png(size));
         }

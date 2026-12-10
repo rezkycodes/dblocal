@@ -1,7 +1,7 @@
 //! Choosing the next free port for an engine (`F-PRT-01`).
 //!
 //! The rule from the PRD: the canonical port first (5432 / 3306 / 3307 / 6379),
-//! then `+1` upward, skipping anything another DBLocal instance already reserved
+//! then `+1` upward, skipping anything another Localith instance already reserved
 //! and anything the operating system reports as taken. The search is bounded by
 //! [`crate::consts::MAX_PORT`] and returns a typed error instead of looping.
 
@@ -60,7 +60,7 @@ impl PortSuggestion {
 
 /// Suggests a port for `engine`, skipping `reserved` and ports in use.
 ///
-/// `reserved` holds ports held by other DBLocal instances (`PortAllocation`
+/// `reserved` holds ports held by other Localith instances (`PortAllocation`
 /// rows). A port in that set is skipped even when the OS would allow the bind:
 /// two of our own instances must never be offered the same port.
 pub fn suggest_port(engine: EngineKey, reserved: &HashSet<Port>) -> Result<Port> {
@@ -134,9 +134,9 @@ pub fn port_conflict(port: Port, reserved: &HashSet<Port>) -> Option<PortConflic
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PortConflict {
-    /// Another DBLocal instance already reserved it.
+    /// Another Localith instance already reserved it.
     ReservedByInstance,
-    /// Something outside DBLocal is listening.
+    /// Something outside Localith is listening.
     InUse {
         /// Interface description, best effort.
         detail: String,
@@ -144,7 +144,7 @@ pub enum PortConflict {
 }
 
 impl PortConflict {
-    /// Whether a different DBLocal instance owns the port.
+    /// Whether a different Localith instance owns the port.
     pub const fn is_ours(&self) -> bool {
         matches!(self, Self::ReservedByInstance)
     }

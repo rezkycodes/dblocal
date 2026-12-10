@@ -10,9 +10,9 @@
 use std::sync::{Arc, Barrier};
 use std::time::Duration;
 
-use dblocal_core::error::CODE_INVALID_TRANSITION;
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceId, InstanceStatus};
-use dblocal_core::service::{DblService, LocalService, ServiceEvent};
+use localith_core::error::CODE_INVALID_TRANSITION;
+use localith_core::model::{DeleteMode, EngineKey, InstanceId, InstanceStatus};
+use localith_core::service::{DblService, LocalService, ServiceEvent};
 
 use crate::support::cache;
 use crate::support::clients::wait_tcp;
@@ -23,11 +23,11 @@ use crate::support::{ports, proc};
 const ROUNDS: usize = 10;
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn two_services_start_blocking_identical_rounds_each_get_one_engine() {
     super::require_e2e();
 
-    let home = TempHome::new("dblocal-e2e-race-");
+    let home = TempHome::new("localith-e2e-race-");
     let paths = home.paths();
 
     // Create and settle the instance through one service, then drop it: both
@@ -43,7 +43,7 @@ fn two_services_start_blocking_identical_rounds_each_get_one_engine() {
                 &version,
                 "postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz",
             ),
-            "test 6 needs the PostgreSQL archive cached in ~/.cache/dblocal-dev"
+            "test 6 needs the PostgreSQL archive cached in ~/.cache/localith-dev"
         );
         let port = ports::reserve();
         let spec = newest_spec(&bootstrap, "pg-race", EngineKey::Postgresql, port);
@@ -181,8 +181,8 @@ fn two_services_start_blocking_identical_rounds_each_get_one_engine() {
 }
 
 /// The instance id of the row called `name`.
-fn id_of(paths: &dblocal_core::paths::DblPaths, name: &str) -> InstanceId {
-    dblocal_core::store::Store::open(paths)
+fn id_of(paths: &localith_core::paths::DblPaths, name: &str) -> InstanceId {
+    localith_core::store::Store::open(paths)
         .expect("open the state store")
         .get_instance_by_name(name)
         .expect("get_instance_by_name")

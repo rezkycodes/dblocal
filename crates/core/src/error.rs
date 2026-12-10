@@ -1,46 +1,46 @@
 //! Stable error type for the whole crate.
 //!
-//! Every error carries a stable `DBL-NNNN` code that the UI and the docs can
+//! Every error carries a stable `LTH-NNNN` code that the UI and the docs can
 //! reference, plus a friendly message that never contains a secret.
 
 /// Code for [`DblError::InvalidInput`].
-pub const CODE_INVALID_INPUT: &str = "DBL-1001";
+pub const CODE_INVALID_INPUT: &str = "LTH-1001";
 /// Code for [`DblError::NotFound`].
-pub const CODE_NOT_FOUND: &str = "DBL-1002";
+pub const CODE_NOT_FOUND: &str = "LTH-1002";
 /// Code for [`DblError::AlreadyExists`].
-pub const CODE_ALREADY_EXISTS: &str = "DBL-1003";
+pub const CODE_ALREADY_EXISTS: &str = "LTH-1003";
 /// Code for [`DblError::InvalidTransition`].
-pub const CODE_INVALID_TRANSITION: &str = "DBL-1004";
+pub const CODE_INVALID_TRANSITION: &str = "LTH-1004";
 /// Code for [`DblError::PortInUse`].
-pub const CODE_PORT_IN_USE: &str = "DBL-1005";
+pub const CODE_PORT_IN_USE: &str = "LTH-1005";
 /// Code for [`DblError::RuntimeInUse`].
-pub const CODE_RUNTIME_IN_USE: &str = "DBL-1006";
+pub const CODE_RUNTIME_IN_USE: &str = "LTH-1006";
 /// Code for [`DblError::RuntimeBusy`].
-pub const CODE_RUNTIME_BUSY: &str = "DBL-1007";
+pub const CODE_RUNTIME_BUSY: &str = "LTH-1007";
 /// Code for [`DblError::ChecksumMismatch`].
-pub const CODE_CHECKSUM_MISMATCH: &str = "DBL-2001";
+pub const CODE_CHECKSUM_MISMATCH: &str = "LTH-2001";
 /// Code for [`DblError::UnsafeArchive`].
-pub const CODE_UNSAFE_ARCHIVE: &str = "DBL-2002";
+pub const CODE_UNSAFE_ARCHIVE: &str = "LTH-2002";
 /// Code for [`DblError::UnsafeRuntimePath`].
-pub const CODE_UNSAFE_RUNTIME_PATH: &str = "DBL-2003";
+pub const CODE_UNSAFE_RUNTIME_PATH: &str = "LTH-2003";
 /// Code for [`DblError::Io`].
-pub const CODE_IO: &str = "DBL-3001";
+pub const CODE_IO: &str = "LTH-3001";
 /// Code for [`DblError::Network`].
-pub const CODE_NETWORK: &str = "DBL-3002";
+pub const CODE_NETWORK: &str = "LTH-3002";
 /// Code for [`DblError::Storage`].
-pub const CODE_STORAGE: &str = "DBL-3003";
+pub const CODE_STORAGE: &str = "LTH-3003";
 /// Code for [`DblError::RuntimeRemoval`].
-pub const CODE_RUNTIME_REMOVAL: &str = "DBL-3004";
+pub const CODE_RUNTIME_REMOVAL: &str = "LTH-3004";
 /// Code for [`DblError::Engine`].
-pub const CODE_ENGINE: &str = "DBL-4001";
+pub const CODE_ENGINE: &str = "LTH-4001";
 /// Code for [`DblError::Secret`].
-pub const CODE_SECRET: &str = "DBL-5001";
+pub const CODE_SECRET: &str = "LTH-5001";
 /// Code for [`DblError::Unsupported`].
-pub const CODE_UNSUPPORTED: &str = "DBL-6001";
+pub const CODE_UNSUPPORTED: &str = "LTH-6001";
 /// Code for [`DblError::Cancelled`].
-pub const CODE_CANCELLED: &str = "DBL-7001";
+pub const CODE_CANCELLED: &str = "LTH-7001";
 /// Code for [`DblError::NotImplemented`].
-pub const CODE_NOT_IMPLEMENTED: &str = "DBL-9001";
+pub const CODE_NOT_IMPLEMENTED: &str = "LTH-9001";
 
 /// Convenient result alias used across the crate.
 pub type Result<T, E = DblError> = std::result::Result<T, E>;
@@ -204,7 +204,7 @@ pub enum DblError {
         runtime: String,
     },
 
-    /// A runtime record points somewhere DBLocal must not delete.
+    /// A runtime record points somewhere Localith must not delete.
     #[error("runtime path is not safe to remove: {path}")]
     UnsafeRuntimePath {
         /// The refused path.
@@ -220,7 +220,7 @@ pub enum DblError {
 }
 
 impl DblError {
-    /// Stable, searchable error code shaped `DBL-NNNN`.
+    /// Stable, searchable error code shaped `LTH-NNNN`.
     pub fn code(&self) -> &'static str {
         match self {
             Self::InvalidInput { .. } => CODE_INVALID_INPUT,
@@ -287,7 +287,7 @@ impl DblError {
     /// Renders the stable code together with the friendly message.
     ///
     /// This is what the CLI prints, so every failure the user sees can be
-    /// searched as `DBL-NNNN`.
+    /// searched as `LTH-NNNN`.
     pub fn diagnostic(&self) -> String {
         format!("[{}] {}", self.code(), self.user_message())
     }
@@ -367,7 +367,7 @@ mod tests {
             let code = err.code();
             assert!(
                 code.len() == 8
-                    && code.starts_with("DBL-")
+                    && code.starts_with("LTH-")
                     && code[4..].chars().all(|c| c.is_ascii_digit()),
                 "malformed code {code}"
             );
@@ -415,7 +415,7 @@ mod tests {
         assert_eq!(err.code(), CODE_ENGINE);
         assert!(
             err.diagnostic()
-                .starts_with("[DBL-4001] MongoDB cannot start")
+                .starts_with("[LTH-4001] MongoDB cannot start")
         );
         let text = err.user_message();
         assert!(text.contains("libcurl.so.4"), "{text}");

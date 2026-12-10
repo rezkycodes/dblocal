@@ -1,6 +1,6 @@
 //! PATH management and the `doctor` checks.
 //!
-//! DBLocal must put its shims first on PATH, but only with explicit consent, and
+//! Localith must put its shims first on PATH, but only with explicit consent, and
 //! must be able to undo it exactly:
 //!
 //! * On Linux, `apply` appends a guarded block to every shell startup file that
@@ -36,7 +36,7 @@ pub fn render_block(shims_dir: &Path) -> String {
     let mut out = String::new();
     out.push_str(consts::PATH_BLOCK_BEGIN);
     out.push('\n');
-    out.push_str("# Managed by DBLocal. Remove with `dblocal toolchain path --remove`.\n");
+    out.push_str("# Managed by Localith. Remove with `localith toolchain path --remove`.\n");
     out.push_str(&format!(
         "case \":${{PATH}}:\" in\n  *:{quoted}:*) ;;\n  *) PATH={quoted}${{PATH:+:$PATH}}; export PATH ;;\nesac\n"
     ));
@@ -192,23 +192,23 @@ impl Finding {
     pub fn message(&self) -> String {
         match self {
             Self::ShimsDirMissing { dir } => format!(
-                "the DBLocal shims directory {dir} is not on PATH; run `dblocal toolchain path --apply`"
+                "the Localith shims directory {dir} is not on PATH; run `localith toolchain path --apply`"
             ),
             Self::ShimsDirNotFirst { dir, before } => format!(
-                "the DBLocal shims directory {dir} is not first on PATH ({before} comes before it); \
+                "the Localith shims directory {dir} is not first on PATH ({before} comes before it); \
                  put it first so the shims win"
             ),
             Self::ShadowedBinary { name, earlier } => format!(
-                "another {name} at {earlier} is earlier on PATH and shadows the DBLocal shim; \
-                 move the DBLocal shims directory ahead of it"
+                "another {name} at {earlier} is earlier on PATH and shadows the Localith shim; \
+                 move the Localith shims directory ahead of it"
             ),
             Self::DanglingShim { shim, target } => format!(
                 "the shim {shim} points at {target}, which no longer exists; \
-                 run `dblocal toolchain remove` for that version or reinstall it"
+                 run `localith toolchain remove` for that version or reinstall it"
             ),
             Self::StaleBlock { dir } => format!(
                 "the managed PATH block names {dir}, which is not the current shims directory; \
-                 run `dblocal toolchain path --apply` to refresh it"
+                 run `localith toolchain path --apply` to refresh it"
             ),
         }
     }
@@ -322,7 +322,7 @@ fn executable_name(stem: &str, o: Os) -> String {
 // Shell startup detection (Linux/macOS)
 // ---------------------------------------------------------------------------
 
-/// A shell startup file DBLocal may edit.
+/// A shell startup file Localith may edit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RcFile {
     /// The file path.
@@ -354,7 +354,7 @@ pub fn fish_config_dir(home: &Path) -> PathBuf {
 
 /// The fish fragment path (inside `conf.d`), whether or not it exists yet.
 pub fn fish_fragment(home: &Path) -> PathBuf {
-    home.join(".config/fish/conf.d/dblocal.fish")
+    home.join(".config/fish/conf.d/localith.fish")
 }
 
 /// Renders the fish-syntax managed fragment for `shims_dir`.
@@ -363,7 +363,7 @@ pub fn render_fish_block(shims_dir: &Path) -> String {
     let mut out = String::new();
     out.push_str(consts::PATH_BLOCK_BEGIN);
     out.push('\n');
-    out.push_str("# Managed by DBLocal. Remove with `dblocal toolchain path --remove`.\n");
+    out.push_str("# Managed by Localith. Remove with `localith toolchain path --remove`.\n");
     out.push_str(&format!("fish_add_path --prepend --move {quoted}\n"));
     out.push_str(consts::PATH_BLOCK_END);
     out.push('\n');
@@ -457,7 +457,7 @@ fn apply_fish(home: &Path, shims_dir: &Path, report: &mut PathEditReport) {
         if !has_block(&original) {
             report.failures.push((
                 frag,
-                "existing fish fragment is not managed by DBLocal".to_owned(),
+                "existing fish fragment is not managed by Localith".to_owned(),
             ));
             return;
         }
@@ -487,7 +487,7 @@ fn apply_fish(home: &Path, shims_dir: &Path, report: &mut PathEditReport) {
 }
 
 /// Removes the managed block from every existing rc file under `home`, and
-/// deletes the managed fish fragment if it carries DBLocal's markers.
+/// deletes the managed fish fragment if it carries Localith's markers.
 pub fn remove_posix(home: &Path, shims_dir: &Path) -> PathEditReport {
     let _ = shims_dir;
     let mut report = PathEditReport::default();
@@ -569,7 +569,7 @@ fn backup_and_write(
         .ok_or_else(|| "target file has no parent directory".to_owned())?;
     let leaf = target.file_name().and_then(|n| n.to_str()).unwrap_or("rc");
     let nonce: u64 = rand::random();
-    let tmp = parent.join(format!(".{leaf}.dblocal-tmp-{nonce:016x}"));
+    let tmp = parent.join(format!(".{leaf}.localith-tmp-{nonce:016x}"));
 
     let write_res = (|| -> std::io::Result<()> {
         let mut file = std::fs::OpenOptions::new()
@@ -880,7 +880,7 @@ pub fn remove(home: &Path, shims_dir: &Path, o: Os) -> crate::Result<PathEditRep
 /// Builds the doctor findings for the current home and PATH.
 pub fn doctor(paths: &ToolchainPaths, home: &Path, path_var: &str, o: Os) -> Vec<Finding> {
     let shims_dir = paths.shims_dir();
-    // Collect the shims DBLocal would check for dangling targets.
+    // Collect the shims Localith would check for dangling targets.
     let mut shims: Vec<(String, PathBuf)> = Vec::new();
     for shim in ShimTool::all() {
         let path = paths.shim_path(shim.name(), o);

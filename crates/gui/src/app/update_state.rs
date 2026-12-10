@@ -8,8 +8,8 @@
 //! Nothing here starts work: the action handlers in `update_actions` call the
 //! service, and `apply_progress` folds each `UpdateProgress` event into a phase.
 
-use dblocal_core::service::{AvailableUpdateView, OperationId, UpdateStatus, UserFacingError};
-use dblocal_core::update::{InstallKind, UpdateProgress};
+use localith_core::service::{AvailableUpdateView, OperationId, UpdateStatus, UserFacingError};
+use localith_core::update::{InstallKind, UpdateProgress};
 
 /// What the update UI is showing.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -45,7 +45,7 @@ pub enum UpdatePhase {
     },
     /// The update stopped with a stable code.
     Failed {
-        /// Stable `DBL-xxxx` code.
+        /// Stable `LTH-xxxx` code.
         code: String,
         /// English explanation from the service.
         message: String,
@@ -110,7 +110,7 @@ pub struct UpdateState {
     /// The failure a previous run persisted (the detached Windows helper writes
     /// it after the app closed), read once at startup.
     ///
-    /// It has no `DBL-` code and no known version: it is the helper's own
+    /// It has no `LTH-` code and no known version: it is the helper's own
     /// sentence, so the dialog shows it verbatim.
     pub previous_failure: Option<String>,
 }
@@ -313,13 +313,13 @@ impl UpdateState {
     pub fn releases_page(&self) -> String {
         format!(
             "https://github.com/{}/releases",
-            dblocal_core::consts::UPDATE_REPO
+            localith_core::consts::UPDATE_REPO
         )
     }
 
     /// The dialog headline for the current phase.
     pub fn headline(&self) -> String {
-        use dblocal_core::strings;
+        use localith_core::strings;
         if self.previous_failure.is_some() && matches!(self.phase, UpdatePhase::Hidden) {
             return strings::UI_UPDATE_FAILED_PREVIOUS.to_owned();
         }
@@ -481,7 +481,7 @@ impl UpdateState {
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-    use dblocal_core::update::InstallKind;
+    use localith_core::update::InstallKind;
 
     use super::*;
 
@@ -490,8 +490,8 @@ mod tests {
             version: "0.9.0".to_owned(),
             tag: "v0.9.0".to_owned(),
             release_notes: "Notes".to_owned(),
-            release_url: "https://github.com/rezkycodes/dblocal/releases/tag/v0.9.0".to_owned(),
-            asset_name: "dblocal-linux-x86_64.tar.gz".to_owned(),
+            release_url: "https://github.com/rezkycodes/localith/releases/tag/v0.9.0".to_owned(),
+            asset_name: "localith-linux-x86_64.tar.gz".to_owned(),
             size_bytes: 42 * 1024 * 1024,
             can_self_update,
         }
@@ -509,14 +509,14 @@ mod tests {
 
     fn portable() -> InstallKind {
         InstallKind::PortableTarball {
-            exe_path: "/opt/dblocal/dblocal".into(),
+            exe_path: "/opt/localith/localith".into(),
         }
     }
 
     fn distro() -> InstallKind {
         InstallKind::DistPackage {
-            exe_path: "/usr/bin/dblocal".into(),
-            hint: dblocal_core::update::PackageManagerHint::Dpkg,
+            exe_path: "/usr/bin/localith".into(),
+            hint: localith_core::update::PackageManagerHint::Dpkg,
         }
     }
 
@@ -660,7 +660,7 @@ mod tests {
             &op,
             &UpdateProgress::ReadyToRestart {
                 version: "0.9.0".to_owned(),
-                restart_target: "/opt/dblocal/dblocal".into(),
+                restart_target: "/opt/localith/localith".into(),
             },
         );
         assert_eq!(
@@ -742,7 +742,7 @@ mod tests {
             &op,
             &UpdateProgress::ReadyToRestart {
                 version: "0.9.0".to_owned(),
-                restart_target: "/opt/dblocal/dblocal".into(),
+                restart_target: "/opt/localith/localith".into(),
             },
         );
         state.notice_restart_required("0.5.0");
@@ -767,7 +767,7 @@ mod tests {
         state.apply_progress(
             &op,
             &UpdateProgress::Failed {
-                code: "DBL-8003".to_owned(),
+                code: "LTH-8003".to_owned(),
                 message: "The network connection failed.".to_owned(),
             },
         );
@@ -809,7 +809,7 @@ mod tests {
         state.apply_progress(
             &OperationId::new("other"),
             &UpdateProgress::Failed {
-                code: "DBL-8003".to_owned(),
+                code: "LTH-8003".to_owned(),
                 message: "x".to_owned(),
             },
         );
@@ -842,7 +842,7 @@ mod tests {
     #[test]
     fn begin_operation_clears_previous_failure() {
         let mut state = UpdateState::default();
-        state.record_previous_failure("The previous DBLocal process did not exit.");
+        state.record_previous_failure("The previous Localith process did not exit.");
         state.apply_check(Some(&status(Some(view(true)), portable())));
         state.begin_operation(OperationId::new("op-retry"));
         assert!(
@@ -856,7 +856,7 @@ mod tests {
     #[test]
     fn up_to_date_check_keeps_previous_failure_dialog_open() {
         let mut state = UpdateState::default();
-        state.record_previous_failure("The previous DBLocal process did not exit.");
+        state.record_previous_failure("The previous Localith process did not exit.");
         assert!(state.dialog_visible());
         state.apply_check(Some(&status(None, portable())));
         assert!(
@@ -885,7 +885,7 @@ mod tests {
         state.apply_progress(
             &op,
             &UpdateProgress::Failed {
-                code: "DBL-8003".to_owned(),
+                code: "LTH-8003".to_owned(),
                 message: "network error".to_owned(),
             },
         );
@@ -908,7 +908,7 @@ mod tests {
             &op3,
             &UpdateProgress::ReadyToRestart {
                 version: "0.9.0".to_owned(),
-                restart_target: "/opt/dblocal/dblocal".into(),
+                restart_target: "/opt/localith/localith".into(),
             },
         );
         assert!(!state.can_self_update(), "ready to restart");
@@ -950,7 +950,7 @@ mod tests {
         avail.apply_progress(
             &op,
             &UpdateProgress::Failed {
-                code: "DBL-8003".to_owned(),
+                code: "LTH-8003".to_owned(),
                 message: "boom".to_owned(),
             },
         );
@@ -965,7 +965,7 @@ mod tests {
             &op2,
             &UpdateProgress::ReadyToRestart {
                 version: "0.9.0".to_owned(),
-                restart_target: "/opt/dblocal/dblocal".into(),
+                restart_target: "/opt/localith/localith".into(),
             },
         );
         assert!(

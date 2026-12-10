@@ -8,26 +8,26 @@
 //! Run under the e2e lock:
 //!
 //! ```sh
-//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   env DBLOCAL_E2E=1 cargo test -p dblocal-core --test config_engine_e2e -- --ignored --nocapture
+//! export CARGO_TARGET_DIR="$HOME/.cache/localith-target"
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   env LOCALITH_E2E=1 cargo test -p localith-core --test config_engine_e2e -- --ignored --nocapture
 //! ```
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use dblocal_core::config::{self, settings_for};
-use dblocal_core::model::EngineKey;
+use localith_core::config::{self, settings_for};
+use localith_core::model::EngineKey;
 
 fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E").ok().as_deref() != Some("1") {
-        panic!("set DBLOCAL_E2E=1 to run the real-engine config e2e");
+    if std::env::var("LOCALITH_E2E").ok().as_deref() != Some("1") {
+        panic!("set LOCALITH_E2E=1 to run the real-engine config e2e");
     }
 }
 
 fn cache_dir() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/dblocal-dev")
+    PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache/localith-dev")
 }
 
 /// Extracts an archive to `dest` and returns its single top-level directory.
@@ -79,7 +79,7 @@ fn mysql_family_default(server: &Path, extra_lib: Option<&Path>, key: &str) -> O
 }
 
 #[test]
-#[ignore = "e2e: needs the cached engine archives; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached engine archives; run with LOCALITH_E2E=1 under flock"]
 fn mysql_and_mariadb_defaults_match_the_table() {
     require_e2e();
     let cache = cache_dir();
@@ -152,7 +152,7 @@ fn mysql_and_mariadb_defaults_match_the_table() {
 }
 
 #[test]
-#[ignore = "e2e: needs the cached PostgreSQL archive; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached PostgreSQL archive; run with LOCALITH_E2E=1 under flock"]
 fn postgresql_defaults_match_the_table() {
     require_e2e();
     let cache = cache_dir();
@@ -213,7 +213,7 @@ fn postgresql_defaults_match_the_table() {
 }
 
 #[test]
-#[ignore = "e2e: needs the cached Valkey archive; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: needs the cached Valkey archive; run with LOCALITH_E2E=1 under flock"]
 fn valkey_defaults_match_the_table() {
     require_e2e();
     let cache = cache_dir();

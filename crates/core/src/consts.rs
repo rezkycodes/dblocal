@@ -69,9 +69,9 @@ pub const PASSWORD_LEN: usize = 24;
 pub const ACCESS_KEY_LEN: usize = 20;
 
 /// Environment variable that relocates the whole state tree.
-pub const ENV_DBLOCAL_HOME: &str = "DBLOCAL_HOME";
+pub const ENV_LOCALITH_HOME: &str = "LOCALITH_HOME";
 /// Directory name used inside the user's home.
-pub const HOME_DIR_NAME: &str = ".dblocal";
+pub const HOME_DIR_NAME: &str = ".localith";
 /// File name of the SQLite state database.
 pub const STATE_DB_FILE: &str = "state.db";
 /// File name of the application log.
@@ -88,7 +88,7 @@ pub const DIR_LOCKS: &str = "locks";
 /// Sub-directory holding archived data directories.
 pub const DIR_ARCHIVE: &str = "archive";
 /// Sub-directory holding config backups (`F-CFG-01` AC3).
-pub const DIR_BACKUPS: &str = "dblocal-backups";
+pub const DIR_BACKUPS: &str = "localith-backups";
 /// Sub-directory holding the credential file fallback.
 pub const DIR_SECRETS: &str = "secrets";
 /// Per-instance data directory.
@@ -131,7 +131,7 @@ pub const FAILURE_LOG_TAIL_LINES: usize = LOG_TAIL_ON_FAILURE;
 pub const HEALTH_CHECK_POLL_MS: u64 = 250;
 
 /// GitHub repository the self-update check queries (`F-PKG-05`).
-pub const UPDATE_REPO: &str = "rezkycodes/dblocal";
+pub const UPDATE_REPO: &str = "rezkycodes/localith";
 /// Sub-directory of the home where a downloaded update is staged before apply.
 pub const DIR_UPDATE_STAGING: &str = "update";
 /// Timeout for the update check request, in seconds.

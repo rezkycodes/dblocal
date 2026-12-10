@@ -6,8 +6,8 @@
 
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::service::DblService;
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::service::DblService;
 
 use crate::support::cache;
 use crate::support::clients::{RedisClient, wait_tcp, wait_tcp_gone};
@@ -15,11 +15,11 @@ use crate::support::harness::{Harness, newest_spec, newest_version};
 use crate::support::{ports, proc};
 
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn valkey_happy_path_requires_auth_and_persists() {
     super::require_e2e();
 
-    let harness = Harness::new("dblocal-e2e-vk-");
+    let harness = Harness::new("localith-e2e-vk-");
     let version = newest_version(&harness.service, EngineKey::Valkey);
     eprintln!("valkey e2e: newest catalog version {version}");
     let port = ports::reserve();
@@ -134,7 +134,7 @@ fn valkey_happy_path_requires_auth_and_persists() {
     assert!(
         !harness
             .paths
-            .instance_dir(&dblocal_core::model::InstanceName::new("vk-e2e").expect("name"))
+            .instance_dir(&localith_core::model::InstanceName::new("vk-e2e").expect("name"))
             .exists(),
         "PurgeData must remove the whole instance directory"
     );

@@ -1,4 +1,4 @@
-//! The version lines the DBLocal catalog offers, in one declarative table.
+//! The version lines the Localith catalog offers, in one declarative table.
 //!
 //! Each entry says what the picker should show: the tag, the release line it
 //! groups under, whether upstream still supports it, and the support status
@@ -9,7 +9,7 @@
 //! Adding or retiring a version is a one-line edit here, and the daily catalog
 //! refresh picks it up the next run.
 
-use dblocal_core::model::{EngineKey, VersionStatus};
+use localith_core::model::{EngineKey, VersionStatus};
 
 /// One tracked version: a tag plus the picker metadata for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,7 +189,7 @@ mod tests {
         for engine in EngineKey::ALL {
             for entry in for_engine(engine) {
                 assert_eq!(
-                    dblocal_core::model::version_line(engine, entry.version),
+                    localith_core::model::version_line(engine, entry.version),
                     entry.line,
                     "{} {} line",
                     engine.as_str(),

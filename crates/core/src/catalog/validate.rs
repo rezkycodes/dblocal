@@ -306,7 +306,7 @@ mod tests {
     fn tolerant_parser_skips_unknown_engine_and_unknown_format_keeping_known_entries() {
         let mut document = sample_document();
         // Add an unknown engine version and two artifacts belonging to it.
-        // The engine name must be one DBLocal does not know; `mongodb` is a real
+        // The engine name must be one Localith does not know; `mongodb` is a real
         // engine now, so the "unknown" example uses a name with no key.
         document.versions.push(crate::catalog::dto::CatalogVersion {
             engine: "cassandra".to_owned(),

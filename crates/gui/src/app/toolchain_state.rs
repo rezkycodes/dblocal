@@ -7,14 +7,14 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use dblocal_core::platform::{Arch, Os};
-use dblocal_core::toolchain::catalog::{
+use localith_core::platform::{Arch, Os};
+use localith_core::toolchain::catalog::{
     CatalogStatus, Profile, ToolId, ToolchainCatalog, compare_versions,
 };
-use dblocal_core::toolchain::ops::{InstalledListing, ToolchainService};
-use dblocal_core::toolchain::path::{existing_rc_files, fish_config_dir, fish_fragment};
-use dblocal_core::toolchain::php_ini::PhpSettings;
-use dblocal_core::toolchain::registry::ActiveVersion;
+use localith_core::toolchain::ops::{InstalledListing, ToolchainService};
+use localith_core::toolchain::path::{existing_rc_files, fish_config_dir, fish_fragment};
+use localith_core::toolchain::php_ini::PhpSettings;
+use localith_core::toolchain::registry::ActiveVersion;
 
 /// Human-readable display name for a toolchain.
 pub const fn tool_display_name(tool: ToolId) -> &'static str {
@@ -28,7 +28,7 @@ pub const fn tool_display_name(tool: ToolId) -> &'static str {
 /// Short subtitle for a toolchain page header.
 pub const fn tool_subtitle(tool: ToolId) -> &'static str {
     match tool {
-        ToolId::Php => "Per-user PHP CLI binaries exposed via DBLocal shims",
+        ToolId::Php => "Per-user PHP CLI binaries exposed via Localith shims",
         ToolId::Node => "Official Node.js runtimes with bundled npm and npx shims",
         ToolId::Composer => "PHP dependency manager running on your active PHP version",
     }

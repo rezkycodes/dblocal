@@ -20,11 +20,11 @@ mod runtime;
 mod service_admin;
 mod statuses;
 
-use dblocal_core::model::{
+use localith_core::model::{
     AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port,
 };
-use dblocal_core::service::mock::MockService;
-use dblocal_core::service::{DblService, UriFormat};
+use localith_core::service::mock::MockService;
+use localith_core::service::{DblService, UriFormat};
 
 use crate::cli::{Command, EXIT_BAD_ARGS, EXIT_GENERAL, EXIT_NOT_FOUND, EXIT_OK};
 use crate::commands::{Ctx, dispatch};

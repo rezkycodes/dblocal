@@ -3,10 +3,10 @@
 use gpui_kit::{App, KeyBinding};
 
 /// Root view identity, used as the key-binding context.
-pub const ROOT_CONTEXT: &str = "DblocalRoot";
+pub const ROOT_CONTEXT: &str = "LocalithRoot";
 
 gpui_kit::actions!(
-    dblocal_ui,
+    localith_ui,
     [
         /// Toggle the command palette (`Ctrl/Cmd+K`, `Ctrl/Cmd+Shift+P`).
         OpenPalette,

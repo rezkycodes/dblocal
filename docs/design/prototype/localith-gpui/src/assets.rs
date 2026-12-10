@@ -1,4 +1,4 @@
-//! Asset source: the bundled gpui-kit icons plus the extra Lucide icons DBLocal uses.
+//! Asset source: the bundled gpui-kit icons plus the extra Lucide icons Localith uses.
 //! Only icons registered here are embedded into the binary.
 
 use std::borrow::Cow;

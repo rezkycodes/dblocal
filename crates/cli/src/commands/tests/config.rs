@@ -1,8 +1,8 @@
-//! `dblocal config show|set|restore|path` against the mock service.
+//! `localith config show|set|restore|path` against the mock service.
 
 use super::*;
-use dblocal_core::config::messages;
-use dblocal_core::service::DblService;
+use localith_core::config::messages;
+use localith_core::service::DblService;
 
 fn seeded() -> (MockService, InstanceId) {
     let svc = MockService::deterministic();
@@ -121,7 +121,7 @@ fn set_refuses_a_managed_key_with_the_module_code() {
     );
     assert_ne!(code, EXIT_OK);
     assert!(
-        err.contains(dblocal_core::config::error::CODE_MANAGED_KEY),
+        err.contains(localith_core::config::error::CODE_MANAGED_KEY),
         "{err}"
     );
 }
@@ -138,7 +138,7 @@ fn restore_without_a_backup_reports_the_code() {
     );
     assert_ne!(code, EXIT_OK);
     assert!(
-        err.contains(dblocal_core::config::error::CODE_NO_BACKUP),
+        err.contains(localith_core::config::error::CODE_NO_BACKUP),
         "{err}"
     );
 }
@@ -321,7 +321,7 @@ fn an_engine_without_a_config_file_says_so_and_prints_no_path() {
         let (code, out, err) = run_cmd(&svc, &Command::Config { command }, false);
         assert_eq!(code, EXIT_BAD_ARGS, "{label}: {err}");
         assert_eq!(out, "", "{label}: no path to a file that does not exist");
-        assert!(err.contains("DBL-8609"), "{label}: {err}");
+        assert!(err.contains("LTH-8609"), "{label}: {err}");
         assert!(err.contains("no configuration file"), "{label}: {err}");
     }
 

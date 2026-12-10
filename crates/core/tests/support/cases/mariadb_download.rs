@@ -6,9 +6,9 @@
 //! it the engine cannot even load and the test says so instead of failing.
 //!
 //! ```sh
-//! flock -w 3600 "$HOME/.cache/dblocal-e2e.lock" \
-//!   env DBLOCAL_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/dblocal-target" \
-//!   cargo test -p dblocal-core --test service_e2e -- --ignored --nocapture \
+//! flock -w 3600 "$HOME/.cache/localith-e2e.lock" \
+//!   env LOCALITH_E2E=1 CARGO_TARGET_DIR="$HOME/.cache/localith-target" \
+//!   cargo test -p localith-core --test service_e2e -- --ignored --nocapture \
 //!   mariadb_download
 //! ```
 
@@ -16,15 +16,15 @@
 
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::service::DblService;
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::service::DblService;
 
 use crate::support::clients::{MyClient, wait_tcp, wait_tcp_gone};
 use crate::support::harness::{Harness, newest_spec, newest_version};
 use crate::support::{mariadb_shim, ports, proc};
 
 #[test]
-#[ignore = "e2e: network + ~400 MB of disk and libcrypt.so.1; run with DBLOCAL_E2E=1 under flock"]
+#[ignore = "e2e: network + ~400 MB of disk and libcrypt.so.1; run with LOCALITH_E2E=1 under flock"]
 fn mariadb_downloads_from_the_catalog_and_runs() {
     super::require_e2e();
     if !mariadb_shim::ensure_shim_for_runtime() {
@@ -35,7 +35,7 @@ fn mariadb_downloads_from_the_catalog_and_runs() {
         return;
     }
 
-    let harness = Harness::new("dblocal-e2e-mariadb-dl-");
+    let harness = Harness::new("localith-e2e-mariadb-dl-");
     let version = newest_version(&harness.service, EngineKey::Mariadb);
     assert_eq!(version, "11.8.10", "the newest published MariaDB line");
     let port = ports::reserve();
@@ -79,7 +79,7 @@ fn mariadb_downloads_from_the_catalog_and_runs() {
         .runtime_dir(
             EngineKey::Mariadb,
             &version,
-            dblocal_core::platform::Arch::current(),
+            localith_core::platform::Arch::current(),
         )
         .expect("runtime dir");
     assert!(

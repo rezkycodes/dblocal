@@ -1,4 +1,4 @@
-# Trusted Ed25519 release-signing public keys for DBLocal.
+# Trusted Ed25519 release-signing public keys for Localith.
 #
 # Single source of truth: both .github/workflows/release.yml and
 # crates/core/src/update/verify.rs (via include_str!) read this file directly.
@@ -14,6 +14,6 @@
 #
 # To generate the key pair, save an encrypted offline backup, and upload the
 # private key to GitHub Actions secrets without printing it, run:
-#   bash packaging/release-signing/generate-key.sh --backup /path/outside/repo/dblocal-signing.enc.pem
+#   bash packaging/release-signing/generate-key.sh --backup /path/outside/repo/localith-signing.enc.pem
 
 e07274c5a37fe2bd838eec464a5b7424ec552bf0b7fd1092e8077a534d1cf5ad

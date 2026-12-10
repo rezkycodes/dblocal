@@ -6,7 +6,7 @@
 //! update is started, cancelled, retried, restarted, or explained. The same
 //! read model drives both, so neither can claim a state the other is not in.
 
-use dblocal_core::strings;
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -124,7 +124,7 @@ pub(super) fn render(
         body = body.child(error_line(&err.code, &err.message, &theme));
     }
     if let Some(message) = state.previous_failure() {
-        // The persisted note has no `DBL-` code: it is the helper's own
+        // The persisted note has no `LTH-` code: it is the helper's own
         // sentence, so show it verbatim under the warning colour.
         body = body.child(previous_failure_line(message, &theme));
     }
@@ -256,7 +256,7 @@ fn actions(workspace: &Workspace, theme: &Theme, cx: &mut Context<Workspace>) ->
     row.into_any_element()
 }
 
-/// A previous run's persisted failure: the helper's own sentence, no `DBL-`
+/// A previous run's persisted failure: the helper's own sentence, no `LTH-`
 /// code. The dialog headline already says it did not finish, so this line does
 /// not repeat it.
 fn previous_failure_line(message: &str, theme: &Theme) -> AnyElement {

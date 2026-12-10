@@ -138,7 +138,7 @@ fn a_live_delete_marker_survives_reconciliation() {
 
     // A live process that is not ours owns the delete, exactly like the other
     // service sharing the home, so the marker records its full identity.
-    let owner = h.procs.spawn("/some/other/dblocal");
+    let owner = h.procs.spawn("/some/other/localith");
     let started = owner
         .started_at()
         .duration_since(std::time::UNIX_EPOCH)

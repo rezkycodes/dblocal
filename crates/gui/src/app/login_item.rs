@@ -9,10 +9,10 @@
 //! every branch (registered, not registered, enable fails, status unreadable)
 //! without touching the user's real login items.
 
-use dblocal_core::autostart::{
+use localith_core::autostart::{
     AutostartBackend, AutostartError, CommandRunner, LoginItem, LoginItemStatus, SystemRunner,
 };
-use dblocal_core::service::UserFacingError;
+use localith_core::service::UserFacingError;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -61,7 +61,7 @@ impl HostLoginItem {
     /// there is none.
     pub fn new() -> Result<Self, UserFacingError> {
         let backend =
-            dblocal_core::autostart::host_backend(Arc::new(SystemRunner) as Arc<dyn CommandRunner>)
+            localith_core::autostart::host_backend(Arc::new(SystemRunner) as Arc<dyn CommandRunner>)
                 .map_err(facing)?;
         let exe = std::env::current_exe().map_err(|err| {
             facing(AutostartError::StatusFailed {
@@ -72,7 +72,7 @@ impl HostLoginItem {
     }
 
     fn item(&self) -> Result<LoginItem, UserFacingError> {
-        dblocal_core::autostart::login_item_for_exe(self.exe.clone()).map_err(facing)
+        localith_core::autostart::login_item_for_exe(self.exe.clone()).map_err(facing)
     }
 }
 
@@ -102,7 +102,7 @@ mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
 
     use super::*;
-    use dblocal_core::autostart::{AutostartResult, CommandOutput};
+    use localith_core::autostart::{AutostartResult, CommandOutput};
 
     /// A backend-free controller so the dialog tests never touch a real login
     /// item. Each answer is what the test asked for.
@@ -115,7 +115,7 @@ mod tests {
     impl LoginItemControl for FakeLoginItem {
         fn status(&self) -> Result<LoginStatus, UserFacingError> {
             if self.fail_status {
-                return Err(UserFacingError::new("DBL-8504", "status check failed"));
+                return Err(UserFacingError::new("LTH-8504", "status check failed"));
             }
             Ok(LoginStatus {
                 enabled: self.enabled,
@@ -124,7 +124,7 @@ mod tests {
         }
         fn enable(&self) -> Result<LoginStatus, UserFacingError> {
             if self.fail_enable {
-                return Err(UserFacingError::new("DBL-8502", "systemctl failed"));
+                return Err(UserFacingError::new("LTH-8502", "systemctl failed"));
             }
             Ok(LoginStatus {
                 enabled: true,
@@ -146,7 +146,7 @@ mod tests {
         // the real login item of the machine running the test.
         match HostLoginItem::new() {
             Ok(_) => {}
-            Err(err) => assert!(err.code.starts_with("DBL-")),
+            Err(err) => assert!(err.code.starts_with("LTH-")),
         }
     }
 
@@ -155,11 +155,11 @@ mod tests {
     fn login_status_carries_enabled_and_location() {
         let core_status = LoginItemStatus {
             enabled: true,
-            location: PathBuf::from("/home/alice/.config/systemd/user/dblocal.service"),
+            location: PathBuf::from("/home/alice/.config/systemd/user/localith.service"),
         };
         let status = LoginStatus::from(core_status);
         assert!(status.enabled);
-        assert!(status.location.ends_with("dblocal.service"));
+        assert!(status.location.ends_with("localith.service"));
     }
 
     /// The fake seam answers what it was told to, so the dialog test is honest.
@@ -179,8 +179,8 @@ mod tests {
             fail_enable: true,
             fail_status: true,
         };
-        assert_eq!(failing.status().expect_err("status fails").code, "DBL-8504");
-        assert_eq!(failing.enable().expect_err("enable fails").code, "DBL-8502");
+        assert_eq!(failing.status().expect_err("status fails").code, "LTH-8504");
+        assert_eq!(failing.enable().expect_err("enable fails").code, "LTH-8502");
     }
 
     /// A command that cannot be spawned becomes a typed autostart error, not a
@@ -192,7 +192,7 @@ mod tests {
             detail: String::from("exit 1"),
         };
         let facing = facing(err);
-        assert_eq!(facing.code, dblocal_core::autostart::CODE_COMMAND_FAILED);
+        assert_eq!(facing.code, localith_core::autostart::CODE_COMMAND_FAILED);
     }
 
     /// The fake runner must implement the trait the real backend takes.

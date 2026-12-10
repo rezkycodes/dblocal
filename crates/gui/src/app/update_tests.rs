@@ -9,8 +9,8 @@
 
 use std::sync::Arc;
 
-use dblocal_core::service::{AvailableUpdateView, DblService, OperationId, UpdateStatus};
-use dblocal_core::update::{InstallKind, UpdateProgress};
+use localith_core::service::{AvailableUpdateView, DblService, OperationId, UpdateStatus};
+use localith_core::update::{InstallKind, UpdateProgress};
 use gpui_kit::TestAppContext;
 
 use super::Workspace;
@@ -47,8 +47,8 @@ fn available(can_self_update: bool) -> AvailableUpdateView {
         version: "0.9.0".to_owned(),
         tag: "v0.9.0".to_owned(),
         release_notes: "Notes".to_owned(),
-        release_url: "https://github.com/rezkycodes/dblocal/releases/tag/v0.9.0".to_owned(),
-        asset_name: "dblocal-linux-x86_64.tar.gz".to_owned(),
+        release_url: "https://github.com/rezkycodes/localith/releases/tag/v0.9.0".to_owned(),
+        asset_name: "localith-linux-x86_64.tar.gz".to_owned(),
         size_bytes: 1024 * 1024,
         can_self_update,
     }
@@ -66,14 +66,14 @@ fn status(available: Option<AvailableUpdateView>, kind: InstallKind) -> UpdateSt
 
 fn portable() -> InstallKind {
     InstallKind::PortableTarball {
-        exe_path: "/opt/dblocal/dblocal".into(),
+        exe_path: "/opt/localith/localith".into(),
     }
 }
 
 fn distro() -> InstallKind {
     InstallKind::DistPackage {
-        exe_path: "/usr/bin/dblocal".into(),
-        hint: dblocal_core::update::PackageManagerHint::Dpkg,
+        exe_path: "/usr/bin/localith".into(),
+        hint: localith_core::update::PackageManagerHint::Dpkg,
     }
 }
 
@@ -249,7 +249,7 @@ fn verifying_installing_then_ready(cx: &mut TestAppContext) {
                 id: op.clone(),
                 progress: UpdateProgress::ReadyToRestart {
                     version: "0.9.0".to_owned(),
-                    restart_target: "/opt/dblocal/dblocal".into(),
+                    restart_target: "/opt/localith/localith".into(),
                 },
             },
             cx,
@@ -284,7 +284,7 @@ fn a_ready_update_restarts_and_quits_once(cx: &mut TestAppContext) {
         id: OperationId::new("op-me"),
         progress: UpdateProgress::ReadyToRestart {
             version: "0.9.0".to_owned(),
-            restart_target: "/opt/dblocal/dblocal".into(),
+            restart_target: "/opt/localith/localith".into(),
         },
     };
     view.update(cx, |this, cx| this.apply_event_with_cx(ready.clone(), cx));
@@ -314,8 +314,8 @@ fn a_failed_restart_keeps_the_installed_state(cx: &mut TestAppContext) {
     service.set(|script| {
         script.check_due = Ok(Some(status(Some(available(true)), portable())));
         script.start_update = Ok(OperationId::new("op-me"));
-        script.restart = Err(dblocal_core::service::UserFacingError::new(
-            "DBL-8008",
+        script.restart = Err(localith_core::service::UserFacingError::new(
+            "LTH-8008",
             "could not launch the updated application",
         ));
     });
@@ -329,7 +329,7 @@ fn a_failed_restart_keeps_the_installed_state(cx: &mut TestAppContext) {
                 id: OperationId::new("op-me"),
                 progress: UpdateProgress::ReadyToRestart {
                     version: "0.9.0".to_owned(),
-                    restart_target: "/opt/dblocal/dblocal".into(),
+                    restart_target: "/opt/localith/localith".into(),
                 },
             },
             cx,
@@ -347,7 +347,7 @@ fn a_failed_restart_keeps_the_installed_state(cx: &mut TestAppContext) {
         can_restart,
         "the version is installed; only the launch failed"
     );
-    assert_eq!(code.as_deref(), Some("DBL-8008"));
+    assert_eq!(code.as_deref(), Some("LTH-8008"));
 
     view.update(cx, |this, cx| this.retry_restart(cx));
     settle(cx);
@@ -380,7 +380,7 @@ fn a_failed_update_shows_the_code_and_offers_a_retry(cx: &mut TestAppContext) {
             UiEvent::UpdateProgress {
                 id: OperationId::new("op-me"),
                 progress: UpdateProgress::Failed {
-                    code: "DBL-8005".to_owned(),
+                    code: "LTH-8005".to_owned(),
                     message: "The checksum did not match.".to_owned(),
                 },
             },
@@ -399,7 +399,7 @@ fn a_failed_update_shows_the_code_and_offers_a_retry(cx: &mut TestAppContext) {
             state.icon_visible(),
         )
     });
-    assert_eq!(code.as_deref(), Some("DBL-8005"));
+    assert_eq!(code.as_deref(), Some("LTH-8005"));
     assert!(can_retry);
     assert!(visible, "the release is still there to retry");
 }
@@ -482,7 +482,7 @@ fn a_previous_update_failure_is_shown_on_startup(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
         script.pending_failure = Some(
-            "The previous DBLocal process (PID 48211) did not exit within 60s; update aborted."
+            "The previous Localith process (PID 48211) did not exit within 60s; update aborted."
                 .to_owned(),
         );
     });
@@ -580,8 +580,8 @@ fn no_signing_key_status() -> UpdateStatus {
             version: "0.9.0".to_owned(),
             tag: "v0.9.0".to_owned(),
             release_notes: "Notes".to_owned(),
-            release_url: "https://github.com/rezkycodes/dblocal/releases/tag/v0.9.0".to_owned(),
-            asset_name: "dblocal-0.9.0-linux-x86_64.tar.gz".to_owned(),
+            release_url: "https://github.com/rezkycodes/localith/releases/tag/v0.9.0".to_owned(),
+            asset_name: "localith-0.9.0-linux-x86_64.tar.gz".to_owned(),
             size_bytes: 1024,
             can_self_update: false,
         }),
@@ -605,7 +605,7 @@ fn retry_clears_previous_failure_warning(cx: &mut TestAppContext) {
     });
     view.update(cx, |this, _| {
         this.update
-            .record_previous_failure("The previous DBLocal process did not exit.");
+            .record_previous_failure("The previous Localith process did not exit.");
     });
     view.update(cx, |this, cx| this.check_update_bg(cx));
     settle(cx);
@@ -675,7 +675,7 @@ fn retry_from_previous_failure_without_release_shows_outcome_in_dialog(cx: &mut 
     );
     assert_eq!(
         headline_while_checking,
-        dblocal_core::strings::UI_SETTINGS_CHECKING
+        localith_core::strings::UI_SETTINGS_CHECKING
     );
 
     settle(cx);
@@ -689,7 +689,7 @@ fn retry_from_previous_failure_without_release_shows_outcome_in_dialog(cx: &mut 
     );
     assert_eq!(
         headline_after,
-        dblocal_core::strings::UI_SETTINGS_UP_TO_DATE
+        localith_core::strings::UI_SETTINGS_UP_TO_DATE
     );
 
     // Closing restores focus and resets the dialog.
@@ -700,8 +700,8 @@ fn retry_from_previous_failure_without_release_shows_outcome_in_dialog(cx: &mut 
     // Now test the check-error outcome: dialog stays visible with the error
     // and offers another retry.
     service.set(|script| {
-        script.update = Err(dblocal_core::service::UserFacingError::new(
-            "DBL-8002",
+        script.update = Err(localith_core::service::UserFacingError::new(
+            "LTH-8002",
             "Could not reach GitHub.",
         ));
     });
@@ -722,7 +722,7 @@ fn retry_from_previous_failure_without_release_shows_outcome_in_dialog(cx: &mut 
     assert!(visible_err, "dialog must stay visible with the check error");
     assert!(matches!(
         phase_err,
-        UpdatePhase::Failed { ref code, .. } if code == "DBL-8002"
+        UpdatePhase::Failed { ref code, .. } if code == "LTH-8002"
     ));
     assert!(can_retry_err, "a failed check must still offer Try again");
 }

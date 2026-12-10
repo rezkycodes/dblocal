@@ -1,6 +1,6 @@
-//! `dblocal toolchain ...` handlers.
+//! `localith toolchain ...` handlers.
 //!
-//! Every handler reads/writes only the toolchain tree under the DBLocal home; the
+//! Every handler reads/writes only the toolchain tree under the Localith home; the
 //! state database is never opened, so these work on a machine with no instances
 //! and cannot be broken by a store problem. The async install/remove calls run on
 //! a small current-thread runtime.
@@ -11,12 +11,12 @@
 
 use std::io::Write;
 
-use dblocal_core::DblError;
-use dblocal_core::paths::DblPaths;
-use dblocal_core::toolchain::catalog::{Profile, ToolId, VersionSpec};
-use dblocal_core::toolchain::ops::{AvailableVersion, InstalledListing, ToolchainService};
-use dblocal_core::toolchain::path::Finding;
-use dblocal_core::toolchain::php_ini::{PhpSettings, SettingKey};
+use localith_core::DblError;
+use localith_core::paths::DblPaths;
+use localith_core::toolchain::catalog::{Profile, ToolId, VersionSpec};
+use localith_core::toolchain::ops::{AvailableVersion, InstalledListing, ToolchainService};
+use localith_core::toolchain::path::Finding;
+use localith_core::toolchain::php_ini::{PhpSettings, SettingKey};
 
 use crate::cli::{EXIT_BAD_ARGS, EXIT_NOT_FOUND, EXIT_OK, ToolchainCommand};
 use crate::messages;
@@ -236,7 +236,7 @@ fn install(
     {
         output::stderr_line(
             err,
-            "warning: composer needs an active PHP; run `dblocal toolchain use php <version>`",
+            "warning: composer needs an active PHP; run `localith toolchain use php <version>`",
         );
     }
     EXIT_OK
@@ -417,7 +417,7 @@ fn path(
 fn report_path_edit(
     out: &mut dyn Write,
     err: &mut dyn Write,
-    report: &dblocal_core::toolchain::path::PathEditReport,
+    report: &localith_core::toolchain::path::PathEditReport,
 ) {
     for path in &report.changed {
         output::stdout_line(
@@ -429,7 +429,7 @@ fn report_path_edit(
         output::stderr_line(
             err,
             &messages::code_line(
-                dblocal_core::error::CODE_IO,
+                localith_core::error::CODE_IO,
                 &messages::toolchain_path_failed(&path.display().to_string(), reason),
             ),
         );
@@ -548,7 +548,7 @@ fn confirm_action(
         output::stderr_line(
             err,
             &messages::code_line(
-                dblocal_core::error::CODE_INVALID_INPUT,
+                localith_core::error::CODE_INVALID_INPUT,
                 messages::ERR_TOOLCHAIN_NEEDS_YES,
             ),
         );
@@ -579,7 +579,7 @@ fn read_confirmation() -> Option<String> {
 }
 
 /// Runs an async toolchain operation on a small current-thread runtime.
-fn block_on<F, T>(future: F) -> dblocal_core::Result<T>
+fn block_on<F, T>(future: F) -> localith_core::Result<T>
 where
     F: std::future::Future<Output = T>,
 {

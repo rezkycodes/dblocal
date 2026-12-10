@@ -29,12 +29,12 @@ pub use crate::clients::{ClientKind, DetectedClient, LaunchPlan};
 pub use error::UserFacingError;
 pub use view::{CatalogView, EngineEntry, FailureInfo, InstanceView, VersionEntry};
 
-/// Result of a service call that must keep its module-local stable `DBL-xxxx`
+/// Result of a service call that must keep its module-local stable `LTH-xxxx`
 /// code.
 ///
 /// The lifecycle calls above return [`crate::error::Result`], whose variants own
 /// fixed codes. The admin, update and client calls delegate to modules that own
-/// their own code ranges (`DBL-81xx`, `DBL-80xx`, `DBL-83xx`); returning
+/// their own code ranges (`LTH-81xx`, `LTH-80xx`, `LTH-83xx`); returning
 /// [`UserFacingError`] keeps those codes instead of flattening them into
 /// `DblError`'s generic ones.
 pub type ServiceResult<T> = std::result::Result<T, UserFacingError>;
@@ -60,7 +60,7 @@ pub struct AvailableUpdateView {
     pub tag: String,
     /// Sanitized, bounded release notes.
     pub release_notes: String,
-    /// Public GitHub release page URL (e.g. `https://github.com/rezkycodes/dblocal/releases/tag/v0.2.0`).
+    /// Public GitHub release page URL (e.g. `https://github.com/rezkycodes/localith/releases/tag/v0.2.0`).
     pub release_url: String,
     /// Platform-matching asset name, for diagnostics or manual package-manager download.
     pub asset_name: String,
@@ -70,7 +70,7 @@ pub struct AvailableUpdateView {
     pub can_self_update: bool,
 }
 
-/// Answer to "is there a newer DBLocal?" — the read model of `F-PKG-05` AC1.
+/// Answer to "is there a newer Localith?" — the read model of `F-PKG-05` AC1.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateStatus {
     /// The running version that was compared.
@@ -517,8 +517,8 @@ pub trait DblService: Send + Sync + 'static {
     ///
     /// Launches `xdg-open`/`open`/`rundll32` detached, argv only, no shell, and
     /// returns the command it ran (so the CLI can print the path when the
-    /// handler is unavailable). Refuses with `DBL-8607` when the file does not
-    /// exist yet and `DBL-8608` when the handler could not be started.
+    /// handler is unavailable). Refuses with `LTH-8607` when the file does not
+    /// exist yet and `LTH-8608` when the handler could not be started.
     fn config_open_raw(&self, id: &InstanceId) -> ServiceResult<crate::config::OpenCommand> {
         let _ = id;
         not_implemented()
@@ -595,7 +595,7 @@ mod tests {
         match failure {
             ServiceEvent::OperationFinished { result, .. } => {
                 let err = result.expect_err("must be an error");
-                assert_eq!(err.code, "DBL-1005");
+                assert_eq!(err.code, "LTH-1005");
                 assert!(!err.message.is_empty());
                 assert!(err.diagnosis.is_none());
             }

@@ -18,8 +18,8 @@
 
 use std::time::Duration;
 
-use dblocal_core::model::{DeleteMode, EngineKey, InstanceStatus};
-use dblocal_core::service::DblService;
+use localith_core::model::{DeleteMode, EngineKey, InstanceStatus};
+use localith_core::service::DblService;
 
 use crate::support::cache;
 use crate::support::clients::{PgClient, wait_tcp_gone};
@@ -43,11 +43,11 @@ const DOWNLOAD_STAGES: &[&str] = &[
 /// Fails today with the hard-link defect; the assertion message names it and
 /// links the minimal reproduction.
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn postgres_download_and_extract_from_the_catalog() {
     super::require_e2e();
 
-    let harness = Harness::new("dblocal-e2e-pg-download-");
+    let harness = Harness::new("localith-e2e-pg-download-");
     let version = newest_version(&harness.service, EngineKey::Postgresql);
     eprintln!("postgres e2e: newest catalog version {version}");
     let port = ports::reserve();
@@ -108,7 +108,7 @@ fn postgres_download_and_extract_from_the_catalog() {
             .iter()
             .filter(|event| matches!(
                 event,
-                dblocal_core::service::ServiceEvent::OperationFinished { id, .. } if *id == op
+                localith_core::service::ServiceEvent::OperationFinished { id, .. } if *id == op
             ))
             .count(),
         0,
@@ -124,11 +124,11 @@ fn postgres_download_and_extract_from_the_catalog() {
 
 /// The whole lifecycle after an installed runtime (`F-RTM-03` AC3).
 #[test]
-#[ignore = "e2e: network + several hundred MB of disk; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + several hundred MB of disk; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn postgres_happy_path_from_catalog_to_archive() {
     super::require_e2e();
 
-    let harness = Harness::new("dblocal-e2e-pg-");
+    let harness = Harness::new("localith-e2e-pg-");
     let version = newest_version(&harness.service, EngineKey::Postgresql);
     assert!(
         cache::extract_archive_to_runtime(
@@ -137,7 +137,7 @@ fn postgres_happy_path_from_catalog_to_archive() {
             &version,
             PG_ARCHIVE
         ),
-        "this test needs the PostgreSQL archive cached in ~/.cache/dblocal-dev"
+        "this test needs the PostgreSQL archive cached in ~/.cache/localith-dev"
     );
     let port = ports::reserve();
     let spec = newest_spec(&harness.service, "pg-e2e", EngineKey::Postgresql, port);

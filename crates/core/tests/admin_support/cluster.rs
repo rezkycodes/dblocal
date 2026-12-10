@@ -2,7 +2,7 @@
 //! start and stop it, and identify/kill its processes from `/proc`.
 //!
 //! The engine is the real binary from the catalog archive cached in
-//! `~/.cache/dblocal-dev`; `initdb`/`pg_ctl` are the exact commands the production
+//! `~/.cache/localith-dev`; `initdb`/`pg_ctl` are the exact commands the production
 //! adapter builds, reproduced here so the test exercises the same engine layout
 //! (`runtimes/postgresql/<version>/<arch>/bin`) without touching `tests/support`.
 
@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use dblocal_core::platform::Arch;
-use dblocal_core::secret::SecretString;
+use localith_core::platform::Arch;
+use localith_core::secret::SecretString;
 
 use super::temp_home::TempHome;
 
@@ -168,7 +168,7 @@ impl Drop for AdminCluster {
     }
 }
 
-/// Extracts `archive` (from the developer's `~/.cache/dblocal-dev`) into the
+/// Extracts `archive` (from the developer's `~/.cache/localith-dev`) into the
 /// temp home's runtime directory, returning its `bin` folder.
 fn extract_runtime(home: &TempHome, version: &str, archive: &str) -> PathBuf {
     let target = home.runtime_dir(version);
@@ -178,9 +178,9 @@ fn extract_runtime(home: &TempHome, version: &str, archive: &str) -> PathBuf {
     }
     let real_home = super::temp_home::real_home();
     // HOME is redirected to the temp home; the archive lives in the real one.
-    let cache = std::env::var_os("DBLOCAL_E2E_ARCHIVE_CACHE")
+    let cache = std::env::var_os("LOCALITH_E2E_ARCHIVE_CACHE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| real_home.join(".cache/dblocal-dev"));
+        .unwrap_or_else(|| real_home.join(".cache/localith-dev"));
     let path = cache.join(archive);
     assert!(
         path.is_file(),

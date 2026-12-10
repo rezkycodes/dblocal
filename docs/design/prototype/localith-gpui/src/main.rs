@@ -1,9 +1,9 @@
-//! DBLocal — prototipe UI desktop (GPUI Kit 0.10).
+//! Localith — prototipe UI desktop (GPUI Kit 0.10).
 //!
 //! Struktur:
-//! - `theme`  : the #15161d theme from `themes/dblocal.json` + colour tokens
+//! - `theme`  : the #15161d theme from `themes/localith.json` + colour tokens
 //! - `assets` : gpui-kit icons + extra Lucide icons
-//! - `model`  : domain types + sample data (later replaced by `dblocal-core`)
+//! - `model`  : domain types + sample data (later replaced by `localith-core`)
 //! - `ui`     : workspace (dock, tab, overview/logs/databases/config), dialog
 
 mod assets;
@@ -28,14 +28,14 @@ fn main() {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(900.), px(600.))),
-                app_id: Some("dev.dblocal.DBLocal".into()),
+                app_id: Some("dev.localith.Localith".into()),
                 ..TitleBar::window_options()
             };
 
             gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| Workspace::new(window, cx))
             })
-            .expect("could not open the DBLocal window");
+            .expect("could not open the Localith window");
 
             cx.activate(true);
         });

@@ -1,5 +1,5 @@
-use dblocal_core::model::{AuthMode, EngineKey, InstanceName, InstanceSpec, InstanceStatus, Port};
-use dblocal_core::service::UriFormat;
+use localith_core::model::{AuthMode, EngineKey, InstanceName, InstanceSpec, InstanceStatus, Port};
+use localith_core::service::UriFormat;
 
 use crate::cli::{EXIT_BAD_ARGS, EXIT_GENERAL, EXIT_OK};
 use crate::commands::Ctx;
@@ -72,7 +72,7 @@ fn print_created_uri(ctx: &mut Ctx<'_>, name: &str) -> u8 {
         output::stderr_line(
             ctx.err,
             &messages::code_line(
-                dblocal_core::error::CODE_NOT_FOUND,
+                localith_core::error::CODE_NOT_FOUND,
                 messages::ERR_CREATE_MISSING,
             ),
         );
@@ -89,9 +89,9 @@ fn print_created_uri(ctx: &mut Ctx<'_>, name: &str) -> u8 {
 
 /// `create`'s exit code for a failed operation (F-CLI-03 AC2).
 fn exit_for_create_failure(code: &str) -> u8 {
-    if matches!(code, "DBL-1001" | "DBL-1003" | "DBL-1005" | "DBL-6001") {
+    if matches!(code, "LTH-1001" | "LTH-1003" | "LTH-1005" | "LTH-6001") {
         EXIT_BAD_ARGS
-    } else if code == "DBL-4001" {
+    } else if code == "LTH-4001" {
         crate::cli::EXIT_ENGINE_FAILED
     } else {
         EXIT_GENERAL
@@ -114,7 +114,7 @@ fn build_spec(
             output::stderr_line(
                 ctx.err,
                 &messages::code_line(
-                    dblocal_core::error::CODE_INVALID_INPUT,
+                    localith_core::error::CODE_INVALID_INPUT,
                     &format!("{}: {engine}", messages::ERR_UNKNOWN_ENGINE),
                 ),
             );

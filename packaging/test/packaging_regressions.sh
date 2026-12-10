@@ -16,7 +16,7 @@ ver_sh="$repo_root/packaging/lib/version.sh"
 assert_ver_pkg() {
   local in="$1" want="$2" msg="$3"
   local got
-  got="$(bash -c "source '$ver_sh'; dblocal_version_package '$in'" 2>&1)"
+  got="$(bash -c "source '$ver_sh'; localith_version_package '$in'" 2>&1)"
   local rc=$?
   if [ "$rc" -eq 0 ] && [ "$got" = "$want" ]; then pass "$msg"; else fail "$msg (rc=$rc got='$got' want='$want')"; fi
 }
@@ -24,7 +24,7 @@ assert_ver_pkg() {
 assert_ver_invalid() {
   local in="$1" msg="$2"
   set +e
-  out="$(bash -c "source '$ver_sh'; dblocal_version_require_valid '$in' version" 2>&1)"
+  out="$(bash -c "source '$ver_sh'; localith_version_require_valid '$in' version" 2>&1)"
   rc=$?
   set -e
   if [ "$rc" -ne 0 ]; then pass "$msg"; else fail "$msg (expected non-zero, got rc=0 out='$out')"; fi
@@ -50,9 +50,9 @@ assert_ver_invalid "0.2.0 rc1" "G2: space rejected"
 
 # Ordering: rc.1 < rc.2 < final, using dpkg --compare-versions (F1).
 if command -v dpkg >/dev/null 2>&1; then
-  v_rc1="$(bash -c "source '$ver_sh'; dblocal_version_package '0.2.0-rc.1'")"
-  v_rc2="$(bash -c "source '$ver_sh'; dblocal_version_package '0.2.0-rc.2'")"
-  v_final="$(bash -c "source '$ver_sh'; dblocal_version_package '0.2.0'")"
+  v_rc1="$(bash -c "source '$ver_sh'; localith_version_package '0.2.0-rc.1'")"
+  v_rc2="$(bash -c "source '$ver_sh'; localith_version_package '0.2.0-rc.2'")"
+  v_final="$(bash -c "source '$ver_sh'; localith_version_package '0.2.0'")"
   if dpkg --compare-versions "$v_rc1" lt "$v_rc2"; then pass "F1: dpkg rc.1 < rc.2"; else fail "F1: dpkg rc.1 < rc.2 ($v_rc1 !< $v_rc2)"; fi
   if dpkg --compare-versions "$v_rc2" lt "$v_final"; then pass "F1: dpkg rc.2 < final"; else fail "F1: dpkg rc.2 < final ($v_rc2 !< $v_final)"; fi
   if dpkg --compare-versions "$v_rc1" lt "$v_final"; then pass "F1: dpkg rc.1 < final"; else fail "F1: dpkg rc.1 < final ($v_rc1 !< $v_final)"; fi
@@ -62,9 +62,9 @@ fi
 
 # RPM ordering via rpm --eval lua rpm.vercmp.
 if command -v rpm >/dev/null 2>&1; then
-  v_rc1="$(bash -c "source '$ver_sh'; dblocal_version_package '0.2.0-rc.1'")"
-  v_rc2="$(bash -c "source '$ver_sh'; dblocal_version_package '0.2.0-rc.2'")"
-  v_final="$(bash -c "source '$ver_sh'; dblocal_version_package '0.2.0'")"
+  v_rc1="$(bash -c "source '$ver_sh'; localith_version_package '0.2.0-rc.1'")"
+  v_rc2="$(bash -c "source '$ver_sh'; localith_version_package '0.2.0-rc.2'")"
+  v_final="$(bash -c "source '$ver_sh'; localith_version_package '0.2.0'")"
   rpm_cmp() { rpm --eval "%{lua: print(rpm.vercmp('$1','$2'))}" 2>/dev/null | tr -d '[:space:]'; }
   c1="$(rpm_cmp "$v_rc1" "$v_rc2")"
   c2="$(rpm_cmp "$v_rc2" "$v_final")"
@@ -88,7 +88,7 @@ echo hi > "$snap_repo/f"
 git -C "$snap_repo" add f
 git -C "$snap_repo" commit -q -m init
 snap_short="$(git -C "$snap_repo" rev-parse --short=12 HEAD)"
-snap_out="$(bash -c "source '$ver_sh'; dblocal_version_default_or_validate '' '$snap_repo' R P S; printf '%s|%s|%s' \"\$R\" \"\$P\" \"\$S\"" 2>&1)"
+snap_out="$(bash -c "source '$ver_sh'; localith_version_default_or_validate '' '$snap_repo' R P S; printf '%s|%s|%s' \"\$R\" \"\$P\" \"\$S\"" 2>&1)"
 snap_pkg="$(printf '%s' "$snap_out" | tail -n1 | awk -F'|' '{print $2}')"
 snap_flag="$(printf '%s' "$snap_out" | tail -n1 | awk -F'|' '{print $3}')"
 assert_eq "$snap_flag" "1" "F2: untagged default is snapshot"
@@ -96,19 +96,19 @@ assert_eq "$snap_pkg" "0.0.0~git${snap_short}" "F2: snapshot version uses 0.0.0~
 
 # F2: explicit invalid version rejected by build-deb.sh/build-rpm.sh/build-msi.sh/build-msi.ps1.
 log "-- test: F2 explicit invalid version rejected by build scripts"
-fake_bin="$tmp_root/fake-dblocal-bin"
+fake_bin="$tmp_root/fake-localith-bin"
 printf '#!/bin/sh\nexit 0\n' > "$fake_bin"
 chmod +x "$fake_bin"
 
 set +e
-out="$(DBLOCAL_BIN="$fake_bin" bash "$repo_root/packaging/deb/build-deb.sh" --version main --output "$tmp_root/out-deb" 2>&1)"
+out="$(LOCALITH_BIN="$fake_bin" bash "$repo_root/packaging/deb/build-deb.sh" --version main --output "$tmp_root/out-deb" 2>&1)"
 rc=$?
 set -e
 if [ "$rc" -eq 2 ]; then pass "F2: build-deb.sh rejects 'main' with exit 2"; else fail "F2: build-deb.sh rejects 'main' with exit 2 (rc=$rc out=$out)"; fi
 assert_contains "$out" "invalid version" "F2: build-deb.sh reports invalid version"
 
 set +e
-out="$(DBLOCAL_BIN="$fake_bin" bash "$repo_root/packaging/rpm/build-rpm.sh" --version main --output "$tmp_root/out-rpm" 2>&1)"
+out="$(LOCALITH_BIN="$fake_bin" bash "$repo_root/packaging/rpm/build-rpm.sh" --version main --output "$tmp_root/out-rpm" 2>&1)"
 rc=$?
 set -e
 if [ "$rc" -eq 2 ]; then pass "F2: build-rpm.sh rejects 'main' with exit 2"; else fail "F2: build-rpm.sh rejects 'main' with exit 2 (rc=$rc out=$out)"; fi
@@ -123,14 +123,14 @@ assert_contains "$out" "invalid version" "F2: build-msi.sh reports invalid versi
 
 # G2: build scripts reject multi-line versions (whole-string validation).
 set +e
-out="$(DBLOCAL_BIN="$fake_bin" bash "$repo_root/packaging/deb/build-deb.sh" --version $'0.2.0\nDepends: evil' --output "$tmp_root/out-deb-g2" 2>&1)"
+out="$(LOCALITH_BIN="$fake_bin" bash "$repo_root/packaging/deb/build-deb.sh" --version $'0.2.0\nDepends: evil' --output "$tmp_root/out-deb-g2" 2>&1)"
 rc=$?
 set -e
 if [ "$rc" -eq 2 ]; then pass "G2: build-deb.sh rejects newline version with exit 2"; else fail "G2: build-deb.sh rejects newline version with exit 2 (rc=$rc out=$out)"; fi
 assert_contains "$out" "invalid version" "G2: build-deb.sh reports invalid version for newline"
 
 set +e
-out="$(DBLOCAL_BIN="$fake_bin" bash "$repo_root/packaging/rpm/build-rpm.sh" --version $'evil\n0.2.0' --output "$tmp_root/out-rpm-g2" 2>&1)"
+out="$(LOCALITH_BIN="$fake_bin" bash "$repo_root/packaging/rpm/build-rpm.sh" --version $'evil\n0.2.0' --output "$tmp_root/out-rpm-g2" 2>&1)"
 rc=$?
 set -e
 if [ "$rc" -eq 2 ]; then pass "G2: build-rpm.sh rejects newline version with exit 2"; else fail "G2: build-rpm.sh rejects newline version with exit 2 (rc=$rc out=$out)"; fi
@@ -158,7 +158,7 @@ fi
 
 # F3: libc floor computed from binary via readelf.
 log "-- test: F3 computed libc floor"
-real_bin="$HOME/.cache/dblocal-target-gui/release/dblocal"
+real_bin="$HOME/.cache/localith-target-gui/release/localith"
 if [ -x "$real_bin" ] && command -v readelf >/dev/null 2>&1 && command -v dpkg-deb >/dev/null 2>&1; then
   real_glibc="$(readelf -V "$real_bin" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | sort -V | tail -n 1 | sed 's/^GLIBC_//')"
   if [ -n "$real_glibc" ]; then
@@ -166,12 +166,12 @@ if [ -x "$real_bin" ] && command -v readelf >/dev/null 2>&1 && command -v dpkg-d
     # Build deb with real binary and assert Depends contains computed floor.
     f3_out="$tmp_root/f3-deb"
     set +e
-    out="$(DBLOCAL_BIN="$real_bin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$f3_out" 2>&1)"
+    out="$(LOCALITH_BIN="$real_bin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$f3_out" 2>&1)"
     rc=$?
     set -e
     assert_eq "$rc" "0" "F3: build-deb.sh succeeds with real binary"
     assert_contains "$out" "GLIBC_${real_glibc}" "F3: build log reports computed GLIBC floor"
-    deb_file="$f3_out/dblocal_0.2.0_amd64.deb"
+    deb_file="$f3_out/localith_0.2.0_amd64.deb"
     if [ -f "$deb_file" ]; then
       deps="$(dpkg-deb -f "$deb_file" Depends)"
       assert_contains "$deps" "libc6 (>= ${real_glibc})" "F3: deb Depends contains computed libc floor"
@@ -217,13 +217,13 @@ chmod +x "$f3_fake/bin/readelf"
 printf 'fake' > "$f3_fake/fakebin"
 chmod +x "$f3_fake/fakebin"
 set +e
-out="$(PATH="$f3_fake/bin:$PATH" DBLOCAL_BIN="$f3_fake/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$tmp_root/f3-fake-out" 2>&1)"
+out="$(PATH="$f3_fake/bin:$PATH" LOCALITH_BIN="$f3_fake/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$tmp_root/f3-fake-out" 2>&1)"
 rc=$?
 set -e
 assert_contains "$out" "GLIBC_2.99" "F3: fake readelf floor 2.99 is reported"
 # dpkg-deb only packs files; it should succeed.
 if [ "$rc" -eq 0 ]; then
-  deps="$(dpkg-deb -f "$tmp_root/f3-fake-out/dblocal_0.2.0_amd64.deb" Depends)"
+  deps="$(dpkg-deb -f "$tmp_root/f3-fake-out/localith_0.2.0_amd64.deb" Depends)"
   assert_contains "$deps" "libc6 (>= 2.99)" "F3: fake readelf floor used in Depends"
 else
   # If dpkg-deb failed for unrelated reason, still require floor was computed.
@@ -242,7 +242,7 @@ chmod +x "$f3_empty/bin/readelf"
 printf 'fake' > "$f3_empty/fakebin"
 chmod +x "$f3_empty/fakebin"
 set +e
-out="$(PATH="$f3_empty/bin:$PATH" DBLOCAL_BIN="$f3_empty/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$tmp_root/f3-empty-out" 2>&1)"
+out="$(PATH="$f3_empty/bin:$PATH" LOCALITH_BIN="$f3_empty/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$tmp_root/f3-empty-out" 2>&1)"
 rc=$?
 set -e
 if [ "$rc" -ne 0 ]; then pass "F3: empty readelf output fails"; else fail "F3: empty readelf output must fail"; fi
@@ -291,16 +291,16 @@ fi
 
 # F4: rpm spec contains dlopen runtime Recommends.
 log "-- test: F4 rpm spec Recommends"
-if grep -q 'Recommends:[[:space:]]*libwayland-client' "$repo_root/packaging/rpm/dblocal.spec" \
-  && grep -q 'Recommends:[[:space:]]*mesa-libEGL' "$repo_root/packaging/rpm/dblocal.spec" \
-  && grep -q 'Recommends:[[:space:]]*vulkan-loader' "$repo_root/packaging/rpm/dblocal.spec"; then
+if grep -q 'Recommends:[[:space:]]*libwayland-client' "$repo_root/packaging/rpm/localith.spec" \
+  && grep -q 'Recommends:[[:space:]]*mesa-libEGL' "$repo_root/packaging/rpm/localith.spec" \
+  && grep -q 'Recommends:[[:space:]]*vulkan-loader' "$repo_root/packaging/rpm/localith.spec"; then
   pass "F4: rpm spec contains libwayland-client, mesa-libEGL, vulkan-loader Recommends"
 else
   fail "F4: rpm spec missing dlopen runtime Recommends"
 fi
 
 # --- GLIBC <= 2.35 gate and DT_NEEDED-derived .deb Depends ------------------
-log "-- test: GLIBC anti-regression gate (dblocal_glibc_check_max)"
+log "-- test: GLIBC anti-regression gate (localith_glibc_check_max)"
 glibc_sh="$repo_root/packaging/lib/glibc.sh"
 g_gate="$tmp_root/glibc-gate"
 mkdir -p "$g_gate/bin"
@@ -310,7 +310,7 @@ chmod +x "$g_gate/fakebin"
 printf '#!/bin/sh\necho "  Name: GLIBC_2.39"\n' > "$g_gate/bin/readelf"
 chmod +x "$g_gate/bin/readelf"
 set +e
-out="$(PATH="$g_gate/bin:$PATH" bash -c "source '$glibc_sh'; dblocal_glibc_check_max '$g_gate/fakebin' 2.35" 2>&1)"
+out="$(PATH="$g_gate/bin:$PATH" bash -c "source '$glibc_sh'; localith_glibc_check_max '$g_gate/fakebin' 2.35" 2>&1)"
 rc=$?
 set -e
 if [ "$rc" -ne 0 ]; then pass "GLIBC gate: rejects 2.39 (> 2.35)"; else fail "GLIBC gate: must reject 2.39 (rc=$rc out=$out)"; fi
@@ -319,7 +319,7 @@ assert_contains "$out" "GLIBC_2.39" "GLIBC gate: error names offending version"
 printf '#!/bin/sh\necho "  Name: GLIBC_2.35"\n' > "$g_gate/bin/readelf"
 chmod +x "$g_gate/bin/readelf"
 set +e
-out="$(PATH="$g_gate/bin:$PATH" bash -c "source '$glibc_sh'; dblocal_glibc_check_max '$g_gate/fakebin' 2.35" 2>&1)"
+out="$(PATH="$g_gate/bin:$PATH" bash -c "source '$glibc_sh'; localith_glibc_check_max '$g_gate/fakebin' 2.35" 2>&1)"
 rc=$?
 set -e
 assert_eq "$rc" "0" "GLIBC gate: accepts 2.35 (<= 2.35)"
@@ -374,20 +374,20 @@ chmod +x "$dt_dir/bin-unknown/readelf"
 
 if command -v dpkg-deb >/dev/null 2>&1; then
   set +e
-  out="$(PATH="$dt_dir/bin-arm64:$PATH" DBLOCAL_BIN="$dt_dir/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch arm64 --output "$dt_dir/out-arm64" 2>&1)"
+  out="$(PATH="$dt_dir/bin-arm64:$PATH" LOCALITH_BIN="$dt_dir/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch arm64 --output "$dt_dir/out-arm64" 2>&1)"
   rc=$?
   set -e
   assert_eq "$rc" "0" "DT_NEEDED: arm64 build-deb succeeds"
-  deps_arm64="$(dpkg-deb -f "$dt_dir/out-arm64/dblocal_0.2.0_arm64.deb" Depends)"
+  deps_arm64="$(dpkg-deb -f "$dt_dir/out-arm64/localith_0.2.0_arm64.deb" Depends)"
   assert_contains "$deps_arm64" "libfreetype6" "DT_NEEDED: arm64 Depends includes libfreetype6"
   assert_contains "$deps_arm64" "libc6 (>= 2.35)" "DT_NEEDED: arm64 Depends includes libc6 (>= 2.35)"
 
   set +e
-  out="$(PATH="$dt_dir/bin-amd64:$PATH" DBLOCAL_BIN="$dt_dir/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$dt_dir/out-amd64" 2>&1)"
+  out="$(PATH="$dt_dir/bin-amd64:$PATH" LOCALITH_BIN="$dt_dir/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$dt_dir/out-amd64" 2>&1)"
   rc=$?
   set -e
   assert_eq "$rc" "0" "DT_NEEDED: amd64 build-deb succeeds"
-  deps_amd64="$(dpkg-deb -f "$dt_dir/out-amd64/dblocal_0.2.0_amd64.deb" Depends)"
+  deps_amd64="$(dpkg-deb -f "$dt_dir/out-amd64/localith_0.2.0_amd64.deb" Depends)"
   case "$deps_amd64" in
     *libfreetype6*) fail "DT_NEEDED: amd64 Depends must not include libfreetype6 (got: $deps_amd64)" ;;
     *) pass "DT_NEEDED: amd64 Depends omits libfreetype6" ;;
@@ -395,7 +395,7 @@ if command -v dpkg-deb >/dev/null 2>&1; then
 fi
 
 set +e
-out="$(PATH="$dt_dir/bin-unknown:$PATH" DBLOCAL_BIN="$dt_dir/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$dt_dir/out-unknown" 2>&1)"
+out="$(PATH="$dt_dir/bin-unknown:$PATH" LOCALITH_BIN="$dt_dir/fakebin" bash "$repo_root/packaging/deb/build-deb.sh" --version 0.2.0 --arch amd64 --output "$dt_dir/out-unknown" 2>&1)"
 rc=$?
 set -e
 if [ "$rc" -ne 0 ]; then pass "DT_NEEDED: unmapped soname fails hard"; else fail "DT_NEEDED: unmapped soname must fail (rc=$rc out=$out)"; fi
@@ -409,22 +409,22 @@ mkdir -p "$an_dir"
 
 # RED: tilde filename rejected by gate before normalization
 set +e
-out="$(bash -c "source '$asset_sh'; dblocal_asset_check_name 'dblocal_0.1.0~pre.2_amd64.deb'" 2>&1)"
+out="$(bash -c "source '$asset_sh'; localith_asset_check_name 'localith_0.1.0~pre.2_amd64.deb'" 2>&1)"
 rc=$?
 set -e
 if [ "$rc" -ne 0 ]; then pass "asset gate (RED): rejects tilde filename"; else fail "asset gate (RED): must reject tilde filename (rc=$rc out=$out)"; fi
 assert_contains "$out" "outside [A-Za-z0-9._-]" "asset gate (RED): error explains allowed character set"
 
 # GREEN: normalize_dir rewrites '~' -> '.', passes gate, and checksums.txt matches
-printf 'deb-payload' > "$an_dir/dblocal_0.1.0~pre.2_amd64.deb"
-printf 'rpm-payload' > "$an_dir/dblocal-0.1.0~pre.2-1.x86_64.rpm"
+printf 'deb-payload' > "$an_dir/localith_0.1.0~pre.2_amd64.deb"
+printf 'rpm-payload' > "$an_dir/localith-0.1.0~pre.2-1.x86_64.rpm"
 set +e
-out="$(bash -c "source '$asset_sh'; dblocal_asset_normalize_dir '$an_dir'" 2>&1)"
+out="$(bash -c "source '$asset_sh'; localith_asset_normalize_dir '$an_dir'" 2>&1)"
 rc=$?
 set -e
 assert_eq "$rc" "0" "asset normalize (GREEN): normalizes tilde filenames"
-if [ -f "$an_dir/dblocal_0.1.0.pre.2_amd64.deb" ] && [ -f "$an_dir/dblocal-0.1.0.pre.2-1.x86_64.rpm" ] \
-  && [ ! -e "$an_dir/dblocal_0.1.0~pre.2_amd64.deb" ] && [ ! -e "$an_dir/dblocal-0.1.0~pre.2-1.x86_64.rpm" ]; then
+if [ -f "$an_dir/localith_0.1.0.pre.2_amd64.deb" ] && [ -f "$an_dir/localith-0.1.0.pre.2-1.x86_64.rpm" ] \
+  && [ ! -e "$an_dir/localith_0.1.0~pre.2_amd64.deb" ] && [ ! -e "$an_dir/localith-0.1.0~pre.2-1.x86_64.rpm" ]; then
   pass "asset normalize (GREEN): files renamed with '.' instead of '~'"
 else
   fail "asset normalize (GREEN): expected normalized filenames in $an_dir"
@@ -433,7 +433,7 @@ fi
 # Verify checksums.txt generated from normalized dir verifies cleanly with sha256sum -c
 if (
   cd "$an_dir"
-  sha256sum dblocal_0.1.0.pre.2_amd64.deb dblocal-0.1.0.pre.2-1.x86_64.rpm > checksums.txt
+  sha256sum localith_0.1.0.pre.2_amd64.deb localith-0.1.0.pre.2-1.x86_64.rpm > checksums.txt
   sha256sum -c checksums.txt >/dev/null
 ); then
   pass "asset normalize (GREEN): checksums.txt verifies normalized filenames"
@@ -443,101 +443,101 @@ fi
 
 # --- MSI same-version upgrade regression checks (v0.1.0 over pre-release) ----
 log "-- test: MSI AllowSameVersionUpgrades and ProductCode/UpgradeCode"
-msi_wxs="$repo_root/packaging/msi/dblocal.wxs"
+msi_wxs="$repo_root/packaging/msi/localith.wxs"
 
 if command -v xmllint >/dev/null 2>&1; then
   if xmllint --noout "$msi_wxs" 2>/dev/null; then
-    pass "MSI: dblocal.wxs is well-formed XML"
+    pass "MSI: localith.wxs is well-formed XML"
   else
-    fail "MSI: dblocal.wxs failed xmllint"
+    fail "MSI: localith.wxs failed xmllint"
   fi
 fi
 
 if grep -q 'AllowSameVersionUpgrades="yes"' "$msi_wxs"; then
-  pass "MSI: dblocal.wxs enables AllowSameVersionUpgrades"
+  pass "MSI: localith.wxs enables AllowSameVersionUpgrades"
 else
-  fail "MSI: dblocal.wxs missing AllowSameVersionUpgrades=\"yes\""
+  fail "MSI: localith.wxs missing AllowSameVersionUpgrades=\"yes\""
 fi
 
 if grep -q 'Id="\*"' "$msi_wxs" && grep -q 'UpgradeCode="A3D5E2D1-7B4A-4D7E-9F3A-8C2B1D4E5F60"' "$msi_wxs"; then
-  pass "MSI: dblocal.wxs uses auto ProductCode (*) and stable UpgradeCode"
+  pass "MSI: localith.wxs uses auto ProductCode (*) and stable UpgradeCode"
 else
-  fail "MSI: dblocal.wxs missing Id=\"*\" or stable UpgradeCode"
+  fail "MSI: localith.wxs missing Id=\"*\" or stable UpgradeCode"
 fi
 
-if grep -q '<Icon Id="DBLocalIcon\.ico"' "$msi_wxs" \
-  && grep -q 'Id="ARPPRODUCTICON" Value="DBLocalIcon\.ico"' "$msi_wxs" \
-  && grep -q 'Icon="DBLocalIcon\.ico"' "$msi_wxs"; then
-  pass "MSI: dblocal.wxs defines Icon, ARPPRODUCTICON, and Shortcut Icon"
+if grep -q '<Icon Id="LocalithIcon\.ico"' "$msi_wxs" \
+  && grep -q 'Id="ARPPRODUCTICON" Value="LocalithIcon\.ico"' "$msi_wxs" \
+  && grep -q 'Icon="LocalithIcon\.ico"' "$msi_wxs"; then
+  pass "MSI: localith.wxs defines Icon, ARPPRODUCTICON, and Shortcut Icon"
 else
-  fail "MSI: dblocal.wxs missing Icon, ARPPRODUCTICON, or Shortcut Icon"
+  fail "MSI: localith.wxs missing Icon, ARPPRODUCTICON, or Shortcut Icon"
 fi
 
-if grep -q 'DblocalIconSource' "$repo_root/packaging/msi/build-msi.ps1" \
-  && grep -q 'icons/dblocal\.ico' "$repo_root/packaging/msi/build-msi.ps1"; then
-  pass "MSI: build-msi.ps1 passes DblocalIconSource for icons/dblocal.ico"
+if grep -q 'LocalithIconSource' "$repo_root/packaging/msi/build-msi.ps1" \
+  && grep -q 'icons/localith\.ico' "$repo_root/packaging/msi/build-msi.ps1"; then
+  pass "MSI: build-msi.ps1 passes LocalithIconSource for icons/localith.ico"
 else
-  fail "MSI: build-msi.ps1 missing DblocalIconSource or icons/dblocal.ico"
+  fail "MSI: build-msi.ps1 missing LocalithIconSource or icons/localith.ico"
 fi
 
 cli_build_rs="$repo_root/crates/cli/build.rs"
-if grep -q 'set("FileDescription", "DBLocal")' "$cli_build_rs" \
-  && grep -q 'set("ProductName", "DBLocal")' "$cli_build_rs"; then
-  pass "Windows: crates/cli/build.rs sets FileDescription and ProductName to DBLocal"
+if grep -q 'set("FileDescription", "Localith")' "$cli_build_rs" \
+  && grep -q 'set("ProductName", "Localith")' "$cli_build_rs"; then
+  pass "Windows: crates/cli/build.rs sets FileDescription and ProductName to Localith"
 else
-  fail "Windows: crates/cli/build.rs missing FileDescription or ProductName = DBLocal"
+  fail "Windows: crates/cli/build.rs missing FileDescription or ProductName = Localith"
 fi
 
 # --- App icon & desktop entry regression checks ------------------------------
 log "-- test: app icon assets and desktop entry"
-icon_svg="$repo_root/packaging/linux/dblocal.svg"
-icon_ico="$repo_root/packaging/icons/dblocal.ico"
-desktop_file="$repo_root/packaging/linux/dev.dblocal.DBLocal.desktop"
+icon_svg="$repo_root/packaging/linux/localith.svg"
+icon_ico="$repo_root/packaging/icons/localith.ico"
+desktop_file="$repo_root/packaging/linux/dev.localith.Localith.desktop"
 
 if command -v xmllint >/dev/null 2>&1; then
   if xmllint --noout "$icon_svg" 2>/dev/null; then
-    pass "icon: dblocal.svg is well-formed XML"
+    pass "icon: localith.svg is well-formed XML"
   else
-    fail "icon: dblocal.svg failed xmllint"
+    fail "icon: localith.svg failed xmllint"
   fi
 fi
 
 if [ -f "$icon_ico" ]; then
-  pass "icon: packaging/icons/dblocal.ico exists"
+  pass "icon: packaging/icons/localith.ico exists"
 else
-  fail "icon: packaging/icons/dblocal.ico missing"
+  fail "icon: packaging/icons/localith.ico missing"
 fi
 
 for icon_size in 16 24 32 48 64 128 256 512; do
-  if [ -f "$repo_root/packaging/icons/png/dblocal-${icon_size}.png" ]; then
-    pass "icon: dblocal-${icon_size}.png exists"
+  if [ -f "$repo_root/packaging/icons/png/localith-${icon_size}.png" ]; then
+    pass "icon: localith-${icon_size}.png exists"
   else
-    fail "icon: dblocal-${icon_size}.png missing"
+    fail "icon: localith-${icon_size}.png missing"
   fi
 done
 
 if [ -f "$desktop_file" ]; then
-  pass "desktop: dev.dblocal.DBLocal.desktop exists"
+  pass "desktop: dev.localith.Localith.desktop exists"
   if command -v desktop-file-validate >/dev/null 2>&1; then
     if desktop-file-validate "$desktop_file" >/dev/null 2>&1; then
-      pass "desktop: dev.dblocal.DBLocal.desktop passes desktop-file-validate"
+      pass "desktop: dev.localith.Localith.desktop passes desktop-file-validate"
     else
-      fail "desktop: dev.dblocal.DBLocal.desktop failed desktop-file-validate"
+      fail "desktop: dev.localith.Localith.desktop failed desktop-file-validate"
     fi
   fi
   wm_class="$(sed -n 's/^StartupWMClass=//p' "$desktop_file" | head -n 1)"
   gui_app_id="$(sed -n 's/.*app_id: Some("\([^"]*\)".*/\1/p' "$repo_root/crates/gui/src/app/bootstrap.rs" | head -n 1)"
   assert_eq "$wm_class" "$gui_app_id" "desktop: StartupWMClass matches GUI app_id"
 else
-  fail "desktop: dev.dblocal.DBLocal.desktop missing"
+  fail "desktop: dev.localith.Localith.desktop missing"
 fi
 
 for builder in \
   "$repo_root/packaging/deb/build-deb.sh" \
   "$repo_root/packaging/rpm/build-rpm.sh" \
-  "$repo_root/packaging/rpm/dblocal.spec" \
+  "$repo_root/packaging/rpm/localith.spec" \
   "$repo_root/packaging/appimage/build-appimage.sh"; do
-  if grep -q 'dev.dblocal.DBLocal.desktop' "$builder" && grep -q 'dblocal-.*png\|hicolor/.*apps/dblocal\.png' "$builder"; then
+  if grep -q 'dev.localith.Localith.desktop' "$builder" && grep -q 'localith-.*png\|hicolor/.*apps/localith\.png' "$builder"; then
     pass "packaging: $(basename "$builder") references desktop file and PNG icons"
   else
     fail "packaging: $(basename "$builder") missing desktop file or PNG icon references"
@@ -548,13 +548,13 @@ done
 if command -v magick >/dev/null 2>&1; then
   render_tmp="$tmp_root/render-repro"
   mkdir -p "$render_tmp/packaging/linux" "$render_tmp/packaging/icons"
-  cp "$repo_root/packaging/linux/dblocal.svg" "$render_tmp/packaging/linux/dblocal.svg"
+  cp "$repo_root/packaging/linux/localith.svg" "$render_tmp/packaging/linux/localith.svg"
   cp "$repo_root/packaging/icons/render.sh" "$render_tmp/packaging/icons/render.sh"
   bash "$render_tmp/packaging/icons/render.sh" >/dev/null
-  h1="$(cd "$render_tmp/packaging/icons" && sha256sum png/dblocal-*.png dblocal.ico)"
+  h1="$(cd "$render_tmp/packaging/icons" && sha256sum png/localith-*.png localith.ico)"
   sleep 1
   bash "$render_tmp/packaging/icons/render.sh" >/dev/null
-  h2="$(cd "$render_tmp/packaging/icons" && sha256sum png/dblocal-*.png dblocal.ico)"
+  h2="$(cd "$render_tmp/packaging/icons" && sha256sum png/localith-*.png localith.ico)"
   if [ "$h1" = "$h2" ]; then
     pass "icon: render.sh is byte-reproducible across runs"
   else

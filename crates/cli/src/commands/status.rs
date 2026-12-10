@@ -1,4 +1,4 @@
-use dblocal_core::model::InstanceStatus;
+use localith_core::model::InstanceStatus;
 
 use crate::cli::{EXIT_GENERAL, EXIT_OK};
 use crate::commands::{Ctx, find_instance};

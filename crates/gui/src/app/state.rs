@@ -6,9 +6,9 @@
 
 use std::collections::HashMap;
 
-use dblocal_core::model::{DownloadProgress, InstanceId};
-use dblocal_core::secret::SecretString;
-use dblocal_core::service::{InstanceView, OperationId, OperationStage, UserFacingError};
+use localith_core::model::{DownloadProgress, InstanceId};
+use localith_core::secret::SecretString;
+use localith_core::service::{InstanceView, OperationId, OperationStage, UserFacingError};
 
 use crate::format;
 use crate::logs::LogStore;
@@ -34,10 +34,10 @@ impl InnerTab {
     /// Label for the tab bar.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Overview => dblocal_core::strings::UI_SUBTAB_OVERVIEW,
-            Self::Logs => dblocal_core::strings::UI_SUBTAB_LOGS,
-            Self::Databases => dblocal_core::strings::UI_SUBTAB_DATABASES,
-            Self::Config => dblocal_core::strings::UI_SUBTAB_CONFIG,
+            Self::Overview => localith_core::strings::UI_SUBTAB_OVERVIEW,
+            Self::Logs => localith_core::strings::UI_SUBTAB_LOGS,
+            Self::Databases => localith_core::strings::UI_SUBTAB_DATABASES,
+            Self::Config => localith_core::strings::UI_SUBTAB_CONFIG,
         }
     }
 
@@ -363,10 +363,10 @@ impl ShellState {
 
 #[cfg(test)]
 mod tests {
-    use dblocal_core::model::{
+    use localith_core::model::{
         AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port,
     };
-    use dblocal_core::service::UserFacingError;
+    use localith_core::service::UserFacingError;
 
     use super::*;
 
@@ -379,7 +379,7 @@ mod tests {
             AuthMode::Password,
         )
         .expect("spec");
-        let instance = dblocal_core::model::Instance::new(
+        let instance = localith_core::model::Instance::new(
             &spec,
             InstanceId::new(),
             status,
@@ -439,10 +439,10 @@ mod tests {
     fn finish_captures_the_failure() {
         let mut state = ShellState::default();
         let op = OperationId::new("op-2");
-        state.on_finished(&op, Err(UserFacingError::new("DBL-1005", "port busy")));
+        state.on_finished(&op, Err(UserFacingError::new("LTH-1005", "port busy")));
         assert_eq!(
             state.last_failure.as_ref().map(|e| e.code.as_str()),
-            Some("DBL-1005")
+            Some("LTH-1005")
         );
     }
 
@@ -658,8 +658,8 @@ mod tests {
 
     #[test]
     fn the_env_block_never_shows_the_password_in_any_engine() {
-        use dblocal_core::engine::{Credential, uri as core_uri};
-        use dblocal_core::secret::SecretString;
+        use localith_core::engine::{Credential, uri as core_uri};
+        use localith_core::secret::SecretString;
 
         // A secret that must be percent-encoded in the URI userinfo.
         let raw = "p@ss:w/rd%";

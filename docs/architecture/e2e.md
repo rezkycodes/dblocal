@@ -8,21 +8,21 @@ protocol clients — all through the public `DblService` surface only.
 Run it:
 
 ```sh
-export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target"   # the one shared cache
-DBLOCAL_E2E=1 cargo xtask e2e
+export CARGO_TARGET_DIR="$HOME/.cache/localith-target"   # the one shared cache
+LOCALITH_E2E=1 cargo xtask e2e
 ```
 
 One case at a time:
 
 ```sh
-DBLOCAL_E2E=1 cargo test -p dblocal-core --test service_e2e -- --ignored --nocapture \
+LOCALITH_E2E=1 cargo test -p localith-core --test service_e2e -- --ignored --nocapture \
   postgres_happy_path_from_catalog_to_archive
 ```
 
 `cargo xtask e2e` runs each target through `xtask::limit::run_with_limit` with a
 45-minute wall-clock limit, so a hung e2e cannot block anything for an hour, then
 scans `/proc` for a `postgres` or `valkey-server` process whose command line still
-names a `dblocal-e2e-*` temp home. A survivor fails the run.
+names a `localith-e2e-*` temp home. A survivor fails the run.
 
 ## What is real, and what is not
 
@@ -38,7 +38,7 @@ The only substitutions, each of which the PRD documents:
 
 | Substitution | Why | Where it is justified |
 |---|---|---|
-| `HOME` and `DBLOCAL_HOME` point into a temp dir | the suite must never touch `~/.dblocal` or the developer's keychain | `F-CRD-01` AC2, AGENTS.md invariant 2 |
+| `HOME` and `LOCALITH_HOME` point into a temp dir | the suite must never touch `~/.localith` or the developer's keychain | `F-CRD-01` AC2, AGENTS.md invariant 2 |
 | `FileOnlySecrets`: the production `0600` file backend, without the keychain attempt | a headless run must not write to the real keychain | `docs/architecture/secrets.md` |
 | tests 3-8 start from a runtime materialised from the cached archive | a 40 MB re-download per test is wasteful and the download path is proved once, in tests 1-2 | `F-RTM-03` AC3 ("runtime already installed skips the download") |
 
@@ -47,8 +47,8 @@ The only substitutions, each of which the PRD documents:
 exactly what `SecretStore` does when the keychain is unavailable. No operation,
 spawn, probe, terminator or adapter is faked.
 
-The runtime cache lives in `$TMPDIR/dblocal-e2e-runtime-cache` (override with
-`DBLOCAL_E2E_RUNTIME_CACHE`), outside every temp home and outside the repository.
+The runtime cache lives in `$TMPDIR/localith-e2e-runtime-cache` (override with
+`LOCALITH_E2E_RUNTIME_CACHE`), outside every temp home and outside the repository.
 Tests 1 and 2 populate it after a genuine download; the rest copy from it.
 
 ## The cases
@@ -59,9 +59,9 @@ Tests 1 and 2 populate it after a genuine download; the rest copy from it.
 | 1 | `postgres_happy_path_from_catalog_to_archive` | create (installed runtime), start, `tokio-postgres` SQL, stop, restart, read back, `ArchiveData` delete, purge |
 | 2 | `valkey_happy_path_requires_auth_and_persists` | same flow with `redis`: auth required, `SET`/`GET`, AOF persistence, `PurgeData` |
 | 3 | `engines_outlive_the_app_and_are_adopted` | `D-02`, `F-INS-03` AC2, `F-TRY-02` AC3: engine survives a dropped service, is adopted as `Running` with the same identity, is stopped through the new service; then `kill -9` → supervisor `Failed` with a diagnosis, and Start works again |
-| 4 | `a_port_taken_by_a_foreign_listener_is_a_typed_error` | `F-PRT-02`: create and start on a taken port fail `DBL-1005`, nothing is spawned, and the start succeeds once the port is free |
-| 5 | `cancelling_a_real_download_leaves_nothing_behind` | cancel after the first progress sample: `DBL-7001`, no row, no data dir, no credential, no `.part`, no runtime |
-| 5 | `a_wrong_checksum_fails_cleanly` | a copied catalog entry with a flipped digest: `DBL-2001`, nothing left behind, no `Extracting` stage |
+| 4 | `a_port_taken_by_a_foreign_listener_is_a_typed_error` | `F-PRT-02`: create and start on a taken port fail `LTH-1005`, nothing is spawned, and the start succeeds once the port is free |
+| 5 | `cancelling_a_real_download_leaves_nothing_behind` | cancel after the first progress sample: `LTH-7001`, no row, no data dir, no credential, no `.part`, no runtime |
+| 5 | `a_wrong_checksum_fails_cleanly` | a copied catalog entry with a flipped digest: `LTH-2001`, nothing left behind, no `Extracting` stage |
 | 6 | `two_services_start_blocking_identical_rounds_each_get_one_engine` | 10 rounds of two services racing to start one instance: one engine (counted by process group), one typed busy loser |
 | 7 | `postgres_security_invariants_hold`, `valkey_security_invariants_hold` | loopback-only listeners, password absent from argv / logs / `state.db` / `-wal` / the home, `0700`/`0600` modes, nothing outside the temp home |
 | 8 | `timings_and_sizes_are_reported` | prints create (download vs initialise), start-to-healthy, stop, runtime and empty-data sizes |
@@ -74,7 +74,7 @@ each with no failure.
 
 Every test goes through `TempHome`, which:
 
-- creates the temp dir and points `HOME`/`DBLOCAL_HOME` at it;
+- creates the temp dir and points `HOME`/`LOCALITH_HOME` at it;
 - holds a process-global mutex for its whole lifetime, because env mutation is
   process-wide and `cargo test` is multi-threaded;
 - on drop — success, failure **and panic** — scans `/proc` for every process whose
@@ -105,7 +105,7 @@ gives "how many engines are running".
 
 ## Recorded runs (2026-11-21, Fedora, Linux x86_64, glibc 2.43)
 
-Consecutive `DBLOCAL_E2E=1 cargo xtask e2e` runs, each on a clean temp home:
+Consecutive `LOCALITH_E2E=1 cargo xtask e2e` runs, each on a clean temp home:
 
 | Run | Result | Duration |
 |---|---|---|
@@ -143,14 +143,14 @@ valkey delete + purge
   InstanceRemoved { id } observed; archive list empty afterwards
 
 cancelled create
-  ["queued", "downloading", "failed"] -> DBL-7001
+  ["queued", "downloading", "failed"] -> LTH-7001
 
 wrong checksum
-  ["queued", "downloading", "verifying", "failed"] -> DBL-2001
+  ["queued", "downloading", "verifying", "failed"] -> LTH-2001
 
 port in use
-  create: ["queued", "failed"] -> DBL-1005
-  start:  ["queued", "starting", "failed"] -> DBL-1005, nothing spawned
+  create: ["queued", "failed"] -> LTH-1005
+  start:  ["queued", "starting", "failed"] -> LTH-1005, nothing spawned
 
 supervisor after kill -9
   InstanceChanged { status: Failed } after ~1.7 s (STATUS_POLL_SECS = 2)
@@ -181,7 +181,7 @@ the ~110 MB shared cache, all of which the guard deletes.
 ```text
 PostgreSQL: pids=[…] listening_sockets=1, all loopback
             scanned 3709 home files for the password; the only carrier is the
-            credentials/cred-… file; the real ~/.dblocal still does not exist
+            credentials/cred-… file; the real ~/.localith still does not exist
 Valkey:     pids=[…] listening_sockets=2, all loopback
             allowed carriers: the credential file and run/valkey.conf (both 0600)
             KNOWN DEFECT: data directory 0755 (see D-3)

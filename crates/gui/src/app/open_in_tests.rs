@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
-use dblocal_core::clients::{ClientError, ClientKind};
-use dblocal_core::model::EngineKey;
-use dblocal_core::service::{DblService, UserFacingError};
+use localith_core::clients::{ClientError, ClientKind};
+use localith_core::model::EngineKey;
+use localith_core::service::{DblService, UserFacingError};
 use gpui_kit::TestAppContext;
 
 use crate::app::Workspace;
@@ -44,11 +44,11 @@ fn settle(cx: &mut gpui_kit::VisualTestContext) {
 #[gpui_kit::test]
 fn opening_an_instance_loads_the_client_menu_once(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
-    let id = service.id_with(dblocal_core::model::InstanceStatus::Running);
+    let id = service.id_with(localith_core::model::InstanceStatus::Running);
     view.update(cx, |this, cx| this.open_tab(id, cx));
     settle(cx);
     // A second instance open must reuse the cache, not detect again.
-    let second = service.id_with(dblocal_core::model::InstanceStatus::Stopped);
+    let second = service.id_with(localith_core::model::InstanceStatus::Stopped);
     view.update(cx, |this, cx| this.open_tab(second, cx));
     settle(cx);
     assert_eq!(
@@ -65,7 +65,7 @@ fn opening_an_instance_loads_the_client_menu_once(cx: &mut TestAppContext) {
 fn no_detected_clients_falls_back_to_copy_uri(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| script.clients = Ok(Vec::new()));
-    let id = service.id_with(dblocal_core::model::InstanceStatus::Running);
+    let id = service.id_with(localith_core::model::InstanceStatus::Running);
     view.update(cx, |this, cx| this.open_tab(id, cx));
     settle(cx);
     let menu = view.read_with(cx, |this, _| this.open_in_menu(EngineKey::Postgresql));
@@ -79,7 +79,7 @@ fn no_detected_clients_falls_back_to_copy_uri(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn refresh_re_runs_detection(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
-    let id = service.id_with(dblocal_core::model::InstanceStatus::Running);
+    let id = service.id_with(localith_core::model::InstanceStatus::Running);
     view.update(cx, |this, cx| this.open_tab(id, cx));
     settle(cx);
     assert_eq!(service.counts().detect_clients, 1);
@@ -95,7 +95,7 @@ fn refresh_re_runs_detection(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn launching_a_client_calls_open_in_and_confirms(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
-    let id = service.id_with(dblocal_core::model::InstanceStatus::Running);
+    let id = service.id_with(localith_core::model::InstanceStatus::Running);
     view.update(cx, |this, cx| {
         this.open_instance_in(id.clone(), ClientKind::Psql, cx)
     });
@@ -124,14 +124,14 @@ fn a_launch_failure_is_a_typed_message(cx: &mut TestAppContext) {
             "The client failed to open.",
         ));
     });
-    let id = service.id_with(dblocal_core::model::InstanceStatus::Running);
+    let id = service.id_with(localith_core::model::InstanceStatus::Running);
     view.update(cx, |this, cx| {
         this.open_instance_in(id, ClientKind::TablePlus, cx)
     });
     settle(cx);
     let toast = view.read_with(cx, |this, _| this.toast_text().map(|t| t.to_string()));
     assert!(
-        toast.as_deref().is_some_and(|t| t.contains("DBL-")),
+        toast.as_deref().is_some_and(|t| t.contains("LTH-")),
         "a launch failure is a typed message, not a silent no-op: {toast:?}"
     );
 }

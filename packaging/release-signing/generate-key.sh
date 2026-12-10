@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Generate an Ed25519 release-signing key pair for DBLocal, save a
+# Generate an Ed25519 release-signing key pair for Localith, save a
 # passphrase-encrypted PKCS#8 (AES-256) offline backup, and upload the
 # private key to GitHub Actions secret RELEASE_SIGNING_KEY over stdin.
 #
 # Usage:
-#   bash packaging/release-signing/generate-key.sh --backup /path/outside/repo/dblocal-signing.enc.pem [--repo owner/name]
+#   bash packaging/release-signing/generate-key.sh --backup /path/outside/repo/localith-signing.enc.pem [--repo owner/name]
 #   bash packaging/release-signing/generate-key.sh --no-backup [--repo owner/name]
 #
 # Safety properties:
@@ -19,7 +19,7 @@
 # - Prints ONLY the public key (64-char hex) and the single file to paste it in.
 set -euo pipefail
 
-REPO="rezkycodes/dblocal"
+REPO="rezkycodes/localith"
 BACKUP_PATH=""
 NO_BACKUP=0
 
@@ -70,7 +70,7 @@ Actions secrets cannot be read back (if lost, installed apps cannot verify
 a key rotation release).
 
 Pass an encrypted backup path outside any git repository:
-  bash packaging/release-signing/generate-key.sh --backup /path/outside/repo/dblocal-signing.enc.pem
+  bash packaging/release-signing/generate-key.sh --backup /path/outside/repo/localith-signing.enc.pem
 
 Or explicitly opt out (not recommended for production):
   bash packaging/release-signing/generate-key.sh --no-backup

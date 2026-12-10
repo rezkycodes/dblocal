@@ -1,6 +1,6 @@
-//! DBLocal themes and the tokens custom views draw with.
+//! Localith themes and the tokens custom views draw with.
 //!
-//! Two themes ship, `DBLocal Dark` and `DBLocal Light`, both on DBDelve's
+//! Two themes ship, `Localith Dark` and `Localith Light`, both on DBDelve's
 //! tonal, neutral palette: three grey planes (chrome darkest, the page one
 //! step up, cards and lists brightest), an overlay plane for dialogs and
 //! popups, a control plane for buttons, and white/black *washes* for lines and
@@ -26,19 +26,19 @@ use gpui_kit::component::theme::{Theme, ThemeRegistry};
 use gpui_kit::{App, Hsla, SharedString, WindowAppearance};
 
 /// Dark theme name as declared in the JSON.
-pub const DARK_THEME: &str = "DBLocal Dark";
+pub const DARK_THEME: &str = "Localith Dark";
 /// Light theme name as declared in the JSON.
-pub const LIGHT_THEME: &str = "DBLocal Light";
+pub const LIGHT_THEME: &str = "Localith Light";
 
 /// Theme JSON files, embedded so the binary needs no data directory.
 pub const THEME_FILES: [(&str, &str); 2] = [
     (
-        "crates/gui/assets/themes/dblocal-dark.json",
-        include_str!("../assets/themes/dblocal-dark.json"),
+        "crates/gui/assets/themes/localith-dark.json",
+        include_str!("../assets/themes/localith-dark.json"),
     ),
     (
-        "crates/gui/assets/themes/dblocal-light.json",
-        include_str!("../assets/themes/dblocal-light.json"),
+        "crates/gui/assets/themes/localith-light.json",
+        include_str!("../assets/themes/localith-light.json"),
     ),
 ];
 
@@ -57,8 +57,8 @@ pub fn merged_theme_set() -> String {
         }
     }
     serde_json::json!({
-        "name": "DBLocal",
-        "author": "DBLocal",
+        "name": "Localith",
+        "author": "Localith",
         "themes": themes,
     })
     .to_string()
@@ -66,30 +66,30 @@ pub fn merged_theme_set() -> String {
 
 /// Registers both themes and selects the one matching the system appearance.
 ///
-/// `F-PLH-02` AC1: the app follows the system appearance. `DBLOCAL_THEME` is an
+/// `F-PLH-02` AC1: the app follows the system appearance. `LOCALITH_THEME` is an
 /// explicit override (`light`, `dark`, or `system`); it exists so the override
 /// can be forced in a test or a screenshot run without touching the user's real
 /// desktop theme, and it is documented in `docs/architecture/gui.md`.
 pub fn init(cx: &mut App) {
     let set = merged_theme_set();
     if let Err(err) = ThemeRegistry::global_mut(cx).load_themes_from_str(&set) {
-        tracing::error!("could not register the DBLocal themes: {err}");
+        tracing::error!("could not register the Localith themes: {err}");
     }
     apply_from_environment_or_system(cx);
     apply_explicit_fonts(cx);
     log_resolved_fonts(cx);
 }
 
-/// The theme override named by `DBLOCAL_THEME`, if any.
+/// The theme override named by `LOCALITH_THEME`, if any.
 ///
 /// `light` and `dark` force a theme; `system` (or an unset/garbage value) means
 /// "follow the OS". The value is read once per call so a test can set it in the
 /// process environment before `init`.
 pub fn theme_override() -> Option<&'static str> {
-    override_for(std::env::var("DBLOCAL_THEME").ok().as_deref())
+    override_for(std::env::var("LOCALITH_THEME").ok().as_deref())
 }
 
-/// The theme name a `DBLOCAL_THEME` value selects, or `None` to follow the OS.
+/// The theme name a `LOCALITH_THEME` value selects, or `None` to follow the OS.
 ///
 /// Split from [`theme_override`] so the mapping is unit-tested without mutating
 /// the process environment (which other parallel tests would see).

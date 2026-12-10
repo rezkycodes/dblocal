@@ -5,19 +5,19 @@
 //! for the same rule about `error.rs` and `strings.rs`).
 
 /// Stable identifier of the login item on every platform.
-pub const LOGIN_ITEM_ID: &str = "dblocal";
+pub const LOGIN_ITEM_ID: &str = "localith";
 /// Label used by the macOS LaunchAgent; the reverse-DNS form avoids collisions.
-pub const MACOS_LABEL: &str = "dev.dblocal.DBLocal";
+pub const MACOS_LABEL: &str = "dev.localith.Localith";
 /// Name of the systemd user unit file.
-pub const SYSTEMD_UNIT_FILE: &str = "dblocal.service";
+pub const SYSTEMD_UNIT_FILE: &str = "localith.service";
 /// Name of the XDG autostart desktop file.
-pub const XDG_DESKTOP_FILE: &str = "dblocal.desktop";
+pub const XDG_DESKTOP_FILE: &str = "localith.desktop";
 /// Name of the LaunchAgent plist file.
-pub const MACOS_PLIST_FILE: &str = "dev.dblocal.DBLocal.plist";
+pub const MACOS_PLIST_FILE: &str = "dev.localith.Localith.plist";
 /// File name of the desktop entry `Name=` value.
-pub const DESKTOP_NAME: &str = "DBLocal";
+pub const DESKTOP_NAME: &str = "Localith";
 /// Registry value name under the `Run` key.
-pub const REGISTRY_VALUE: &str = "DBLocal";
+pub const REGISTRY_VALUE: &str = "Localith";
 /// Registry key holding the per-user login items.
 pub const REGISTRY_RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 /// Command-line flag the login item passes back to the app.
@@ -29,7 +29,7 @@ pub const LAUNCHCTL: &str = "launchctl";
 /// `reg` program name.
 pub const REG: &str = "reg";
 /// systemd unit name passed to `systemctl --user`.
-pub const SYSTEMD_UNIT_ARG: &str = "dblocal.service";
+pub const SYSTEMD_UNIT_ARG: &str = "localith.service";
 
 /// How many flagged instances start at the same time.
 ///

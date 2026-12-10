@@ -61,8 +61,8 @@ fn release_json(tag: &str, asset_name: &str, asset_url: &str, checksums_url: &st
 async fn check_rejects_downgrade_candidate() {
     let json = release_json(
         "v0.9.0",
-        "dblocal-linux-x86_64.tar.gz",
-        "https://github.com/a/b/releases/download/v0.9.0/dblocal-linux-x86_64.tar.gz",
+        "localith-linux-x86_64.tar.gz",
+        "https://github.com/a/b/releases/download/v0.9.0/localith-linux-x86_64.tar.gz",
         "https://github.com/a/b/releases/download/v0.9.0/checksums.txt",
     );
     let fetcher = MockFetcher::new(vec![Ok(FetchResponse::new(200, json.into_bytes()))]);
@@ -81,7 +81,7 @@ async fn check_ignores_garbage_version_tags() {
         "prerelease": false,
         "body": "notes",
         "assets": [
-            {"name":"dblocal-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/x/a.tar.gz","size":1},
+            {"name":"localith-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/x/a.tar.gz","size":1},
             {"name":"checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/x/checksums.txt","size":1}
         ]
     }]).to_string();
@@ -99,7 +99,7 @@ fn checksums_missing_asset_is_reported() {
     let checksums = Checksums::parse(&body).unwrap();
     assert!(
         checksums
-            .digest_for("dblocal-linux-x86_64.tar.gz")
+            .digest_for("localith-linux-x86_64.tar.gz")
             .is_none()
     );
 }
@@ -207,18 +207,18 @@ fn downgrade_refused_error_code() {
     };
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_DOWNGRADE);
     assert!(!err.user_message().is_empty());
-    assert_eq!(crate::update::error::CODE_UPDATE_UP_TO_DATE, "DBL-8001");
+    assert_eq!(crate::update::error::CODE_UPDATE_UP_TO_DATE, "LTH-8001");
 }
 
 #[test]
 fn install_kind_unknown_refused() {
     let plan = plan_install(
         &InstallKind::Unknown {
-            exe_path: std::path::PathBuf::from("/tmp/dblocal"),
+            exe_path: std::path::PathBuf::from("/tmp/localith"),
             reason: "unknown".to_owned(),
         },
         Path::new("/tmp/staged"),
-        Path::new("/tmp/dblocal"),
+        Path::new("/tmp/localith"),
         &Version::parse("1.0.0").unwrap(),
     )
     .unwrap();
@@ -229,8 +229,8 @@ fn install_kind_unknown_refused() {
 fn downgrade_allowed_only_when_flag_set() {
     let json = release_json(
         "v0.9.0",
-        "dblocal-0.9.0-linux-x86_64.tar.gz",
-        "https://github.com/a/b/releases/download/v0.9.0/dblocal-0.9.0-linux-x86_64.tar.gz",
+        "localith-0.9.0-linux-x86_64.tar.gz",
+        "https://github.com/a/b/releases/download/v0.9.0/localith-0.9.0-linux-x86_64.tar.gz",
         "https://github.com/a/b/releases/download/v0.9.0/checksums.txt",
     );
     let fetcher = MockFetcher::new(vec![Ok(FetchResponse::new(200, json.clone().into_bytes()))]);
@@ -282,7 +282,7 @@ async fn check_rejects_release_without_checksums_asset() {
         "prerelease": false,
         "body": "notes",
         "assets": [
-            {"name":"dblocal-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/dblocal-linux-x86_64.tar.gz","size":1}
+            {"name":"localith-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/localith-linux-x86_64.tar.gz","size":1}
         ]
     }]).to_string();
     let fetcher = MockFetcher::new(vec![Ok(FetchResponse::new(200, json.into_bytes()))]);
@@ -301,7 +301,7 @@ async fn check_rejects_unsafe_asset_name() {
         "prerelease": false,
         "body": "notes",
         "assets": [
-            {"name":"../dblocal-1.1.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/dblocal-1.1.0-linux-x86_64.tar.gz","size":1},
+            {"name":"../localith-1.1.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/a/b/releases/download/v1.1/localith-1.1.0-linux-x86_64.tar.gz","size":1},
             {"name":"checksums.txt","browser_download_url":"https://github.com/a/b/releases/download/v1.1/checksums.txt","size":1}
         ]
     }]).to_string();
@@ -361,7 +361,7 @@ fn error_codes_and_messages_are_stable() {
         UpdateError::ApplyFailed { reason: "x".into() },
     ];
     for e in cases {
-        assert!(e.code().starts_with("DBL-8"));
+        assert!(e.code().starts_with("LTH-8"));
         assert!(!e.user_message().is_empty());
         assert!(e.diagnostic().contains(e.code()));
         let _ = e.to_string();
@@ -405,20 +405,20 @@ fn model_accessors_and_tokens() {
 #[test]
 fn install_kind_paths_and_hints() {
     let k = InstallKind::MacApp {
-        bundle_path: std::path::PathBuf::from("/Applications/DBLocal.app"),
+        bundle_path: std::path::PathBuf::from("/Applications/Localith.app"),
     };
     assert!(!k.can_self_update());
-    assert_eq!(k.path(), Path::new("/Applications/DBLocal.app"));
+    assert_eq!(k.path(), Path::new("/Applications/Localith.app"));
     let k = InstallKind::WindowsZip {
-        exe_path: std::path::PathBuf::from("C:\\d\\dblocal.exe"),
+        exe_path: std::path::PathBuf::from("C:\\d\\localith.exe"),
     };
     assert!(k.can_self_update());
     let k = InstallKind::WindowsMsi {
-        exe_path: std::path::PathBuf::from("C:\\Program Files\\DBLocal\\dblocal.exe"),
+        exe_path: std::path::PathBuf::from("C:\\Program Files\\Localith\\localith.exe"),
     };
     assert!(!k.can_self_update());
     let k_user = InstallKind::WindowsMsi {
-        exe_path: std::path::PathBuf::from("C:\\Users\\me\\AppData\\Local\\DBLocal\\dblocal.exe"),
+        exe_path: std::path::PathBuf::from("C:\\Users\\me\\AppData\\Local\\Localith\\localith.exe"),
     };
     assert!(k_user.can_self_update());
     let h = PackageManagerHint::Rpm;

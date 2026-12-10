@@ -3,10 +3,10 @@
 //! Each test binary runs under a wall-clock limit (so a hung e2e cannot block
 //! forever) and its summary is echoed compactly. The tests themselves are
 //! `#[ignore]`d and need network access plus cached engine binaries in
-//! `$HOME/.cache/dblocal-dev/`.
+//! `$HOME/.cache/localith-dev/`.
 //!
 //! After every target the runner scans `$TMPDIR` for a `postgres` or
-//! `valkey-server` process whose command line still names a `dblocal-e2e-*` temp
+//! `valkey-server` process whose command line still names a `localith-e2e-*` temp
 //! home. A test's own guard cleans up, so a survivor here means a guard did not
 //! run and the run is reported failed — a leaked engine is exactly what the task
 //! forbids.
@@ -27,21 +27,21 @@ struct Target {
 /// The e2e test binaries to run.
 const TARGETS: &[Target] = &[
     Target {
-        package: "dblocal-core",
+        package: "localith-core",
         test: "service_e2e",
     },
     Target {
-        package: "dblocal-core",
+        package: "localith-core",
         test: "service_admin_e2e",
     },
     Target {
-        package: "dblocal-cli",
+        package: "localith-cli",
         test: "cli_e2e",
     },
 ];
 
 /// Prefix every e2e temp home uses, so a leaked engine is identifiable.
-const TEMP_HOME_PREFIX: &str = "dblocal-e2e-";
+const TEMP_HOME_PREFIX: &str = "localith-e2e-";
 
 /// Runs each e2e target under a wall-clock limit.
 pub fn run() -> ExitCode {
@@ -65,7 +65,7 @@ pub fn run() -> ExitCode {
         ]);
         // The tests refuse to run without this switch; set it here so
         // `cargo xtask e2e` is the one command a developer needs.
-        command.env("DBLOCAL_E2E", "1");
+        command.env("LOCALITH_E2E", "1");
         match run_target(target.test, command) {
             Ok(true) => {}
             Ok(false) => failed = true,
@@ -156,6 +156,6 @@ mod tests {
 
     #[test]
     fn the_temp_home_prefix_matches_the_tests() {
-        assert_eq!(super::TEMP_HOME_PREFIX, "dblocal-e2e-");
+        assert_eq!(super::TEMP_HOME_PREFIX, "localith-e2e-");
     }
 }

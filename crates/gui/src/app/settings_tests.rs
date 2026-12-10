@@ -7,8 +7,8 @@
 
 use std::sync::Arc;
 
-use dblocal_core::service::{DblService, UpdateStatus, UserFacingError};
-use dblocal_core::update::InstallKind;
+use localith_core::service::{DblService, UpdateStatus, UserFacingError};
+use localith_core::update::InstallKind;
 use gpui_kit::TestAppContext;
 
 use crate::app::scripted_service::ScriptedService;
@@ -114,7 +114,7 @@ fn a_package_manager_install_shows_the_hint_not_the_install_button(cx: &mut Test
 fn a_failed_check_is_a_typed_error(cx: &mut TestAppContext) {
     let (view, service, cx) = fixture(cx);
     service.set(|script| {
-        script.update = Err(UserFacingError::new("DBL-8003", "offline"));
+        script.update = Err(UserFacingError::new("LTH-8003", "offline"));
     });
     view.update_in(cx, |this, window, cx| {
         this.open_settings(window, cx);
@@ -127,7 +127,7 @@ fn a_failed_check_is_a_typed_error(cx: &mut TestAppContext) {
             .as_ref()
             .map(|e| e.code.clone())
     });
-    assert_eq!(code.as_deref(), Some("DBL-8003"));
+    assert_eq!(code.as_deref(), Some("LTH-8003"));
     assert!(
         !view.read_with(cx, |this, _| this.update_state().icon_visible()),
         "a failed check must show no download icon"
@@ -156,7 +156,7 @@ fn enabling_the_login_item_records_only_the_confirmed_state(cx: &mut TestAppCont
         !enabled,
         "a failed enable must not show enabled (F-AUT-01 AC2)"
     );
-    assert_eq!(error.as_deref(), Some("DBL-8502"));
+    assert_eq!(error.as_deref(), Some("LTH-8502"));
 }
 
 /// F2: a failed disable must not flip an enabled switch off.
@@ -192,7 +192,7 @@ fn a_failed_disable_keeps_the_switch_on_and_shows_the_error(cx: &mut TestAppCont
         "a failed disable must keep showing the last confirmed on state"
     );
     assert!(known, "the confirmed state must survive the failure");
-    assert_eq!(error.as_deref(), Some("DBL-8503"));
+    assert_eq!(error.as_deref(), Some("LTH-8503"));
 }
 
 /// F2: a failed enable on a disabled item keeps the switch off.
@@ -216,7 +216,7 @@ fn a_failed_enable_keeps_the_switch_off(cx: &mut TestAppContext) {
         )
     });
     assert!(!enabled, "a failed enable must leave the switch off");
-    assert_eq!(error.as_deref(), Some("DBL-8502"));
+    assert_eq!(error.as_deref(), Some("LTH-8502"));
 }
 
 /// F2: the switch keeps its value while a write is in flight.
@@ -249,21 +249,21 @@ fn a_login_write_in_flight_keeps_the_previous_value(cx: &mut TestAppContext) {
 fn package_manager_status() -> UpdateStatus {
     UpdateStatus {
         current: "0.8.0".to_owned(),
-        available: Some(dblocal_core::service::AvailableUpdateView {
+        available: Some(localith_core::service::AvailableUpdateView {
             version: "0.9.0".to_owned(),
             tag: "v0.9.0".to_owned(),
             release_notes: "Notes".to_owned(),
-            release_url: "https://github.com/rezkycodes/dblocal/releases/tag/v0.9.0".to_owned(),
-            asset_name: "dblocal-linux-x86_64.tar.gz".to_owned(),
+            release_url: "https://github.com/rezkycodes/localith/releases/tag/v0.9.0".to_owned(),
+            asset_name: "localith-linux-x86_64.tar.gz".to_owned(),
             size_bytes: 1024,
             can_self_update: false,
         }),
         install_kind: InstallKind::DistPackage {
-            exe_path: "/usr/bin/dblocal".into(),
-            hint: dblocal_core::update::PackageManagerHint::Dpkg,
+            exe_path: "/usr/bin/localith".into(),
+            hint: localith_core::update::PackageManagerHint::Dpkg,
         },
-        package_manager_hint: Some(dblocal_core::update::PackageManagerHint::Dpkg.message()),
-        cannot_update_reason: Some(dblocal_core::update::PackageManagerHint::Dpkg.message()),
+        package_manager_hint: Some(localith_core::update::PackageManagerHint::Dpkg.message()),
+        cannot_update_reason: Some(localith_core::update::PackageManagerHint::Dpkg.message()),
     }
 }
 
@@ -279,7 +279,7 @@ impl login_item::LoginItemControl for RefusingLoginItem {
         })
     }
     fn enable(&self) -> Result<login_item::LoginStatus, UserFacingError> {
-        Err(UserFacingError::new("DBL-8502", "systemctl failed"))
+        Err(UserFacingError::new("LTH-8502", "systemctl failed"))
     }
     fn disable(&self) -> Result<login_item::LoginStatus, UserFacingError> {
         Ok(login_item::LoginStatus {
@@ -324,7 +324,7 @@ impl login_item::LoginItemControl for SwitchLoginItem {
     fn disable(&self) -> Result<login_item::LoginStatus, UserFacingError> {
         if self.fail_disable {
             // The unit is still enabled, exactly as the failed call leaves it.
-            return Err(UserFacingError::new("DBL-8503", "disable failed"));
+            return Err(UserFacingError::new("LTH-8503", "disable failed"));
         }
         Ok(login_item::LoginStatus {
             enabled: false,

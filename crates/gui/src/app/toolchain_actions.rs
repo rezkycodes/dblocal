@@ -8,14 +8,14 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use dblocal_core::config::{OpenCommand, OpenLauncher as _, SystemOpenLauncher};
-use dblocal_core::download::{CancellationToken, DownloadEvent, ProgressSink};
-use dblocal_core::paths::DblPaths;
-use dblocal_core::platform::{Arch, Os};
-use dblocal_core::toolchain::catalog::{CatalogState, Profile, ToolId, VersionSpec};
-use dblocal_core::toolchain::fsops::ToolchainPaths;
-use dblocal_core::toolchain::ops::ToolchainService;
-use dblocal_core::toolchain::php_ini::SettingKey;
+use localith_core::config::{OpenCommand, OpenLauncher as _, SystemOpenLauncher};
+use localith_core::download::{CancellationToken, DownloadEvent, ProgressSink};
+use localith_core::paths::DblPaths;
+use localith_core::platform::{Arch, Os};
+use localith_core::toolchain::catalog::{CatalogState, Profile, ToolId, VersionSpec};
+use localith_core::toolchain::fsops::ToolchainPaths;
+use localith_core::toolchain::ops::ToolchainService;
+use localith_core::toolchain::php_ini::SettingKey;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{AppContext as _, Context, Entity, SharedString, Task, Window};
 
@@ -29,7 +29,7 @@ use super::toolchain_state::{
 ///
 /// Production builds resolve paths from `DblPaths::from_env()` and the real
 /// `PATH`. Tests and previews inject a temp directory, a fixture catalog, and
-/// a synthetic `PATH` so they never touch `~/.dblocal` or `$HOME`.
+/// a synthetic `PATH` so they never touch `~/.localith` or `$HOME`.
 #[derive(Clone)]
 pub(crate) struct ToolchainBackend {
     pub paths: ToolchainPaths,
@@ -58,7 +58,7 @@ impl ToolchainBackend {
         let paths = dbl_paths
             .as_ref()
             .map(ToolchainPaths::from_paths)
-            .unwrap_or_else(|| ToolchainPaths::with_root(home.join(".dblocal")));
+            .unwrap_or_else(|| ToolchainPaths::with_root(home.join(".localith")));
         Self {
             paths,
             home,
@@ -74,14 +74,14 @@ impl ToolchainBackend {
 
     /// The catalog fetcher to refresh with, or `None` when this backend must stay
     /// offline (a preview or a test).
-    pub fn catalog_fetcher(&self) -> Option<dblocal_core::catalog::HttpCatalogFetcher> {
+    pub fn catalog_fetcher(&self) -> Option<localith_core::catalog::HttpCatalogFetcher> {
         if !self.network_refresh {
             return None;
         }
         let timeout = std::time::Duration::from_secs(
-            dblocal_core::toolchain::consts::CATALOG_REFRESH_TIMEOUT_SECS,
+            localith_core::toolchain::consts::CATALOG_REFRESH_TIMEOUT_SECS,
         );
-        dblocal_core::catalog::HttpCatalogFetcher::with_timeout(timeout).ok()
+        localith_core::catalog::HttpCatalogFetcher::with_timeout(timeout).ok()
     }
 
     /// Builds a [`ToolchainService`] with the configured paths, platform and
@@ -259,7 +259,7 @@ impl Workspace {
                         this.refresh_home_size_bg(cx);
                     }
                     Err(err) => {
-                        if matches!(err, dblocal_core::DblError::Cancelled { .. }) {
+                        if matches!(err, localith_core::DblError::Cancelled { .. }) {
                             this.set_toast(SharedString::from("Install cancelled"));
                         } else {
                             let message = err.user_message();
@@ -428,9 +428,9 @@ impl Workspace {
                         let msg = if fail_count > 0 {
                             format!("Updated {changed} file(s); {fail_count} failed (see details)")
                         } else if changed > 0 {
-                            format!("Added DBLocal shims to PATH ({changed} file(s) updated; open a new terminal)")
+                            format!("Added Localith shims to PATH ({changed} file(s) updated; open a new terminal)")
                         } else {
-                            "DBLocal shims PATH block is already up to date".to_owned()
+                            "Localith shims PATH block is already up to date".to_owned()
                         };
                         this.set_toast(SharedString::from(msg));
                     }
@@ -469,7 +469,7 @@ impl Workspace {
                         let msg = if fail_count > 0 {
                             format!("Removed from {changed} file(s); {fail_count} failed")
                         } else {
-                            format!("Removed DBLocal shims from PATH ({changed} file(s) restored)")
+                            format!("Removed Localith shims from PATH ({changed} file(s) restored)")
                         };
                         this.set_toast(SharedString::from(msg));
                     }
@@ -583,7 +583,7 @@ impl Workspace {
                     Ok(_) => {
                         this.toolchain.php_settings = PhpSettingsForm::from_settings(saved, dir);
                         this.toolchain.php_settings.notice =
-                            Some("Saved to 99-dblocal.ini.".to_owned());
+                            Some("Saved to 99-localith.ini.".to_owned());
                         this.sync_php_setting_fields(cx);
                         this.set_toast(SharedString::from("PHP settings saved"));
                     }
@@ -661,13 +661,13 @@ impl Workspace {
 
 /// Runs a toolchain future on a small current-thread tokio runtime inside the
 /// background executor thread.
-fn run_async<F, T>(fut: F) -> dblocal_core::Result<T>
+fn run_async<F, T>(fut: F) -> localith_core::Result<T>
 where
-    F: std::future::Future<Output = dblocal_core::Result<T>>,
+    F: std::future::Future<Output = localith_core::Result<T>>,
 {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|source| dblocal_core::DblError::Io { source })?;
+        .map_err(|source| localith_core::DblError::Io { source })?;
     rt.block_on(fut)
 }

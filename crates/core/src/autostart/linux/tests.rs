@@ -52,7 +52,7 @@ impl CommandRunner for FakeRunner {
     }
 }
 
-const IS_ACTIVE: &str = "systemctl --user is-active dblocal.service";
+const IS_ACTIVE: &str = "systemctl --user is-active localith.service";
 
 /// A command answer with this exit code and stdout.
 fn answered(code: i32, stdout: &str) -> CommandOutput {
@@ -64,7 +64,7 @@ fn answered(code: i32, stdout: &str) -> CommandOutput {
 }
 
 fn item(dir: &Path) -> LoginItem {
-    LoginItem::for_exe(dir.join("Application Support").join("dblocal")).expect("item")
+    LoginItem::for_exe(dir.join("Application Support").join("localith")).expect("item")
 }
 
 #[test]
@@ -76,7 +76,7 @@ fn systemd_present_writes_a_unit_and_enables_it() {
             .with("systemctl --user show-environment", CommandOutput::ok())
             .with("systemctl --user daemon-reload", CommandOutput::ok())
             .with(
-                "systemctl --user enable dblocal.service",
+                "systemctl --user enable localith.service",
                 CommandOutput::ok(),
             ),
     );
@@ -130,7 +130,7 @@ fn systemd_present_writes_a_unit_and_enables_it() {
     assert!(
         calls
             .iter()
-            .any(|(p, a)| p == "systemctl" && a.join(" ") == "--user enable dblocal.service"),
+            .any(|(p, a)| p == "systemctl" && a.join(" ") == "--user enable localith.service"),
         "enable was never called: {calls:?}"
     );
 }
@@ -144,7 +144,7 @@ fn a_path_with_spaces_is_quoted_inside_the_unit() {
             .with("systemctl --user show-environment", CommandOutput::ok())
             .with("systemctl --user daemon-reload", CommandOutput::ok())
             .with(
-                "systemctl --user enable dblocal.service",
+                "systemctl --user enable localith.service",
                 CommandOutput::ok(),
             ),
     );
@@ -158,7 +158,7 @@ fn a_path_with_spaces_is_quoted_inside_the_unit() {
     assert_eq!(
         exec,
         format!(
-            "ExecStart=\"{}/Application Support/dblocal\" \"--autostart\"",
+            "ExecStart=\"{}/Application Support/localith\" \"--autostart\"",
             dir.path().display()
         )
     );
@@ -196,7 +196,7 @@ fn a_percent_in_the_exec_is_escaped_for_the_desktop_entry() {
     let dir = tempdir().expect("tempdir");
     let config = dir.path().join("config");
     let backend = LinuxBackend::new(dir.path(), &config, Arc::new(FakeRunner::new()));
-    let exe = dir.path().join("100% local").join("dblocal");
+    let exe = dir.path().join("100% local").join("localith");
     let item = LoginItem::for_exe(exe).expect("item");
     backend.enable(&item).expect("enable");
     let body = fs::read_to_string(backend.desktop_path()).expect("desktop");
@@ -215,7 +215,7 @@ fn disable_removes_the_unit_the_wants_link_and_the_desktop_file() {
             .with("systemctl --user show-environment", CommandOutput::ok())
             .with("systemctl --user daemon-reload", CommandOutput::ok())
             .with(
-                "systemctl --user enable dblocal.service",
+                "systemctl --user enable localith.service",
                 CommandOutput::ok(),
             )
             .with(IS_ACTIVE, answered(3, "inactive\n")),
@@ -254,7 +254,7 @@ fn disable_with_is_active(
         .with("systemctl --user show-environment", CommandOutput::ok())
         .with("systemctl --user daemon-reload", CommandOutput::ok())
         .with(
-            "systemctl --user enable dblocal.service",
+            "systemctl --user enable localith.service",
             CommandOutput::ok(),
         );
     if let Some(answer) = answer {
@@ -358,7 +358,7 @@ fn enable_removes_a_stale_desktop_entry_once_systemd_is_used() {
             .with("systemctl --user show-environment", CommandOutput::ok())
             .with("systemctl --user daemon-reload", CommandOutput::ok())
             .with(
-                "systemctl --user enable dblocal.service",
+                "systemctl --user enable localith.service",
                 CommandOutput::ok(),
             ),
     );
@@ -380,7 +380,7 @@ fn a_failing_enable_command_is_reported() {
             .with("systemctl --user show-environment", CommandOutput::ok())
             .with("systemctl --user daemon-reload", CommandOutput::ok())
             .with(
-                "systemctl --user enable dblocal.service",
+                "systemctl --user enable localith.service",
                 CommandOutput {
                     code: 1,
                     stdout: String::new(),
@@ -404,7 +404,7 @@ fn a_failed_enable_rolls_back_a_newly_written_unit() {
             .with("systemctl --user show-environment", CommandOutput::ok())
             .with("systemctl --user daemon-reload", CommandOutput::ok())
             .with(
-                "systemctl --user enable dblocal.service",
+                "systemctl --user enable localith.service",
                 CommandOutput {
                     code: 1,
                     stdout: String::new(),
@@ -440,7 +440,7 @@ fn a_failed_enable_restores_a_previously_present_unit() {
             .with("systemctl --user show-environment", CommandOutput::ok())
             .with("systemctl --user daemon-reload", CommandOutput::ok())
             .with(
-                "systemctl --user enable dblocal.service",
+                "systemctl --user enable localith.service",
                 CommandOutput {
                     code: 1,
                     stdout: String::new(),
@@ -489,6 +489,6 @@ fn status_is_enabled_when_the_wants_symlink_exists() {
 
 #[test]
 fn relative_executables_are_refused() {
-    let err = LoginItem::for_exe("dblocal").expect_err("relative path");
+    let err = LoginItem::for_exe("localith").expect_err("relative path");
     assert_eq!(err.code(), super::super::error::CODE_INVALID_EXE);
 }

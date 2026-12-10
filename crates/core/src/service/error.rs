@@ -10,7 +10,7 @@ use crate::model::StartFailure;
 /// A failure rendered for a person, never for a developer log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserFacingError {
-    /// Stable code shaped `DBL-NNNN`, as returned by [`DblError::code`].
+    /// Stable code shaped `LTH-NNNN`, as returned by [`DblError::code`].
     pub code: String,
     /// Friendly message from the `strings` module, safe to copy into an issue.
     pub message: String,

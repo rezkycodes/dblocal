@@ -8,15 +8,15 @@
 
 use std::path::PathBuf;
 
-use dblocal_core::platform::{Arch, Os};
-use dblocal_core::toolchain::catalog::{
+use localith_core::platform::{Arch, Os};
+use localith_core::toolchain::catalog::{
     Artifact, ArtifactArch, ArtifactOs, CatalogStatus, Format, HashOrigin, Profile, ToolEntry,
     ToolId, ToolVersion, ToolchainCatalog,
 };
-use dblocal_core::toolchain::ops::InstalledListing;
-use dblocal_core::toolchain::path::Finding;
-use dblocal_core::toolchain::php_ini::{PhpSettings, SettingKey};
-use dblocal_core::toolchain::registry::ActiveVersion;
+use localith_core::toolchain::ops::InstalledListing;
+use localith_core::toolchain::path::Finding;
+use localith_core::toolchain::php_ini::{PhpSettings, SettingKey};
+use localith_core::toolchain::registry::ActiveVersion;
 
 use super::toolchain_state::{
     InstallProgress, PathHealth, PathPanelState, PhpSettingsForm, ToolchainState, VersionKey,
@@ -298,9 +298,9 @@ fn sidebar_summaries_and_composer_php_dependency() {
 
 #[test]
 fn path_panel_classifies_three_states() {
-    let shims = PathBuf::from("/home/u/.dblocal/bin");
+    let shims = PathBuf::from("/home/u/.localith/bin");
     let block =
-        "# >>> dblocal toolchains >>>\nPATH='...'\n# <<< dblocal toolchains <<<\n".to_owned();
+        "# >>> localith toolchains >>>\nPATH='...'\n# <<< localith toolchains <<<\n".to_owned();
 
     // 1. Not applied (ShimsDirMissing)
     let missing = PathPanelState::from_doctor(

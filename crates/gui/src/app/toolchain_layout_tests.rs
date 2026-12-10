@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use dblocal_core::service::{DblService, mock::MockService};
+use localith_core::service::{DblService, mock::MockService};
 use gpui_kit::component::Root;
 use gpui_kit::{AppContext as _, TestAppContext, px, size};
 

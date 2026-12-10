@@ -13,8 +13,8 @@
 //! reason, never silently dropped, so the menu cannot look empty on a machine
 //! where a client of another family is installed.
 
-use dblocal_core::clients::{ClientKind, DetectedClient};
-use dblocal_core::model::EngineKey;
+use localith_core::clients::{ClientKind, DetectedClient};
+use localith_core::model::EngineKey;
 
 /// One row of the menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,13 +72,13 @@ impl OpenInMenu {
         let mut groups = Vec::new();
         if !gui.is_empty() {
             groups.push(OpenInGroup {
-                heading: dblocal_core::strings::UI_OPEN_IN_GUI_GROUP,
+                heading: localith_core::strings::UI_OPEN_IN_GUI_GROUP,
                 entries: gui,
             });
         }
         if !cli.is_empty() {
             groups.push(OpenInGroup {
-                heading: dblocal_core::strings::UI_OPEN_IN_CLI_GROUP,
+                heading: localith_core::strings::UI_OPEN_IN_CLI_GROUP,
                 entries: cli,
             });
         }
@@ -109,7 +109,7 @@ impl OpenInMenu {
 mod tests {
     use std::path::PathBuf;
 
-    use dblocal_core::clients::DetectedClient;
+    use localith_core::clients::DetectedClient;
 
     use super::*;
 
@@ -141,13 +141,13 @@ mod tests {
         assert_eq!(menu.groups.len(), 2);
         assert_eq!(
             menu.groups[0].heading,
-            dblocal_core::strings::UI_OPEN_IN_GUI_GROUP
+            localith_core::strings::UI_OPEN_IN_GUI_GROUP
         );
         let gui: Vec<ClientKind> = menu.groups[0].entries.iter().map(|e| e.kind).collect();
         assert_eq!(gui, vec![ClientKind::TablePlus, ClientKind::DBeaver]);
         assert_eq!(
             menu.groups[1].heading,
-            dblocal_core::strings::UI_OPEN_IN_CLI_GROUP
+            localith_core::strings::UI_OPEN_IN_CLI_GROUP
         );
         assert_eq!(menu.groups[1].entries[0].kind, ClientKind::Psql);
     }
@@ -158,7 +158,7 @@ mod tests {
         assert_eq!(menu.groups.len(), 1);
         assert_eq!(
             menu.groups[0].heading,
-            dblocal_core::strings::UI_OPEN_IN_CLI_GROUP
+            localith_core::strings::UI_OPEN_IN_CLI_GROUP
         );
         assert!(!menu.copy_uri_fallback);
     }

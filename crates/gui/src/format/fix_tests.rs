@@ -3,11 +3,11 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use dblocal_core::model::{
+use localith_core::model::{
     AuthMode, EngineKey, InstanceId, InstanceName, InstanceSpec, InstanceStatus, Port, StartFailure,
 };
-use dblocal_core::service::{FailureInfo, InstanceView};
-use dblocal_core::strings;
+use localith_core::service::{FailureInfo, InstanceView};
+use localith_core::strings;
 
 use super::*;
 
@@ -21,7 +21,7 @@ fn view(name: &str, engine: EngineKey, status: InstanceStatus, port: u16) -> Ins
     )
     .expect("spec");
     let now = std::time::SystemTime::UNIX_EPOCH;
-    let instance = dblocal_core::model::Instance::new(&spec, InstanceId::new(), status, now);
+    let instance = localith_core::model::Instance::new(&spec, InstanceId::new(), status, now);
     InstanceView::from_instance(&instance)
 }
 
@@ -30,7 +30,7 @@ fn view(name: &str, engine: EngineKey, status: InstanceStatus, port: u16) -> Ins
 #[test]
 fn only_a_failed_instance_offers_the_restore_banner() {
     let failure = || FailureInfo {
-        code: "DBL-8601".to_owned(),
+        code: "LTH-8601".to_owned(),
         message: "config changed".to_owned(),
         diagnosis: StartFailure::Unknown,
         log_tail: vec![],
@@ -54,7 +54,7 @@ fn only_a_failed_instance_offers_the_restore_banner() {
 fn a_failure_without_a_restore_offers_no_banner() {
     let port_conflict = view("shop", EngineKey::Postgresql, InstanceStatus::Failed, 5434)
         .with_failure(FailureInfo {
-            code: "DBL-1005".to_owned(),
+            code: "LTH-1005".to_owned(),
             message: strings::ERR_PORT_IN_USE.to_owned(),
             diagnosis: StartFailure::PortInUse,
             log_tail: vec![],
@@ -66,7 +66,7 @@ fn a_failure_without_a_restore_offers_no_banner() {
     );
     let with_backup =
         view("pg", EngineKey::Postgresql, InstanceStatus::Failed, 5432).with_failure(FailureInfo {
-            code: "DBL-4001".to_owned(),
+            code: "LTH-4001".to_owned(),
             message: strings::ERR_ENGINE.to_owned(),
             diagnosis: StartFailure::Unknown,
             log_tail: vec![],
@@ -88,7 +88,7 @@ fn a_specific_failure_message_is_what_the_overview_banner_shows() {
         Some("docs/install/mongodb.md"),
     );
     let failure = |message: &str, diagnosis| FailureInfo {
-        code: "DBL-4001".to_owned(),
+        code: "LTH-4001".to_owned(),
         message: message.to_owned(),
         diagnosis,
         log_tail: vec![],
@@ -100,7 +100,7 @@ fn a_specific_failure_message_is_what_the_overview_banner_shows() {
 
     let missing = failed(failure(&hint, StartFailure::Unknown));
     let (code, text) = failure_detail(&missing).expect("a specific failure is shown");
-    assert_eq!(code, "DBL-4001");
+    assert_eq!(code, "LTH-4001");
     assert!(text.contains("libcurl.so.4"), "{text}");
     assert!(text.contains("sudo apt install libcurl4 libssl3"), "{text}");
     assert!(

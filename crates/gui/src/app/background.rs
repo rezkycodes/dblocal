@@ -9,10 +9,10 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use dblocal_core::model::CatalogStatus;
-use dblocal_core::model::InstanceId;
-use dblocal_core::service::CatalogView;
-use dblocal_core::strings;
+use localith_core::model::CatalogStatus;
+use localith_core::model::InstanceId;
+use localith_core::service::CatalogView;
+use localith_core::strings;
 use gpui_kit::{AppContext as _, BorrowAppContext, Context, Task};
 
 use super::Workspace;
@@ -130,7 +130,7 @@ impl Workspace {
         self.refresh_toolchains_bg(cx);
     }
 
-    /// Recompute the total DBLocal home size in the background, coalesced (R7).
+    /// Recompute the total Localith home size in the background, coalesced (R7).
     pub(crate) fn refresh_home_size_bg(&mut self, cx: &mut Context<Self>) {
         self.home_size_dirty = true;
         self.schedule_home_size_bg(cx);
@@ -229,8 +229,8 @@ mod tests {
 
     use std::sync::Arc;
 
-    use dblocal_core::model::InstanceStatus;
-    use dblocal_core::service::DblService;
+    use localith_core::model::InstanceStatus;
+    use localith_core::service::DblService;
     use gpui_kit::TestAppContext;
 
     use super::super::test_service::QuietService;
@@ -261,15 +261,15 @@ mod tests {
     #[gpui_kit::test]
     fn background_refresh_applies_instances_and_runtimes(cx: &mut TestAppContext) {
         let (view, service, cx) = quiet(cx);
-        let planted = dblocal_core::model::Runtime::new(
+        let planted = localith_core::model::Runtime::new(
             "planted-runtime",
-            dblocal_core::model::EngineKey::Postgresql,
+            localith_core::model::EngineKey::Postgresql,
             "0.0.1",
-            dblocal_core::platform::Arch::X86_64,
+            localith_core::platform::Arch::X86_64,
             std::path::PathBuf::from("/nonexistent/planted"),
             0,
             std::time::SystemTime::UNIX_EPOCH,
-            dblocal_core::model::RuntimeState::Installed,
+            localith_core::model::RuntimeState::Installed,
         );
         view.update(cx, |this, _| this.runtimes = vec![planted]);
 
@@ -296,7 +296,7 @@ mod tests {
         let id = service.id_with(InstanceStatus::Running);
         view.update(cx, |this, _| {
             this.dotenv_cache
-                .insert(id.clone(), dblocal_core::secret::SecretString::new("A=1"));
+                .insert(id.clone(), localith_core::secret::SecretString::new("A=1"));
             this.port_suggestions.insert(id.clone(), 5433);
             this.data_sizes.insert(id.clone(), 4096);
         });
@@ -321,10 +321,10 @@ mod tests {
     #[test]
     fn offline_catalog_carries_the_banner() {
         let catalog = Workspace::offline_catalog();
-        assert_eq!(catalog.status, dblocal_core::model::CatalogStatus::Offline);
+        assert_eq!(catalog.status, localith_core::model::CatalogStatus::Offline);
         assert_eq!(
             catalog.banner.as_deref(),
-            Some(dblocal_core::strings::CATALOG_OFFLINE)
+            Some(localith_core::strings::CATALOG_OFFLINE)
         );
         assert!(catalog.engines.is_empty());
     }
@@ -338,7 +338,7 @@ mod tests {
     #[test]
     fn dir_size_ignores_symlinks() {
         let root = std::env::temp_dir().join(format!(
-            "dblocal-size-{}",
+            "localith-size-{}",
             std::process::id() as u64
                 ^ std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -350,7 +350,7 @@ mod tests {
         // A loop back to the home root.
         std::os::unix::fs::symlink(&root, root.join("instances/pg1/data/loop")).expect("loop");
         // A big file outside the home.
-        let outside = std::env::temp_dir().join(format!("dblocal-big-{}", std::process::id()));
+        let outside = std::env::temp_dir().join(format!("localith-big-{}", std::process::id()));
         std::fs::write(&outside, vec![0u8; 8 * 1024 * 1024]).expect("big");
         std::os::unix::fs::symlink(&outside, root.join("instances/big-link")).expect("link");
 
@@ -367,7 +367,7 @@ mod tests {
     #[gpui_kit::test]
     fn operation_finished_refreshes_the_home_size(cx: &mut TestAppContext) {
         let root = std::env::temp_dir().join(format!(
-            "dblocal-refresh-{}",
+            "localith-refresh-{}",
             std::process::id() as u64
                 ^ std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -390,7 +390,7 @@ mod tests {
         view.update(cx, |this, cx| {
             this.apply_event_with_cx(
                 crate::service_bridge::UiEvent::OperationFinished {
-                    id: dblocal_core::service::OperationId::new("op-done"),
+                    id: localith_core::service::OperationId::new("op-done"),
                     result: Ok(()),
                 },
                 cx,

@@ -21,7 +21,7 @@ fn ver(s: &str) -> Version {
 #[test]
 fn windows_helper_command_shape() {
     let cmd = windows_helper_command(
-        Path::new("C:\\dblocal.exe"),
+        Path::new("C:\\localith.exe"),
         Path::new("C:\\staged.zip"),
         42,
         &ver("1.2.3"),
@@ -39,10 +39,10 @@ fn windows_helper_command_shape() {
 fn plan_linux_appimage_has_replace_steps() {
     let plan = plan_install(
         &InstallKind::AppImage {
-            appimage_path: PathBuf::from("/tmp/DBLocal.AppImage"),
+            appimage_path: PathBuf::from("/tmp/Localith.AppImage"),
         },
         Path::new("/tmp/staged"),
-        Path::new("/tmp/DBLocal.AppImage"),
+        Path::new("/tmp/Localith.AppImage"),
         &ver("1.2.0"),
     )
     .unwrap();
@@ -60,10 +60,10 @@ fn plan_linux_appimage_has_replace_steps() {
 fn plan_windows_zip_is_helper_command() {
     let plan = plan_install(
         &InstallKind::WindowsZip {
-            exe_path: PathBuf::from("C:\\dblocal.exe"),
+            exe_path: PathBuf::from("C:\\localith.exe"),
         },
         Path::new("C:\\staged.zip"),
-        Path::new("C:\\dblocal.exe"),
+        Path::new("C:\\localith.exe"),
         &ver("1.2.0"),
     )
     .unwrap();
@@ -77,10 +77,10 @@ fn plan_windows_zip_is_helper_command() {
 fn plan_mac_is_refused_as_deferred() {
     let plan = plan_install(
         &InstallKind::MacApp {
-            bundle_path: PathBuf::from("/Applications/DBLocal.app"),
+            bundle_path: PathBuf::from("/Applications/Localith.app"),
         },
         Path::new("/tmp/staged.dmg"),
-        Path::new("/Applications/DBLocal.app/Contents/MacOS/dblocal"),
+        Path::new("/Applications/Localith.app/Contents/MacOS/localith"),
         &ver("1.2.0"),
     )
     .unwrap();
@@ -94,11 +94,11 @@ fn plan_mac_is_refused_as_deferred() {
 fn plan_dist_package_is_refused() {
     let plan = plan_install(
         &InstallKind::DistPackage {
-            exe_path: PathBuf::from("/usr/bin/dblocal"),
+            exe_path: PathBuf::from("/usr/bin/localith"),
             hint: PackageManagerHint::Dpkg,
         },
         Path::new("/tmp/staged"),
-        Path::new("/usr/bin/dblocal"),
+        Path::new("/usr/bin/localith"),
         &ver("1.2.0"),
     )
     .unwrap();
@@ -128,7 +128,7 @@ fn version_output(path: &Path) -> std::process::Output {
 fn write_fake_binary(path: &Path, version: &str, exit_ok: bool) {
     let status = if exit_ok { 0 } else { 1 };
     let script = format!(
-        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo dblocal {version}; exit {status}; fi\nexit 1\n"
+        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo localith {version}; exit {status}; fi\nexit 1\n"
     );
     fs::write(path, script).unwrap();
     let mut perms = fs::metadata(path).unwrap().permissions();
@@ -176,7 +176,7 @@ fn a_direct_relaunch_passes_the_restart_marker() {
 #[test]
 fn apply_linux_replaces_binary_and_keeps_backup() {
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     let staged = dir.path().join("staged");
     write_fake_binary(&current, "1.0.0", true);
     write_fake_binary(&staged, "1.1.0", true);
@@ -193,7 +193,7 @@ fn apply_linux_replaces_binary_and_keeps_backup() {
     let out = version_output(&current);
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.contains("1.1.0"));
-    let backup = dir.path().join("dblocal.old");
+    let backup = dir.path().join("localith.old");
     assert!(backup.exists(), "backup should exist");
 }
 
@@ -201,7 +201,7 @@ fn apply_linux_replaces_binary_and_keeps_backup() {
 #[test]
 fn apply_linux_rolls_back_on_smoke_failure() {
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     let staged = dir.path().join("staged");
     write_fake_binary(&current, "1.0.0", true);
     write_fake_binary(&staged, "1.1.0", false);
@@ -225,7 +225,7 @@ fn apply_linux_rolls_back_on_smoke_failure() {
 #[test]
 fn smoke_check_rejects_wrong_version() {
     let dir = tempdir().unwrap();
-    let bin = dir.path().join("dblocal");
+    let bin = dir.path().join("localith");
     write_fake_binary(&bin, "1.0.0", true);
     let err = smoke_check(&bin, &ver("2.0.0")).expect_err("wrong version");
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_APPLY_FAILED);
@@ -235,7 +235,7 @@ fn smoke_check_rejects_wrong_version() {
 #[test]
 fn smoke_check_rejects_ambiguous_substring() {
     let dir = tempdir().unwrap();
-    let bin = dir.path().join("dblocal");
+    let bin = dir.path().join("localith");
     write_fake_binary(&bin, "11.2.30", true);
     let err = smoke_check(&bin, &ver("1.2.3")).expect_err("ambiguous");
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_APPLY_FAILED);
@@ -245,8 +245,8 @@ fn smoke_check_rejects_ambiguous_substring() {
 #[test]
 fn smoke_check_timeout_triggers_error() {
     let dir = tempdir().unwrap();
-    let bin = dir.path().join("dblocal-slow");
-    let script = "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then sleep 30; echo dblocal 1.1.0; exit 0; fi\nexit 1\n";
+    let bin = dir.path().join("localith-slow");
+    let script = "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then sleep 30; echo localith 1.1.0; exit 0; fi\nexit 1\n";
     std::fs::write(&bin, script).unwrap();
     let mut perms = std::fs::metadata(&bin).unwrap().permissions();
     perms.set_mode(0o755);
@@ -261,8 +261,8 @@ fn smoke_check_timeout_triggers_error() {
 #[test]
 fn apply_linux_appimage_replaces_appimage_target_not_current_exe() {
     let dir = tempdir().unwrap();
-    let appimage = dir.path().join("DBLocal.AppImage");
-    let current_exe = dir.path().join("mount/dblocal");
+    let appimage = dir.path().join("Localith.AppImage");
+    let current_exe = dir.path().join("mount/localith");
     std::fs::create_dir_all(current_exe.parent().unwrap()).unwrap();
     write_fake_binary(&appimage, "1.0.0", true);
     write_fake_binary(&current_exe, "1.0.0", true);
@@ -288,8 +288,8 @@ fn apply_linux_appimage_replaces_appimage_target_not_current_exe() {
 #[test]
 fn apply_preserves_symlinked_executable() {
     let dir = tempdir().unwrap();
-    let real = dir.path().join("dblocal-real");
-    let link = dir.path().join("dblocal-link");
+    let real = dir.path().join("localith-real");
+    let link = dir.path().join("localith-link");
     write_fake_binary(&real, "1.0.0", true);
     std::os::unix::fs::symlink(&real, &link).unwrap();
     let staged = dir.path().join("staged");
@@ -322,7 +322,7 @@ fn apply_continuity_while_replacing() {
         atomic::{AtomicBool, Ordering},
     };
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     write_fake_binary(&current, "1.0.0", true);
     let missing = Arc::new(AtomicBool::new(false));
     let stop = Arc::new(AtomicBool::new(false));
@@ -366,7 +366,7 @@ fn apply_continuity_while_replacing() {
 #[test]
 fn apply_failure_after_backup_keeps_target() {
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     let staged = dir.path().join("staged");
     write_fake_binary(&current, "1.0.0", true);
     write_fake_binary(&staged, "1.1.0", true);
@@ -391,8 +391,8 @@ fn apply_failure_after_backup_keeps_target() {
 #[test]
 fn cleanup_backup_removes_old_file() {
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
-    let backup = dir.path().join("dblocal.old");
+    let current = dir.path().join("localith");
+    let backup = dir.path().join("localith.old");
     write_fake_binary(&current, "1.0.0", true);
     std::fs::write(&backup, b"old").unwrap();
     cleanup_backup(&current).unwrap();
@@ -403,26 +403,26 @@ fn cleanup_backup_removes_old_file() {
 fn plan_accessors_and_apply_refusals() {
     let plan = plan_install(
         &InstallKind::PortableTarball {
-            exe_path: PathBuf::from("/tmp/db-local-example/dblocal"),
+            exe_path: PathBuf::from("/tmp/db-local-example/localith"),
         },
         Path::new("/tmp/staged"),
-        Path::new("/tmp/db-local-example/dblocal"),
+        Path::new("/tmp/db-local-example/localith"),
         &ver("1.2.0"),
     )
     .unwrap();
     assert_eq!(plan.staged_file(), Path::new("/tmp/staged"));
     assert_eq!(
         plan.current_exe(),
-        Path::new("/tmp/db-local-example/dblocal")
+        Path::new("/tmp/db-local-example/localith")
     );
     assert_eq!(plan.target_version(), &ver("1.2.0"));
 
     let win = plan_install(
         &InstallKind::WindowsZip {
-            exe_path: PathBuf::from("C:\\dblocal.exe"),
+            exe_path: PathBuf::from("C:\\localith.exe"),
         },
         Path::new("C:\\staged.zip"),
-        Path::new("C:\\dblocal.exe"),
+        Path::new("C:\\localith.exe"),
         &ver("1.2.0"),
     )
     .unwrap();
@@ -431,10 +431,10 @@ fn plan_accessors_and_apply_refusals() {
 
     let mac = plan_install(
         &InstallKind::MacApp {
-            bundle_path: PathBuf::from("/Applications/DBLocal.app"),
+            bundle_path: PathBuf::from("/Applications/Localith.app"),
         },
         Path::new("/tmp/staged.dmg"),
-        Path::new("/Applications/DBLocal.app/Contents/MacOS/dblocal"),
+        Path::new("/Applications/Localith.app/Contents/MacOS/localith"),
         &ver("1.2.0"),
     )
     .unwrap();
@@ -449,16 +449,16 @@ fn plan_accessors_and_apply_refusals() {
 fn apply_refuses_non_installable_kind() {
     let mut plan = plan_install(
         &InstallKind::PortableTarball {
-            exe_path: PathBuf::from("/tmp/db-local-example/dblocal"),
+            exe_path: PathBuf::from("/tmp/db-local-example/localith"),
         },
         Path::new("/tmp/staged"),
-        Path::new("/tmp/db-local-example/dblocal"),
+        Path::new("/tmp/db-local-example/localith"),
         &ver("1.2.0"),
     )
     .unwrap();
     plan = InstallPlan {
         kind: InstallKind::Homebrew {
-            exe_path: PathBuf::from("/opt/homebrew/bin/dblocal"),
+            exe_path: PathBuf::from("/opt/homebrew/bin/localith"),
         },
         ..plan
     };
@@ -474,7 +474,7 @@ fn apply_refuses_non_installable_kind() {
 #[test]
 fn the_zip_helper_swaps_the_binary_and_keeps_the_old_one() {
     let dir = tempdir().unwrap();
-    let target = dir.path().join("dblocal.exe");
+    let target = dir.path().join("localith.exe");
     let staged = dir.path().join("staged.exe");
     std::fs::write(&target, b"old build").unwrap();
     std::fs::write(&staged, b"new build").unwrap();
@@ -488,7 +488,7 @@ fn the_zip_helper_swaps_the_binary_and_keeps_the_old_one() {
 #[test]
 fn restoring_a_backup_brings_the_old_bytes_back() {
     let dir = tempdir().unwrap();
-    let target = dir.path().join("dblocal.exe");
+    let target = dir.path().join("localith.exe");
     let backup = backup_path(&target);
     std::fs::write(&target, b"new build").unwrap();
     std::fs::write(&backup, b"old build").unwrap();
@@ -501,8 +501,8 @@ fn restoring_a_backup_brings_the_old_bytes_back() {
 #[test]
 fn restore_backup_requires_existing_backup() {
     let dir = tempdir().unwrap();
-    let target = dir.path().join("dblocal");
-    let missing = dir.path().join("dblocal.old");
+    let target = dir.path().join("localith");
+    let missing = dir.path().join("localith.old");
     let err = restore_backup(&missing, &target).expect_err("missing backup");
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_APPLY_FAILED);
 }
@@ -511,8 +511,8 @@ fn restore_backup_requires_existing_backup() {
 #[test]
 fn restore_backup_renames_over_target() {
     let dir = tempdir().unwrap();
-    let target = dir.path().join("dblocal");
-    let backup = dir.path().join("dblocal.old");
+    let target = dir.path().join("localith");
+    let backup = dir.path().join("localith.old");
     write_fake_binary(&target, "2.0.0", true);
     write_fake_binary(&backup, "1.0.0", true);
     restore_backup(&backup, &target).expect("restore");
@@ -524,8 +524,8 @@ fn restore_backup_renames_over_target() {
 #[test]
 fn create_backup_copies_when_target_missing_and_refreshes_existing() {
     let dir = tempdir().unwrap();
-    let target = dir.path().join("dblocal");
-    let backup = dir.path().join("dblocal.old");
+    let target = dir.path().join("localith");
+    let backup = dir.path().join("localith.old");
     create_backup(&target, &backup).expect("no target yet");
     assert!(!backup.exists());
 
@@ -545,7 +545,7 @@ fn fsync_path_reports_missing_file() {
 
 #[test]
 fn ensure_target_writable_rejects_relative_target_without_parent() {
-    let err = ensure_target_writable(Path::new("dblocal")).expect_err("no parent");
+    let err = ensure_target_writable(Path::new("localith")).expect_err("no parent");
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_APPLY_FAILED);
 }
 
@@ -553,10 +553,10 @@ fn ensure_target_writable_rejects_relative_target_without_parent() {
 fn plan_windows_per_machine_msi_is_refused_with_elevation_reason() {
     let plan = plan_install(
         &InstallKind::WindowsMsi {
-            exe_path: PathBuf::from("C:\\Program Files\\DBLocal\\dblocal.exe"),
+            exe_path: PathBuf::from("C:\\Program Files\\Localith\\localith.exe"),
         },
         Path::new("C:\\staged.msi"),
-        Path::new("C:\\Program Files\\DBLocal\\dblocal.exe"),
+        Path::new("C:\\Program Files\\Localith\\localith.exe"),
         &ver("1.2.0"),
     )
     .unwrap();
@@ -572,10 +572,10 @@ fn plan_windows_per_machine_msi_is_refused_with_elevation_reason() {
 fn plan_windows_per_user_msi_is_helper_command() {
     let plan = plan_install(
         &InstallKind::WindowsMsi {
-            exe_path: PathBuf::from("C:\\Users\\me\\AppData\\Local\\DBLocal\\dblocal.exe"),
+            exe_path: PathBuf::from("C:\\Users\\me\\AppData\\Local\\Localith\\localith.exe"),
         },
         Path::new("C:\\staged.msi"),
-        Path::new("C:\\Users\\me\\AppData\\Local\\DBLocal\\dblocal.exe"),
+        Path::new("C:\\Users\\me\\AppData\\Local\\Localith\\localith.exe"),
         &ver("1.2.0"),
     )
     .unwrap();
@@ -587,7 +587,7 @@ fn plan_windows_per_user_msi_is_helper_command() {
 
 #[test]
 fn ensure_target_writable_reports_unreadable_directory() {
-    let target = Path::new("/definitely-not-a-real-parent-dir-xyz/dblocal");
+    let target = Path::new("/definitely-not-a-real-parent-dir-xyz/localith");
     let err = ensure_target_writable(target).expect_err("missing parent");
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_APPLY_FAILED);
     assert!(err.detail().contains("target directory permissions"));
@@ -597,9 +597,9 @@ fn ensure_target_writable_reports_unreadable_directory() {
 #[test]
 fn cleanup_backup_reports_directory_in_place_of_backup() {
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     write_fake_binary(&current, "1.0.0", true);
-    std::fs::create_dir(dir.path().join("dblocal.old")).unwrap();
+    std::fs::create_dir(dir.path().join("localith.old")).unwrap();
     let err = cleanup_backup(&current).expect_err("backup is a directory");
     assert_eq!(err.code(), crate::update::error::CODE_UPDATE_APPLY_FAILED);
 }
@@ -608,8 +608,8 @@ fn cleanup_backup_reports_directory_in_place_of_backup() {
 #[test]
 fn restore_backup_failure_removes_its_temp_copy() {
     let dir = tempdir().unwrap();
-    let backup = dir.path().join("dblocal.old");
-    let target = dir.path().join("dblocal");
+    let backup = dir.path().join("localith.old");
+    let target = dir.path().join("localith");
     write_fake_binary(&backup, "1.0.0", true);
     // A non-empty directory at the target makes rename(2) fail.
     std::fs::create_dir(&target).unwrap();
@@ -619,7 +619,7 @@ fn restore_backup_failure_removes_its_temp_copy() {
     let leftovers: Vec<String> = fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
-        .filter(|name| name.starts_with(".dblocal.update-"))
+        .filter(|name| name.starts_with(".localith.update-"))
         .collect();
     assert!(leftovers.is_empty(), "temp copy left behind: {leftovers:?}");
 }
@@ -628,7 +628,7 @@ fn restore_backup_failure_removes_its_temp_copy() {
 #[test]
 fn apply_reports_missing_staged_file_and_leaves_no_sibling() {
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     write_fake_binary(&current, "1.0.0", true);
     let plan = plan_install(
         &InstallKind::PortableTarball {
@@ -646,7 +646,7 @@ fn apply_reports_missing_staged_file_and_leaves_no_sibling() {
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
         .collect();
-    assert_eq!(names, vec!["dblocal".to_owned()], "dir changed: {names:?}");
+    assert_eq!(names, vec!["localith".to_owned()], "dir changed: {names:?}");
 }
 
 #[cfg(unix)]
@@ -657,7 +657,7 @@ fn ensure_target_writable_asks_the_os_without_writing_a_probe() {
         return;
     }
     let dir = tempdir().unwrap();
-    let target = dir.path().join("dblocal");
+    let target = dir.path().join("localith");
     fs::write(&target, b"x").unwrap();
     let before: Vec<_> = fs::read_dir(dir.path())
         .unwrap()
@@ -689,7 +689,7 @@ fn apply_refuses_read_only_target_directory_and_leaves_it_untouched() {
         return;
     }
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     let staged = dir.path().join("staged");
     write_fake_binary(&current, "1.0.0", true);
     write_fake_binary(&staged, "1.1.0", true);
@@ -717,7 +717,7 @@ fn apply_refuses_read_only_target_directory_and_leaves_it_untouched() {
         original_bytes,
         "target changed"
     );
-    assert!(!dir.path().join("dblocal.old").exists(), ".old left behind");
+    assert!(!dir.path().join("localith.old").exists(), ".old left behind");
     let names: Vec<String> = fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
@@ -733,7 +733,7 @@ fn apply_refuses_read_only_target_directory_and_leaves_it_untouched() {
 #[test]
 fn apply_removes_staged_sibling_when_write_step_fails() {
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     let staged = dir.path().join("staged");
     write_fake_binary(&current, "1.0.0", true);
     write_fake_binary(&staged, "1.1.0", true);
@@ -754,11 +754,11 @@ fn apply_removes_staged_sibling_when_write_step_fails() {
         .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
         .collect();
     assert!(
-        !names.iter().any(|n| n.starts_with(".dblocal.update-")),
+        !names.iter().any(|n| n.starts_with(".localith.update-")),
         "staged sibling left behind: {names:?}"
     );
     assert!(
-        !dir.path().join("dblocal.old").exists(),
+        !dir.path().join("localith.old").exists(),
         "no backup expected"
     );
     let out = version_output(&current);
@@ -769,7 +769,7 @@ fn apply_removes_staged_sibling_when_write_step_fails() {
 #[test]
 fn smoke_failure_restores_old_bytes_and_removes_staged_sibling() {
     let dir = tempdir().unwrap();
-    let current = dir.path().join("dblocal");
+    let current = dir.path().join("localith");
     let staged = dir.path().join("staged");
     write_fake_binary(&current, "1.0.0", true);
     write_fake_binary(&staged, "1.1.0", false);
@@ -789,11 +789,11 @@ fn smoke_failure_restores_old_bytes_and_removes_staged_sibling() {
     // Documented outcome: the rollback is a rename of a copy, so `.old` survives
     // for the "next successful start" cleanup instead of being deleted mid-recovery.
     assert!(
-        dir.path().join("dblocal.old").exists(),
+        dir.path().join("localith.old").exists(),
         "the backup is kept after a smoke rollback"
     );
     assert_eq!(
-        fs::read(dir.path().join("dblocal.old")).unwrap(),
+        fs::read(dir.path().join("localith.old")).unwrap(),
         old_bytes,
         "the kept backup holds the old bytes"
     );
@@ -802,7 +802,7 @@ fn smoke_failure_restores_old_bytes_and_removes_staged_sibling() {
             .unwrap()
             .file_name()
             .to_string_lossy()
-            .starts_with(".dblocal.update-")),
+            .starts_with(".localith.update-")),
         "staged sibling left behind after rollback"
     );
 }
@@ -815,8 +815,8 @@ fn restore_backup_is_continuous_and_never_unlinks_the_target() {
         atomic::{AtomicBool, AtomicUsize, Ordering},
     };
     let dir = tempdir().unwrap();
-    let target = dir.path().join("dblocal");
-    let backup = dir.path().join("dblocal.old");
+    let target = dir.path().join("localith");
+    let backup = dir.path().join("localith.old");
     write_fake_binary(&target, "2.0.0", true);
     write_fake_binary(&backup, "1.0.0", true);
     let stop = Arc::new(AtomicBool::new(false));
@@ -884,7 +884,7 @@ fn restore_backup_is_continuous_and_never_unlinks_the_target() {
 #[test]
 fn install_target_path_prefers_kind_target() {
     let dir = tempdir().unwrap();
-    let appimage = dir.path().join("DBLocal.AppImage");
+    let appimage = dir.path().join("Localith.AppImage");
     std::fs::write(&appimage, b"x").unwrap();
     let resolved = install_target_path(
         &InstallKind::AppImage {
@@ -893,5 +893,5 @@ fn install_target_path_prefers_kind_target() {
         Path::new("/nonexistent/current"),
     )
     .unwrap();
-    assert!(resolved.ends_with("DBLocal.AppImage"));
+    assert!(resolved.ends_with("Localith.AppImage"));
 }

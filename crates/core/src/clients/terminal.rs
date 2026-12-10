@@ -137,12 +137,12 @@ pub(crate) fn linux_launcher_dir_from(
     if let Some(xdg) = xdg
         && !xdg.is_empty()
     {
-        return Ok(PathBuf::from(xdg).join("dblocal"));
+        return Ok(PathBuf::from(xdg).join("localith"));
     }
     let home = home.ok_or_else(|| ClientError::ScriptError {
         reason: "HOME missing".to_owned(),
     })?;
-    Ok(PathBuf::from(home).join(".dblocal").join("run"))
+    Ok(PathBuf::from(home).join(".localith").join("run"))
 }
 
 fn macos_launcher_dir() -> ClientResult<PathBuf> {
@@ -151,7 +151,7 @@ fn macos_launcher_dir() -> ClientResult<PathBuf> {
 
 pub(crate) fn macos_launcher_dir_from(tmpdir: Option<OsString>) -> ClientResult<PathBuf> {
     let tmp = tmpdir.unwrap_or_else(|| OsString::from("/tmp"));
-    Ok(PathBuf::from(tmp).join("dblocal"))
+    Ok(PathBuf::from(tmp).join("localith"))
 }
 
 fn windows_launcher_dir() -> ClientResult<PathBuf> {
@@ -170,7 +170,7 @@ pub(crate) fn windows_launcher_dir_from(
         .ok_or_else(|| ClientError::ScriptError {
             reason: "LOCALAPPDATA missing".to_owned(),
         })?;
-    Ok(PathBuf::from(base).join("dblocal").join("run"))
+    Ok(PathBuf::from(base).join("localith").join("run"))
 }
 
 /// Builds a private launcher script temp file description.
@@ -203,7 +203,7 @@ fn random_script_name(os: OsKind) -> String {
     } else {
         "sh"
     };
-    format!("dblocal-open-{hex}.{ext}")
+    format!("localith-open-{hex}.{ext}")
 }
 
 fn build_posix_launcher(
@@ -286,7 +286,7 @@ pub fn materialize_launcher(temp: &TempFile, os: OsKind) -> ClientResult<PathBuf
 /// Materializes a launcher script in the provided directory.
 ///
 /// The directory is created and verified as secure before writing. Old
-/// `dblocal-open-*` scripts in the directory are swept best-effort.
+/// `localith-open-*` scripts in the directory are swept best-effort.
 pub fn materialize_launcher_in(dir: &Path, temp: &TempFile) -> ClientResult<PathBuf> {
     materialize_launcher_in_with_uid(dir, temp, current_uid())
 }
@@ -373,7 +373,7 @@ fn sweep_old_scripts(dir: &Path) -> ClientResult<()> {
             Some(n) => n,
             None => continue,
         };
-        if !name.starts_with("dblocal-open-") {
+        if !name.starts_with("localith-open-") {
             continue;
         }
         let meta = match std::fs::symlink_metadata(&path) {

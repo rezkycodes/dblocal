@@ -334,7 +334,7 @@ pub(crate) fn ensure_private_dir(path: &Path) -> Result<()> {
 
 /// Tightens the instance-layout root directories to 0700 on Unix.
 ///
-/// `instances/` and `archive/` only contain DBLocal-owned subdirectories, but
+/// `instances/` and `archive/` only contain Localith-owned subdirectories, but
 /// they are easy to create with a permissive umask in older builds; we tighten
 /// them explicitly so instance names are not enumerable by other local users.
 pub(crate) fn ensure_private_layout(paths: &DblPaths) -> Result<()> {

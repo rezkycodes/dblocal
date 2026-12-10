@@ -17,7 +17,7 @@ from that and from D-11:
 
 1. **A dedicated runtime on its own OS thread.** `LocalService::new` builds a
    two-worker tokio runtime and moves it onto a thread named
-   `dblocal-service-rt`, where it is driven by `block_on` until a shutdown
+   `localith-service-rt`, where it is driven by `block_on` until a shutdown
    signal arrives. The GUI's executor never sees a tokio task from core.
 2. **Nothing long runs on the caller's thread.** A trait method either does a
    short, synchronous piece of work (validation, one compare-and-set status
@@ -51,7 +51,7 @@ follows the same shape:
    `DownloadProgress` only when the downloader reports it, and
    `InstanceChanged` with a full `InstanceView` after every persisted change.
 4. Emit `OperationFinished` exactly once, carrying `UserFacingError` (stable
-   `DBL-NNNN` code, English message from `strings`, optional start
+   `LTH-NNNN` code, English message from `strings`, optional start
    `diagnosis`) on failure.
 
 Events go through a `broadcast` channel. A slow or absent subscriber can only
@@ -428,8 +428,8 @@ the open menu are W4-B's.
 ### Trait surface
 
 The new methods return `ServiceResult<T>` (`Result<T, UserFacingError>`) rather
-than `crate::error::Result<T>`, because the admin (`DBL-81xx`), update
-(`DBL-80xx`) and client (`DBL-83xx`) modules own their own code ranges and the
+than `crate::error::Result<T>`, because the admin (`LTH-81xx`), update
+(`LTH-80xx`) and client (`LTH-83xx`) modules own their own code ranges and the
 CLI must print the code the module chose. Every method has a typed
 not-implemented default, so a front-end compiled against an older service still
 builds; both real implementors override all of them.
@@ -493,7 +493,7 @@ existing `translate` already has a `_ => None` arm.
   the engine gate (only PostgreSQL + a password instance is supported), reads
   the superuser password from the secret store, and dials loopback through
   `PgAdmin`. MySQL/MariaDB (awaiting `W4-A2`) and Valkey return the admin
-  module's typed `Unsupported` (`DBL-8111`) with its message — never
+  module's typed `Unsupported` (`LTH-8111`) with its message — never
   an empty list or a `todo!()`. The engine calls sit behind an injectable
   `AdminExecutor`; the production factory is `PgAdmin`, tests inject a fake.
   - `create_user` drops the half-created role if the GRANT fails, so a failure
@@ -509,10 +509,10 @@ existing `translate` already has a `_ => None` arm.
   timer, no startup check) through the injected `UpdateFetcher`; production is
   `ReqwestUpdateFetcher`. `apply_update` runs the same check, then refuses a
   package-manager-owned install (`F-PKG-05` AC2) **before any byte is
-  downloaded**, returning the module's `UnsupportedInstallKind` (`DBL-8008`) with
+  downloaded**, returning the module's `UnsupportedInstallKind` (`LTH-8008`) with
   the manager hint. The download/verify/apply tail is an injected
   `UpdateInstaller`; production is `DownloadInstaller`, which stages under
-  `~/.dblocal/update` and reuses `update::plan_install`/`apply` (so a managed
+  `~/.localith/update` and reuses `update::plan_install`/`apply` (so a managed
   install is double-refused). Tests inject a fake, so the whole path is offline.
 - **Clients (`instance/clients_ops.rs`).** `detect_clients` caches the result on
   the first call and re-runs it when `refresh`; the cache is per-service (per
@@ -622,16 +622,16 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1242 filtered ou
 
 ### Recorded runs
 
-- `cargo test -p dblocal-core --features mock --lib service_admin` x40 at load
+- `cargo test -p localith-core --features mock --lib service_admin` x40 at load
   16.01: **40/40 passed**.
-- `DBLOCAL_E2E=1 flock … cargo test -p dblocal-core --test service_admin_e2e --
+- `LOCALITH_E2E=1 flock … cargo test -p localith-core --test service_admin_e2e --
   --ignored --test-threads=1`: **5 passed** in 14.15 s at load 16.31 (a second run
   earlier passed 5 in 12.97 s at load 16.57).
 - `cargo xtask ci` under the heavy lock: **all gates passed** at load 16.19.
 
 ## Cross-process safety
 
-The GUI and a CLI share `~/.dblocal`. The compare-and-set
+The GUI and a CLI share `~/.localith`. The compare-and-set
 `Store::transition_status` is the lock: the row is the shared resource, and only
 one process can move it from `Stopped` to `Starting`. The test
 `two_services_on_one_home_spawn_exactly_once` runs 50 rounds of two independent
@@ -712,14 +712,14 @@ unavailable so the reset's write falls back to the **file**, and asserts the
 pointer now says `File`, the named credential holds the new password, and
 `connection_uri` carries it. Replacing the pointer write with a no-op turns it
 red (pasted below). This is the F-DBU-03 data-loss path: without the pointer
-move, the engine would hold the new password while DBLocal reads the old
-backend — an instance DBLocal could never log in to.
+move, the engine would hold the new password while Localith reads the old
+backend — an instance Localith could never log in to.
 
 ### F2 — `user create` with an unknown database
 
 `create_user` checks the target database exists **before** creating the role, so
-a missing database is `DBL-8105` (Database not found) instead of the GRANT
-step's connect failure (`DBL-8100`, "server unreachable"). `map_connect_error`
+a missing database is `LTH-8105` (Database not found) instead of the GRANT
+step's connect failure (`LTH-8100`, "server unreachable"). `map_connect_error`
 also maps SQLSTATE `3D000` on connect to `DatabaseNotFound`, so a database
 dropped between the check and the grant still answers correctly. No role is left
 behind either way (the check precedes `create_user`).
@@ -727,42 +727,42 @@ behind either way (the check precedes `create_user`).
 ### F3 — `--no-password` PostgreSQL says "engine not supported"
 
 `executor_for` used to gate on `engine != Postgresql || auth != Password`, so a
-no-password PostgreSQL instance answered `DBL-8111` "not supported for this
-engine". The gate is now split: a non-PostgreSQL engine is `DBL-8111`, and a
-PostgreSQL instance created without a password is the new `DBL-8117` ("this instance
+no-password PostgreSQL instance answered `LTH-8111` "not supported for this
+engine". The gate is now split: a non-PostgreSQL engine is `LTH-8111`, and a
+PostgreSQL instance created without a password is the new `LTH-8117` ("this instance
 was created without a password, …"), which names what to do.
 
-### Update source not found (`dblocal update check`)
+### Update source not found (`localith update check`)
 
 An HTTP 404 (and a 403 that is not a rate limit) from the releases API is the
 repository missing or private, not a connection failure. It now maps to
-`DBL-8011` "the update release source was not found or is not public", instead of
-`DBL-8004` "check connection".
+`LTH-8011` "the update release source was not found or is not public", instead of
+`LTH-8004` "check connection".
 
 ### Mutation checks (each reverted, red pasted, restored, `git status --short` empty)
 
 | Mutation | Red test | Evidence |
 |---|---|---|
 | F1: no-op the pointer write | `reset_moves_the_credential_pointer_to_the_backend_that_stored_it` | `left: Keychain, right: File` |
-| F2: drop the existence check | `create_user_reports_database_not_found_without_creating_a_role` | the create is attempted and the call no longer returns DBL-8105 |
-| F3: collapse the gate back | `a_no_password_postgres_instance_reports_its_own_error` | `left: "DBL-8111", right: "DBL-8117"` |
-| Update: 404 back to Network | `check_maps_an_unknown_repository_to_source_not_found` | `left: "DBL-8004", right: "DBL-8011"` |
+| F2: drop the existence check | `create_user_reports_database_not_found_without_creating_a_role` | the create is attempted and the call no longer returns LTH-8105 |
+| F3: collapse the gate back | `a_no_password_postgres_instance_reports_its_own_error` | `left: "LTH-8111", right: "LTH-8117"` |
+| Update: 404 back to Network | `check_maps_an_unknown_repository_to_source_not_found` | `left: "LTH-8004", right: "LTH-8011"` |
 
 ### Recorded runs
 
-- `cargo test -p dblocal-core --features mock --lib`: 1257 passed (2 ignored).
-- `DBLOCAL_E2E=1 flock … cargo test -p dblocal-core --test service_admin_e2e --
+- `cargo test -p localith-core --features mock --lib`: 1257 passed (2 ignored).
+- `LOCALITH_E2E=1 flock … cargo test -p localith-core --test service_admin_e2e --
   --ignored --test-threads=1`: **6 passed** in 13.22 s at load 12.61 (the new F2
   case is one of them).
-- Real binary on an isolated `DBLOCAL_HOME` with a real PostgreSQL 18.7.0:
-  - F3: `dblocal create --engine postgresql --version 18.7.0 --name nopw
+- Real binary on an isolated `LOCALITH_HOME` with a real PostgreSQL 18.7.0:
+  - F3: `localith create --engine postgresql --version 18.7.0 --name nopw
     --port 25432 --no-password`, then `db list nopw` and `password reset nopw`
-    both print `[DBL-8117] This instance was created without a password, …` (exit 1), not
-    `DBL-8111`.
-  - F2: `dblocal user create pg1 u9 --db nosuchdb --level ro` prints
-    `[DBL-8105] Database not found.` (exit 2) with the server running;
+    both print `[LTH-8117] This instance was created without a password, …` (exit 1), not
+    `LTH-8111`.
+  - F2: `localith user create pg1 u9 --db nosuchdb --level ro` prints
+    `[LTH-8105] Database not found.` (exit 2) with the server running;
     `SELECT count(*) FROM pg_roles WHERE rolname='u9'` is `0` (no role left
-    behind); `db drop pg1 nosuchdb --yes` still reports `DBL-8105`; `user create`
+    behind); `db drop pg1 nosuchdb --yes` still reports `LTH-8105`; `user create`
     into an existing `appdb` succeeds.
   - Cleanup: both instances deleted with `--purge`; `pgrep -x postgres` = 0.
 
@@ -775,8 +775,8 @@ repository missing or private, not a connection failure. It now maps to
    schema gains a `username`/role dimension (or a second table
    `user_credentials(instance_id, rolname, backend, key_ref, …)` with a composite
    key); `CredentialRef` already carries a `username`, but `credential_ref_for`
-   derives the key as `dblocal:<instance-id>`, so a per-role key
-   (`dblocal:<instance-id>:<role>`) and the file-backend name encoder must
+   derives the key as `localith:<instance-id>`, so a per-role key
+   (`localith:<instance-id>:<role>`) and the file-backend name encoder must
    change with it; the delete/purge paths (`delete.rs`, `rollback_create`,
    reconciliation) must delete every role credential for the instance, not one;
    and instances created before the change need a migration (a new table with no
@@ -798,7 +798,7 @@ repository missing or private, not a connection failure. It now maps to
      own "remove both backends" still removes the new secret, so the row cannot
      end up claiming a secret that is gone.
    - A `stop` mid-statement makes the `ALTER ROLE`/`GRANT` fail with a
-     connection error, which surfaces as `DBL-8100`/`DBL-8110`; the engine's
+     connection error, which surfaces as `LTH-8100`/`LTH-8110`; the engine's
      `reset_with` rolls back to the old password, so the stored credential and
      engine stay consistent. The worst case is a reset that had already applied +
      verified but not yet stored when the engine died: the rollback re-applies the
@@ -812,8 +812,8 @@ repository missing or private, not a connection failure. It now maps to
      that, refusing when `ops.is_busy(id)` is the one-line version, but it has a
      TOCTOU window the lock does not. It is not implemented in this round.
 3. **`update check` against a missing/private repo** is answered in code above:
-   `DBL-8011` "the update release source was not found or is not public", with a fake-fetcher
+   `LTH-8011` "the update release source was not found or is not public", with a fake-fetcher
    test. `consts::UPDATE_REPO` now names the real repository,
-   `rezkycodes/dblocal`, but that repository is private, so a production check
-   still hits `DBL-8011` until it is made public (or releases are published
+   `rezkycodes/localith`, but that repository is private, so a production check
+   still hits `LTH-8011` until it is made public (or releases are published
    elsewhere) — the message says so instead of blaming the connection.

@@ -27,7 +27,7 @@ use tokio::net::TcpListener;
 use crate::model::ArchiveFormat;
 
 fn temp_base() -> PathBuf {
-    std::env::temp_dir().join(format!("dblocal-test-{:016x}", rand::random::<u64>()))
+    std::env::temp_dir().join(format!("localith-test-{:016x}", rand::random::<u64>()))
 }
 
 // ---------------------------------------------------------------------------

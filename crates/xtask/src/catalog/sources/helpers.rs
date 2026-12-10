@@ -4,7 +4,7 @@ use super::{
     CATALOG_SCHEMA_VERSION, CATALOG_SOURCE_URL, CatalogArtifact, CatalogDocument, CatalogVersion,
     SourceError,
 };
-use dblocal_core::model::ArchiveFormat;
+use localith_core::model::ArchiveFormat;
 
 /// Parses a SHA-256 out of a `.sha256` sidecar and checks the filename matches.
 ///

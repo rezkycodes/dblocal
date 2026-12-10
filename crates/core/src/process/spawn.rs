@@ -1,6 +1,6 @@
 //! Spawning engine processes that outlive the application.
 //!
-//! `F-INS-03` requires engines to keep running after DBLocal quits, and
+//! `F-INS-03` requires engines to keep running after Localith quits, and
 //! `F-INS-04` requires us to recognise them again later. `spawn_detached` is
 //! therefore the only place a child process is born: it wires stdio to a log
 //! file, puts the child in its own process group, and returns a
@@ -46,7 +46,7 @@ pub fn spawn_detached(mut command: Command, log_path: &Path) -> Result<ProcessId
     let pid = child.id();
     // The process is detached: the caller must not wait for it. A tiny reaper
     // thread still calls `wait`, because an unwaited child becomes a zombie that
-    // stays in the process table until DBLocal exits. The thread is harmless:
+    // stays in the process table until Localith exits. The thread is harmless:
     // it only exists while the engine runs, and it never signals anything.
     std::thread::spawn(move || {
         let mut child = child;
@@ -335,7 +335,7 @@ mod tests {
     fn a_missing_binary_is_reported_as_an_engine_error() {
         let dir = tempdir().expect("tempdir");
         let log = dir.path().join("engine.log");
-        let cmd = Command::new("/this/binary/does/not/exist-dblocal-test");
+        let cmd = Command::new("/this/binary/does/not/exist-localith-test");
         let err = spawn_detached(cmd, &log).expect_err("must fail");
         assert!(
             matches!(err, DblError::Engine { .. }) || matches!(err, DblError::Io { .. }),

@@ -7,8 +7,8 @@
 
 use std::sync::Arc;
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::DblService;
+use localith_core::model::InstanceStatus;
+use localith_core::service::DblService;
 use gpui_kit::{AppContext as _, Context, Window};
 
 use super::{InnerTab, Workspace};
@@ -31,14 +31,14 @@ impl Workspace {
         workspace.tray_note_shown = true;
         // The prototype's status bar carries a live download row.
         workspace.state.on_download(
-            dblocal_core::service::OperationId::new("demo-download-pg-15"),
-            dblocal_core::model::DownloadProgress::new(
+            localith_core::service::OperationId::new("demo-download-pg-15"),
+            localith_core::model::DownloadProgress::new(
                 220 * 1024 * 1024,
                 980 * 1024 * 1024,
                 24 * 1024 * 1024,
                 Some(std::time::Duration::from_secs(32)),
             ),
-            dblocal_core::strings::UI_DOWNLOADS.to_owned(),
+            localith_core::strings::UI_DOWNLOADS.to_owned(),
         );
         if let Some(first) = workspace
             .state
@@ -89,7 +89,7 @@ impl Workspace {
         state.update(cx, |state, cx| {
             // The model installs on the first `Command` render; the query is
             // already in the field, so the first install filters to one row.
-            state.set_query(dblocal_core::strings::UI_PALETTE_NEW, window, cx);
+            state.set_query(localith_core::strings::UI_PALETTE_NEW, window, cx);
         });
         workspace
     }
@@ -213,7 +213,7 @@ impl Workspace {
             // is ~110, plus an id and 240 filter bytes).
             let long = format!(
                 "LOG:  listening on IPv4 address \"127.0.0.1\", port 5432  \
-                 startup-packet /var/lib/dblocal/instances/{id}/data/pg_stat_tmp/{}",
+                 startup-packet /var/lib/localith/instances/{id}/data/pg_stat_tmp/{}",
                 "x".repeat(240)
             );
             workspace.logs.load(
@@ -424,7 +424,7 @@ impl Workspace {
         workspace.update.begin_operation(sample_operation());
         workspace.update.apply_progress(
             &sample_operation(),
-            &dblocal_core::update::UpdateProgress::Downloading {
+            &localith_core::update::UpdateProgress::Downloading {
                 received_bytes: 17 * 1024 * 1024,
                 total_bytes: Some(42 * 1024 * 1024),
             },
@@ -442,7 +442,7 @@ impl Workspace {
         workspace.update.begin_operation(sample_operation());
         workspace.update.apply_progress(
             &sample_operation(),
-            &dblocal_core::update::UpdateProgress::Verifying,
+            &localith_core::update::UpdateProgress::Verifying,
         );
         workspace
     }
@@ -456,7 +456,7 @@ impl Workspace {
         let mut workspace = Self::preview_update_available(service, window, cx);
         workspace.update.begin_operation(sample_operation());
         workspace
-            .apply_update_progress_for_preview(dblocal_core::update::UpdateProgress::Installing);
+            .apply_update_progress_for_preview(localith_core::update::UpdateProgress::Installing);
         workspace
     }
 
@@ -469,9 +469,9 @@ impl Workspace {
         let mut workspace = Self::preview_update_available(service, window, cx);
         workspace.update.begin_operation(sample_operation());
         workspace.apply_update_progress_for_preview(
-            dblocal_core::update::UpdateProgress::ReadyToRestart {
+            localith_core::update::UpdateProgress::ReadyToRestart {
                 version: "0.9.0".to_owned(),
-                restart_target: "/home/u/.local/bin/dblocal".into(),
+                restart_target: "/home/u/.local/bin/localith".into(),
             },
         );
         workspace
@@ -485,8 +485,8 @@ impl Workspace {
     ) -> Self {
         let mut workspace = Self::preview_update_available(service, window, cx);
         workspace.update.begin_operation(sample_operation());
-        workspace.apply_update_progress_for_preview(dblocal_core::update::UpdateProgress::Failed {
-            code: "DBL-8005".to_owned(),
+        workspace.apply_update_progress_for_preview(localith_core::update::UpdateProgress::Failed {
+            code: "LTH-8005".to_owned(),
             message:
                 "The download is corrupt or does not match its checksum. Try downloading again."
                     .to_owned(),
@@ -503,7 +503,7 @@ impl Workspace {
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
         workspace.update.record_previous_failure(
-            "The previous DBLocal process (PID 48211) did not exit within 60s; update aborted.",
+            "The previous Localith process (PID 48211) did not exit within 60s; update aborted.",
         );
         workspace
     }
@@ -517,7 +517,7 @@ impl Workspace {
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
         workspace.update.record_previous_failure(
-            "Could not replace C:\\Users\\Administrator\\AppData\\Local\\Programs\\DBLocal\\staging\\dblocal-0.9.0-windows-x86_64\\dblocal.exe: access is denied because another process holds the file open.",
+            "Could not replace C:\\Users\\Administrator\\AppData\\Local\\Programs\\Localith\\staging\\localith-0.9.0-windows-x86_64\\localith.exe: access is denied because another process holds the file open.",
         );
         workspace
     }
@@ -568,7 +568,7 @@ impl Workspace {
     /// Folds a progress sample into the update state, as the event pump does.
     fn apply_update_progress_for_preview(
         &mut self,
-        progress: dblocal_core::update::UpdateProgress,
+        progress: localith_core::update::UpdateProgress,
     ) {
         self.update.apply_progress(&sample_operation(), &progress);
     }
@@ -587,7 +587,7 @@ impl Workspace {
                 kind: super::admin_dialogs::SecretKind::UserPassword {
                     user: "app_ro".to_owned(),
                 },
-                value: dblocal_core::secret::SecretString::new("pwd-user-0001"),
+                value: localith_core::secret::SecretString::new("pwd-user-0001"),
             });
         }
         workspace
@@ -621,11 +621,11 @@ impl Workspace {
             .catalog
             .engines
             .iter_mut()
-            .find(|entry| entry.engine == dblocal_core::model::EngineKey::Postgresql)
+            .find(|entry| entry.engine == localith_core::model::EngineKey::Postgresql)
         {
             entry.versions.insert(
                 1,
-                dblocal_core::service::VersionEntry {
+                localith_core::service::VersionEntry {
                     version: "17.3".to_owned(),
                     line: "17".to_owned(),
                     eol: false,
@@ -646,7 +646,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let mut workspace = Self::preview_create(service, window, cx);
-        workspace.choose_engine_action(dblocal_core::model::EngineKey::Redis, window, cx);
+        workspace.choose_engine_action(localith_core::model::EngineKey::Redis, window, cx);
         workspace
     }
 
@@ -658,7 +658,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let mut workspace = Self::preview_create(service, window, cx);
-        workspace.choose_engine_action(dblocal_core::model::EngineKey::Mongodb, window, cx);
+        workspace.choose_engine_action(localith_core::model::EngineKey::Mongodb, window, cx);
         workspace
     }
 
@@ -675,10 +675,10 @@ impl Workspace {
             .catalog
             .engines
             .iter_mut()
-            .find(|entry| entry.engine == dblocal_core::model::EngineKey::Mongodb)
+            .find(|entry| entry.engine == localith_core::model::EngineKey::Mongodb)
         {
             entry.available = false;
-            entry.unavailable_reason = Some(dblocal_core::catalog::UNAVAILABLE_NO_AVX.to_owned());
+            entry.unavailable_reason = Some(localith_core::catalog::UNAVAILABLE_NO_AVX.to_owned());
         }
         workspace.choose_category_action(crate::format::EngineCategory::Database, window, cx);
         workspace
@@ -691,46 +691,46 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
-        let Ok(name) = dblocal_core::model::InstanceName::new("mongo-local") else {
+        let Ok(name) = localith_core::model::InstanceName::new("mongo-local") else {
             return workspace;
         };
-        let Ok(port) = dblocal_core::model::Port::new(27017) else {
+        let Ok(port) = localith_core::model::Port::new(27017) else {
             return workspace;
         };
-        let Ok(spec) = dblocal_core::model::InstanceSpec::new(
+        let Ok(spec) = localith_core::model::InstanceSpec::new(
             name,
-            dblocal_core::model::EngineKey::Mongodb,
+            localith_core::model::EngineKey::Mongodb,
             "8.0.38",
             Some(port),
-            dblocal_core::model::AuthMode::Password,
+            localith_core::model::AuthMode::Password,
         ) else {
             return workspace;
         };
-        let inst = dblocal_core::model::Instance::new(
+        let inst = localith_core::model::Instance::new(
             &spec,
-            dblocal_core::model::InstanceId::new(),
-            dblocal_core::model::InstanceStatus::Running,
+            localith_core::model::InstanceId::new(),
+            localith_core::model::InstanceStatus::Running,
             std::time::SystemTime::UNIX_EPOCH,
         )
         .with_superuser("admin");
         let id = inst.id().clone();
-        let view = dblocal_core::service::InstanceView::from_instance(&inst)
-            .with_credential_backend(dblocal_core::model::CredentialBackend::Keychain);
+        let view = localith_core::service::InstanceView::from_instance(&inst)
+            .with_credential_backend(localith_core::model::CredentialBackend::Keychain);
         workspace.state.instances.push(view);
-        workspace.runtimes.push(dblocal_core::model::Runtime::new(
+        workspace.runtimes.push(localith_core::model::Runtime::new(
             "mongodb-8.0.38-linux-x86_64",
-            dblocal_core::model::EngineKey::Mongodb,
+            localith_core::model::EngineKey::Mongodb,
             "8.0.38",
-            dblocal_core::platform::Arch::X86_64,
+            localith_core::platform::Arch::X86_64,
             std::path::PathBuf::from("/runtimes/mongodb/8.0.38"),
             245 * 1024 * 1024,
             std::time::SystemTime::UNIX_EPOCH,
-            dblocal_core::model::RuntimeState::Installed,
+            localith_core::model::RuntimeState::Installed,
         ));
-        let uri = dblocal_core::secret::SecretString::new(
+        let uri = localith_core::secret::SecretString::new(
             "mongodb://admin:preview-secret-pass-24ch@127.0.0.1:27017/?authSource=admin",
         );
-        let dotenv = dblocal_core::secret::SecretString::new(
+        let dotenv = localith_core::secret::SecretString::new(
             "MONGODB_URI=mongodb://admin:preview-secret-pass-24ch@127.0.0.1:27017/?authSource=admin\n",
         );
         workspace.state.set_uri(&id, &uri);
@@ -757,14 +757,14 @@ impl Workspace {
             workspace.admin.entry(&id).data =
                 super::admin_state::Loadable::Ready(super::admin_state::AdminData {
                     databases: vec![
-                        dblocal_core::service::DatabaseInfo::new("admin", "mongodb", 40_960),
-                        dblocal_core::service::DatabaseInfo::new("config", "mongodb", 73_728),
-                        dblocal_core::service::DatabaseInfo::new("local", "mongodb", 40_960),
-                        dblocal_core::service::DatabaseInfo::new("app", "mongodb", 131_072),
+                        localith_core::service::DatabaseInfo::new("admin", "mongodb", 40_960),
+                        localith_core::service::DatabaseInfo::new("config", "mongodb", 73_728),
+                        localith_core::service::DatabaseInfo::new("local", "mongodb", 40_960),
+                        localith_core::service::DatabaseInfo::new("app", "mongodb", 131_072),
                     ],
                     users: vec![
-                        dblocal_core::service::UserInfo::new("admin", true, true),
-                        dblocal_core::service::UserInfo::new("app_rw", true, false),
+                        localith_core::service::UserInfo::new("admin", true, true),
+                        localith_core::service::UserInfo::new("app_rw", true, false),
                     ],
                 });
             let index = workspace.tabs.selected_index();
@@ -786,7 +786,7 @@ impl Workspace {
                 kind: super::admin_dialogs::SecretKind::UserPassword {
                     user: "app_rw".to_owned(),
                 },
-                value: dblocal_core::secret::SecretString::new("mongo-user-pass-24chars1"),
+                value: localith_core::secret::SecretString::new("mongo-user-pass-24chars1"),
             });
         }
         workspace
@@ -815,15 +815,15 @@ impl Workspace {
         // Built on the MongoDB Overview so the page behind the modal is a MongoDB
         // one, as it is when the user opens the dialog from the dock there.
         let mut workspace = Self::preview_mongodb_overview(service, window, cx);
-        let unused = dblocal_core::model::Runtime::new(
+        let unused = localith_core::model::Runtime::new(
             "mongodb-8.0.36-x86_64",
-            dblocal_core::model::EngineKey::Mongodb,
+            localith_core::model::EngineKey::Mongodb,
             "8.0.36",
-            dblocal_core::platform::Arch::X86_64,
+            localith_core::platform::Arch::X86_64,
             std::path::PathBuf::from("/runtimes/mongodb/8.0.36/x86_64"),
             245 * 1024 * 1024,
             std::time::SystemTime::UNIX_EPOCH,
-            dblocal_core::model::RuntimeState::Installed,
+            localith_core::model::RuntimeState::Installed,
         );
         workspace.runtimes.push(unused.clone());
         workspace.runtime_remove_target = Some(unused.id().to_owned());
@@ -850,48 +850,48 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
-        let Ok(name) = dblocal_core::model::InstanceName::new("s3-local") else {
+        let Ok(name) = localith_core::model::InstanceName::new("s3-local") else {
             return workspace;
         };
-        let Ok(port) = dblocal_core::model::Port::new(9000) else {
+        let Ok(port) = localith_core::model::Port::new(9000) else {
             return workspace;
         };
-        let Ok(console_port) = dblocal_core::model::Port::new(9001) else {
+        let Ok(console_port) = localith_core::model::Port::new(9001) else {
             return workspace;
         };
-        let Ok(spec) = dblocal_core::model::InstanceSpec::new(
+        let Ok(spec) = localith_core::model::InstanceSpec::new(
             name,
-            dblocal_core::model::EngineKey::Rustfs,
+            localith_core::model::EngineKey::Rustfs,
             "1.0.7",
             Some(port),
-            dblocal_core::model::AuthMode::Password,
+            localith_core::model::AuthMode::Password,
         ) else {
             return workspace;
         };
         let spec = spec.with_extra_port(Some(console_port));
-        let inst = dblocal_core::model::Instance::new(
+        let inst = localith_core::model::Instance::new(
             &spec,
-            dblocal_core::model::InstanceId::new(),
-            dblocal_core::model::InstanceStatus::Running,
+            localith_core::model::InstanceId::new(),
+            localith_core::model::InstanceStatus::Running,
             std::time::SystemTime::UNIX_EPOCH,
         )
         .with_superuser("DBLPREVIEWACCESSKEY1");
         let id = inst.id().clone();
-        let mut view = dblocal_core::service::InstanceView::from_instance(&inst);
-        view = view.with_credential_backend(dblocal_core::model::CredentialBackend::Keychain);
+        let mut view = localith_core::service::InstanceView::from_instance(&inst);
+        view = view.with_credential_backend(localith_core::model::CredentialBackend::Keychain);
         workspace.state.instances.push(view);
-        workspace.runtimes.push(dblocal_core::model::Runtime::new(
+        workspace.runtimes.push(localith_core::model::Runtime::new(
             "rustfs-1.0.7-linux-x86_64",
-            dblocal_core::model::EngineKey::Rustfs,
+            localith_core::model::EngineKey::Rustfs,
             "1.0.7",
-            dblocal_core::platform::Arch::X86_64,
+            localith_core::platform::Arch::X86_64,
             std::path::PathBuf::from("/runtimes/rustfs/1.0.7"),
             112_388_130,
             std::time::SystemTime::UNIX_EPOCH,
-            dblocal_core::model::RuntimeState::Installed,
+            localith_core::model::RuntimeState::Installed,
         ));
-        let endpoint = dblocal_core::secret::SecretString::new("http://127.0.0.1:9000");
-        let dotenv = dblocal_core::secret::SecretString::new(
+        let endpoint = localith_core::secret::SecretString::new("http://127.0.0.1:9000");
+        let dotenv = localith_core::secret::SecretString::new(
             "AWS_ENDPOINT_URL=http://127.0.0.1:9000\nAWS_ACCESS_KEY_ID=DBLPREVIEWACCESSKEY1\nAWS_SECRET_ACCESS_KEY=preview-secret-key-24-chars\nRUSTFS_CONSOLE_URL=http://127.0.0.1:9001\n",
         );
         workspace.state.set_uri(&id, &endpoint);
@@ -914,11 +914,11 @@ impl Workspace {
             .catalog
             .engines
             .iter_mut()
-            .find(|entry| entry.engine == dblocal_core::model::EngineKey::Mariadb)
+            .find(|entry| entry.engine == localith_core::model::EngineKey::Mariadb)
         {
             entry.available = false;
             entry.unavailable_reason =
-                Some(dblocal_core::strings::CATALOG_ENGINE_UNAVAILABLE_PLATFORM.to_owned());
+                Some(localith_core::strings::CATALOG_ENGINE_UNAVAILABLE_PLATFORM.to_owned());
         }
         workspace
     }
@@ -936,7 +936,7 @@ impl Workspace {
         if let Some(handle) = workspace.create_form().and_then(|form| {
             form.engine_focus
                 .iter()
-                .find(|(key, _)| *key == dblocal_core::model::EngineKey::Mysql)
+                .find(|(key, _)| *key == localith_core::model::EngineKey::Mysql)
                 .map(|(_, h)| h.clone())
         }) {
             handle.focus(window, cx);
@@ -972,7 +972,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let workspace = Self::preview(service, window, cx);
-        if let Some(handle) = workspace.dock_group_focus(dblocal_core::model::EngineKey::Postgresql)
+        if let Some(handle) = workspace.dock_group_focus(localith_core::model::EngineKey::Postgresql)
         {
             handle.focus(window, cx);
         }
@@ -994,10 +994,10 @@ impl Workspace {
         {
             let name_input = cx.new(|cx| {
                 gpui_kit::component::input::InputState::new(window, cx)
-                    .placeholder(dblocal_core::strings::UI_DELETE_NAME_PLACEHOLDER.to_owned())
+                    .placeholder(localith_core::strings::UI_DELETE_NAME_PLACEHOLDER.to_owned())
             });
             workspace.delete_target = Some(id.clone());
-            workspace.delete_mode = dblocal_core::model::DeleteMode::ArchiveData;
+            workspace.delete_mode = localith_core::model::DeleteMode::ArchiveData;
             workspace.delete_name_input = Some(name_input);
             workspace.delete_size = workspace.service.data_size(&id).unwrap_or(0);
         }
@@ -1013,15 +1013,15 @@ impl Workspace {
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
         // Seed an unused runtime so the dialog has a concrete engine and size.
-        let unused = dblocal_core::model::Runtime::new(
+        let unused = localith_core::model::Runtime::new(
             "rustfs-1.0.7-x86_64",
-            dblocal_core::model::EngineKey::Rustfs,
+            localith_core::model::EngineKey::Rustfs,
             "1.0.7",
-            dblocal_core::platform::Arch::X86_64,
+            localith_core::platform::Arch::X86_64,
             std::path::PathBuf::from("/runtimes/rustfs/1.0.7/x86_64"),
             289 * 1024 * 1024,
             std::time::SystemTime::UNIX_EPOCH,
-            dblocal_core::model::RuntimeState::Installed,
+            localith_core::model::RuntimeState::Installed,
         );
         workspace.runtimes.push(unused.clone());
         workspace.runtime_remove_target = Some(unused.id().to_owned());
@@ -1089,7 +1089,7 @@ impl Workspace {
         workspace.tray_available = false;
         workspace.tray_note_shown = true;
         workspace.tray_note = Some(gpui_kit::SharedString::from(
-            dblocal_core::strings::UI_TRAY_UNAVAILABLE_NOTE,
+            localith_core::strings::UI_TRAY_UNAVAILABLE_NOTE,
         ));
         workspace
     }
@@ -1112,8 +1112,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let mut workspace = Self::preview(service, window, cx);
-        workspace.catalog.status = dblocal_core::model::CatalogStatus::Stale;
-        workspace.catalog.banner = Some(dblocal_core::strings::CATALOG_STALE.to_owned());
+        workspace.catalog.status = localith_core::model::CatalogStatus::Stale;
+        workspace.catalog.banner = Some(localith_core::strings::CATALOG_STALE.to_owned());
         workspace
     }
 
@@ -1164,31 +1164,31 @@ impl Workspace {
 }
 
 /// The operation id the update previews use, so their progress samples land.
-fn sample_operation() -> dblocal_core::service::OperationId {
-    dblocal_core::service::OperationId::new("preview-update")
+fn sample_operation() -> localith_core::service::OperationId {
+    localith_core::service::OperationId::new("preview-update")
 }
 
 /// The sample newer release the update previews render (`0.9.0`).
-fn sample_update_status(can_self_update: bool) -> dblocal_core::service::UpdateStatus {
+fn sample_update_status(can_self_update: bool) -> localith_core::service::UpdateStatus {
     let install_kind = if can_self_update {
-        dblocal_core::update::InstallKind::PortableTarball {
-            exe_path: "/home/u/.local/bin/dblocal".into(),
+        localith_core::update::InstallKind::PortableTarball {
+            exe_path: "/home/u/.local/bin/localith".into(),
         }
     } else {
-        dblocal_core::update::InstallKind::DistPackage {
-            exe_path: "/usr/bin/dblocal".into(),
-            hint: dblocal_core::update::PackageManagerHint::Rpm,
+        localith_core::update::InstallKind::DistPackage {
+            exe_path: "/usr/bin/localith".into(),
+            hint: localith_core::update::PackageManagerHint::Rpm,
         }
     };
-    let release_url = "https://github.com/rezkycodes/dblocal/releases/tag/v0.9.0".to_owned();
+    let release_url = "https://github.com/rezkycodes/localith/releases/tag/v0.9.0".to_owned();
     let asset_name = if can_self_update {
-        "dblocal-0.9.0-linux-x86_64.tar.gz".to_owned()
+        "localith-0.9.0-linux-x86_64.tar.gz".to_owned()
     } else {
-        "dblocal-0.9.0-1.x86_64.rpm".to_owned()
+        "localith-0.9.0-1.x86_64.rpm".to_owned()
     };
-    dblocal_core::service::UpdateStatus {
+    localith_core::service::UpdateStatus {
         current: "0.8.0".to_owned(),
-        available: Some(dblocal_core::service::AvailableUpdateView {
+        available: Some(localith_core::service::AvailableUpdateView {
             version: "0.9.0".to_owned(),
             tag: "v0.9.0".to_owned(),
             release_notes: "Sample release notes.".to_owned(),
@@ -1206,19 +1206,19 @@ fn sample_update_status(can_self_update: bool) -> dblocal_core::service::UpdateS
 
 /// A sample check result for a release build with no signing key configured:
 /// the install kind is fine, but the signing gate refuses the update.
-fn sample_update_status_no_signing_key() -> dblocal_core::service::UpdateStatus {
-    let kind = dblocal_core::update::InstallKind::PortableTarball {
-        exe_path: "/home/u/.local/bin/dblocal".into(),
+fn sample_update_status_no_signing_key() -> localith_core::service::UpdateStatus {
+    let kind = localith_core::update::InstallKind::PortableTarball {
+        exe_path: "/home/u/.local/bin/localith".into(),
     };
     let reason = "Release signing public key is not configured in this build; automatic self-update is disabled.";
-    dblocal_core::service::UpdateStatus {
+    localith_core::service::UpdateStatus {
         current: "0.8.0".to_owned(),
-        available: Some(dblocal_core::service::AvailableUpdateView {
+        available: Some(localith_core::service::AvailableUpdateView {
             version: "0.9.0".to_owned(),
             tag: "v0.9.0".to_owned(),
             release_notes: "Sample release notes.".to_owned(),
-            release_url: "https://github.com/rezkycodes/dblocal/releases/tag/v0.9.0".to_owned(),
-            asset_name: "dblocal-0.9.0-linux-x86_64.tar.gz".to_owned(),
+            release_url: "https://github.com/rezkycodes/localith/releases/tag/v0.9.0".to_owned(),
+            asset_name: "localith-0.9.0-linux-x86_64.tar.gz".to_owned(),
             size_bytes: 42 * 1024 * 1024,
             can_self_update: false,
         }),

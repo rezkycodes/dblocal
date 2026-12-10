@@ -66,9 +66,9 @@ fn resolve_skips_a_candidate_that_cannot_be_verified() {
 #[test]
 fn resolve_skips_a_verified_candidate_whose_socket_would_not_fit() {
     let dir = tempdir().expect("tmp");
-    // 88 chars + "/dblocal" + "/m42003-<12 hex>.sock" exceeds the 107 byte limit
+    // 88 chars + "/localith" + "/m42003-<12 hex>.sock" exceeds the 107 byte limit
     // on Linux while the candidate itself is a valid 0700 directory.
-    let long_but_path = dir.path().join("n".repeat(88)).join("dblocal");
+    let long_but_path = dir.path().join("n".repeat(88)).join("localith");
     let long_but_valid = private(&long_but_path);
     let short_path = dir.path().join("short");
     let short = private(&short_path);

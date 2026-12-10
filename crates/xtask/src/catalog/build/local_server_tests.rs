@@ -238,7 +238,7 @@ fn build_reads_recorded_fixtures_from_a_local_server_on_port_0() {
     };
     let document = build(&source, &selection, Some("2026-11-20T00:00:00Z".to_owned()))
         .expect("build from local fixtures");
-    dblocal_core::catalog::validate_document(&document).expect("valid");
+    localith_core::catalog::validate_document(&document).expect("valid");
     assert_eq!(document.versions.len(), 2);
     // 6 PostgreSQL targets + 2 Valkey jammy targets.
     assert_eq!(document.artifacts.len(), 8);

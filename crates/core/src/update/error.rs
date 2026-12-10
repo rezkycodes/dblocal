@@ -5,38 +5,38 @@ use std::fmt;
 use crate::DblError;
 
 /// Stable code: update check found no newer release.
-pub const CODE_UPDATE_UP_TO_DATE: &str = "DBL-8001";
+pub const CODE_UPDATE_UP_TO_DATE: &str = "LTH-8001";
 /// Stable code: release metadata was malformed or incomplete.
-pub const CODE_UPDATE_MALFORMED: &str = "DBL-8002";
+pub const CODE_UPDATE_MALFORMED: &str = "LTH-8002";
 /// Stable code: GitHub API rate limit was hit.
-pub const CODE_UPDATE_RATE_LIMITED: &str = "DBL-8003";
+pub const CODE_UPDATE_RATE_LIMITED: &str = "LTH-8003";
 /// Stable code: update network request failed.
-pub const CODE_UPDATE_NETWORK: &str = "DBL-8004";
+pub const CODE_UPDATE_NETWORK: &str = "LTH-8004";
 /// Stable code: checksum file or digest missing/invalid.
-pub const CODE_UPDATE_CHECKSUM: &str = "DBL-8005";
+pub const CODE_UPDATE_CHECKSUM: &str = "LTH-8005";
 /// Stable code: downloaded artifact failed verification.
-pub const CODE_UPDATE_VERIFY_FAILED: &str = "DBL-8006";
+pub const CODE_UPDATE_VERIFY_FAILED: &str = "LTH-8006";
 /// Stable code: downgrade refused.
-pub const CODE_UPDATE_DOWNGRADE: &str = "DBL-8007";
+pub const CODE_UPDATE_DOWNGRADE: &str = "LTH-8007";
 /// Stable code: install kind cannot self-update.
-pub const CODE_UPDATE_UNSUPPORTED_KIND: &str = "DBL-8008";
+pub const CODE_UPDATE_UNSUPPORTED_KIND: &str = "LTH-8008";
 /// Stable code: update asset missing for platform.
-pub const CODE_UPDATE_ASSET_MISSING: &str = "DBL-8009";
+pub const CODE_UPDATE_ASSET_MISSING: &str = "LTH-8009";
 /// Stable code: update apply/install failed.
-pub const CODE_UPDATE_APPLY_FAILED: &str = "DBL-8010";
+pub const CODE_UPDATE_APPLY_FAILED: &str = "LTH-8010";
 /// Stable code: the release source (repository) is missing or not public.
 ///
 /// Distinguished from [`CODE_UPDATE_NETWORK`]: the request reached GitHub and was
 /// answered with 404/403, so the connection is fine and the source is wrong.
-pub const CODE_UPDATE_SOURCE_NOT_FOUND: &str = "DBL-8011";
+pub const CODE_UPDATE_SOURCE_NOT_FOUND: &str = "LTH-8011";
 /// Stable code: the update was cancelled by the caller while downloading.
-pub const CODE_UPDATE_CANCELLED: &str = "DBL-8012";
+pub const CODE_UPDATE_CANCELLED: &str = "LTH-8012";
 /// Stable code: another update is already in progress.
-pub const CODE_UPDATE_IN_PROGRESS: &str = "DBL-8013";
+pub const CODE_UPDATE_IN_PROGRESS: &str = "LTH-8013";
 /// Stable code: not enough free disk space to download and extract the update.
-pub const CODE_UPDATE_DISK_SPACE: &str = "DBL-8014";
+pub const CODE_UPDATE_DISK_SPACE: &str = "LTH-8014";
 /// Stable code: the update archive failed safety validation.
-pub const CODE_UPDATE_UNSAFE_ARCHIVE: &str = "DBL-8015";
+pub const CODE_UPDATE_UNSAFE_ARCHIVE: &str = "LTH-8015";
 
 /// Result alias for update operations.
 pub type UpdateResult<T> = std::result::Result<T, UpdateError>;
@@ -147,7 +147,7 @@ impl UpdateError {
         }
     }
 
-    /// Renders `[DBL-xxxx] message`.
+    /// Renders `[LTH-xxxx] message`.
     pub fn diagnostic(&self) -> String {
         format!("[{}] {}", self.code(), self.user_message())
     }

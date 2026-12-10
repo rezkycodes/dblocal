@@ -27,7 +27,7 @@ fn php_shim_sets_ini_scan_dir_and_execs_the_target() {
     assert!(text.starts_with("#!/bin/sh"));
     assert!(text.contains("PHP_INI_SCAN_DIR='/h/toolchains/php/conf.d'"));
     assert!(text.contains("exec '/h/toolchains/php/8.4.15-common/php' \"$@\""));
-    assert!(text.contains("# DBLocal shim"));
+    assert!(text.contains("# Localith shim"));
 }
 
 // POSIX paths and PATH syntax: on Windows `Path::join` and `split_paths` use `\` and `;`.
@@ -85,7 +85,7 @@ fn windows_php_shim_is_a_cmd_that_propagates_exit_code() {
     let php_shim = Path::new(r"C:\h\bin\php.cmd");
     let text = render(ShimTool::Php, Os::Windows, install, ini, php_shim);
     assert!(text.starts_with("@echo off"));
-    assert!(text.contains("rem DBLocal managed shim"));
+    assert!(text.contains("rem Localith managed shim"));
     assert!(text.contains(r#"set "PHP_INI_SCAN_DIR=C:\h\conf""#));
     // The target path is built with the platform separator of the host the test
     // runs on; assert on the stable tail rather than the separators.
@@ -176,7 +176,7 @@ fn composer_refreshes_when_php_is_active() {
 }
 
 #[test]
-fn removal_never_touches_a_file_dblocal_did_not_write() {
+fn removal_never_touches_a_file_localith_did_not_write() {
     let dir = tempdir().expect("tmp");
     let shims = dir.path().join("bin");
     std::fs::create_dir_all(&shims).expect("mkdir");
@@ -192,7 +192,7 @@ fn removal_never_touches_a_file_dblocal_did_not_write() {
 
     // Ours: marker present, so it is removed.
     let ours = shims.join("node");
-    std::fs::write(&ours, "#!/bin/sh\n# DBLocal shim\nexec /x \"$@\"\n").expect("write");
+    std::fs::write(&ours, "#!/bin/sh\n# Localith shim\nexec /x \"$@\"\n").expect("write");
     assert!(remove_shim_if_ours(&ours));
     assert!(!ours.exists());
 }
@@ -233,7 +233,7 @@ fn npm_shim_prepends_node_bin_dir_over_system_node() {
     let node_bin = install_dir.join("bin");
     std::fs::create_dir_all(&node_bin).expect("node bin");
     let dbl_node = node_bin.join("node");
-    std::fs::write(&dbl_node, "#!/bin/sh\necho DBLOCAL_NODE\n").expect("dbl node");
+    std::fs::write(&dbl_node, "#!/bin/sh\necho LOCALITH_NODE\n").expect("dbl node");
     std::fs::set_permissions(&dbl_node, std::fs::Permissions::from_mode(0o755)).expect("chmod");
     let dbl_npm = node_bin.join("npm");
     std::fs::write(&dbl_npm, "#!/bin/sh\nnode\n").expect("dbl npm");
@@ -249,7 +249,7 @@ fn npm_shim_prepends_node_bin_dir_over_system_node() {
         .expect("run npm shim");
     assert!(out.status.success(), "{:?}", out);
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(stdout.trim(), "DBLOCAL_NODE", "wrong node ran: {stdout}");
+    assert_eq!(stdout.trim(), "LOCALITH_NODE", "wrong node ran: {stdout}");
 
     let win_npm = render(
         ShimTool::Npm,
@@ -266,9 +266,9 @@ fn npm_shim_prepends_node_bin_dir_over_system_node() {
 
 #[test]
 fn windows_cmd_shims_use_setlocal_and_escape_percent() {
-    let install = Path::new(r"C:\Users\100%ok\.dblocal\toolchains\php\8.4.15");
-    let ini = Path::new(r"C:\Users\100%ok\.dblocal\toolchains\php\conf.d");
-    let php_shim = Path::new(r"C:\Users\100%ok\.dblocal\bin\php.cmd");
+    let install = Path::new(r"C:\Users\100%ok\.localith\toolchains\php\8.4.15");
+    let ini = Path::new(r"C:\Users\100%ok\.localith\toolchains\php\conf.d");
+    let php_shim = Path::new(r"C:\Users\100%ok\.localith\bin\php.cmd");
     let text = render(ShimTool::Php, Os::Windows, install, ini, php_shim);
     assert!(text.contains("setlocal\r\n"), "missing setlocal: {text}");
     assert!(
@@ -287,7 +287,7 @@ fn windows_cmd_shims_use_setlocal_and_escape_percent() {
     let node_text = render(
         ShimTool::Node,
         Os::Windows,
-        Path::new(r"C:\Users\100%ok\.dblocal\toolchains\node\24.11.0"),
+        Path::new(r"C:\Users\100%ok\.localith\toolchains\node\24.11.0"),
         ini,
         php_shim,
     );
@@ -329,14 +329,14 @@ fn shim_target_parses_paths_with_spaces_quotes_and_cmd_call() {
     let rendered = render(
         ShimTool::Node,
         Os::Windows,
-        Path::new(r"C:\Users\Jane 100% Doe\.dblocal\toolchains\node\24.11.0"),
-        Path::new(r"C:\Users\Jane 100% Doe\.dblocal\toolchains\php\conf.d"),
-        Path::new(r"C:\Users\Jane 100% Doe\.dblocal\bin\php.cmd"),
+        Path::new(r"C:\Users\Jane 100% Doe\.localith\toolchains\node\24.11.0"),
+        Path::new(r"C:\Users\Jane 100% Doe\.localith\toolchains\php\conf.d"),
+        Path::new(r"C:\Users\Jane 100% Doe\.localith\bin\php.cmd"),
     );
     std::fs::write(&win_node_shim, rendered).expect("write");
     let win_target = shim_target(&win_node_shim).expect("win target");
     assert_eq!(
         win_target,
-        Path::new(r"C:\Users\Jane 100% Doe\.dblocal\toolchains\node\24.11.0").join("node.exe")
+        Path::new(r"C:\Users\Jane 100% Doe\.localith\toolchains\node\24.11.0").join("node.exe")
     );
 }

@@ -1,12 +1,12 @@
 # Licence note: `ring` / `aws-lc-rs` / `rustls` and GPL-3.0
 
 **Date:** 2026-11-20 (W0-D research)  
-**Applies to:** DBLocal (GPL-3.0-only) and its future use of `reqwest` + `rustls`  
+**Applies to:** Localith (GPL-3.0-only) and its future use of `reqwest` + `rustls`  
 **Status:** researched, but **unverified against a resolved Cargo.lock** (no workspace exists yet in Wave 0).
 
 ## The concern
 
-DBLocal is GPL-3.0-only and requires rustls-only TLS (no `openssl`, no `native-tls`). The
+Localith is GPL-3.0-only and requires rustls-only TLS (no `openssl`, no `native-tls`). The
 default crypto providers for `rustls` 0.23 are `ring` and/or `aws-lc-rs` (via `aws-lc-sys`). Both
 codebases originate from **BoringSSL**, which was forked from **OpenSSL before OpenSSL 3.0's
 relicensing to Apache-2.0**. The pre-3.0 OpenSSL licence is a conjunction of the "OpenSSL License"
@@ -91,7 +91,7 @@ incompatibility.
    non-allowlisted licence), **block the release** and either (a) pin away from the offending
    version, (b) switch providers, or (c) adopt an alternative `CryptoProvider`. Do not grant an
    `OpenSSL` exception for a GPL-3.0-only binary.
-5. **Do not** "solve" this by adding a GPL+OpenSSL exception to DBLocal's own licence without legal
+5. **Do not** "solve" this by adding a GPL+OpenSSL exception to Localith's own licence without legal
    review — that is a licensing change to the project, not a dependency configuration.
 
 ## Bottom line

@@ -6,8 +6,8 @@
 
 use std::borrow::Cow;
 
-use dblocal_core::model::EngineKey;
-use dblocal_core::toolchain::ToolId;
+use localith_core::model::EngineKey;
+use localith_core::toolchain::ToolId;
 use gpui_kit::{AssetSource, Hsla, SharedString, rgb};
 
 const ICON_POSTGRESQL: &[u8] = include_bytes!("../assets/icons/postgresql.svg");
@@ -20,11 +20,11 @@ const ICON_PHP: &[u8] = include_bytes!("../assets/icons/php.svg");
 const ICON_NODE: &[u8] = include_bytes!("../assets/icons/node.svg");
 const ICON_COMPOSER: &[u8] = include_bytes!("../assets/icons/composer.svg");
 
-/// Asset source that serves DBLocal's embedded service SVGs alongside `gpui-kit`'s icons.
+/// Asset source that serves Localith's embedded service SVGs alongside `gpui-kit`'s icons.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct DblocalAssets;
+pub struct LocalithAssets;
 
-impl AssetSource for DblocalAssets {
+impl AssetSource for LocalithAssets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<Cow<'static, [u8]>>> {
         let embedded = match path {
             "icons/services/postgresql.svg" => Some(ICON_POSTGRESQL),
@@ -139,7 +139,7 @@ mod tests {
             EngineKey::Rustfs,
         ] {
             let path = service_icon_path(engine).expect("svg path");
-            let bytes = DblocalAssets
+            let bytes = LocalithAssets
                 .load(path)
                 .expect("load")
                 .expect("embedded bytes");
@@ -155,7 +155,7 @@ mod tests {
     fn loads_all_three_toolchain_svgs_and_lightens_composer_in_dark() {
         for tool in ToolId::all() {
             let path = toolchain_icon_path(tool);
-            let bytes = DblocalAssets
+            let bytes = LocalithAssets
                 .load(path)
                 .expect("load")
                 .expect("embedded bytes");
@@ -178,7 +178,7 @@ mod tests {
 
     /// The Delete actions draw the Lucide **trash** glyph, not `delete.svg`
     /// (the backspace symbol). `IconName::Trash` resolves to `icons/trash.svg`,
-    /// and `DblocalAssets` must serve those bytes — including through the
+    /// and `LocalithAssets` must serve those bytes — including through the
     /// release path, where only the whole `AllAssets` catalog is embedded.
     ///
     /// A truncated or empty asset would render as a blank icon; asserting the
@@ -191,9 +191,9 @@ mod tests {
         assert_ne!(
             trash.path().as_ref(),
             "icons/delete.svg",
-            "delete.svg is the backspace glyph; DBLocal wants the trash can"
+            "delete.svg is the backspace glyph; Localith wants the trash can"
         );
-        let bytes = DblocalAssets
+        let bytes = LocalithAssets
             .load(trash.path().as_ref())
             .expect("load trash")
             .expect("trash.svg must be embedded, not blank");

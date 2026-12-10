@@ -4,7 +4,7 @@
 //! Rendering only. The groups, the filter and the runtime rows all come from
 //! [`crate::format`], so the decisions are unit-tested without a window.
 
-use dblocal_core::strings;
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -167,7 +167,7 @@ impl Workspace {
     /// ring like the rest of the shell.
     fn render_row(
         &self,
-        view: &dblocal_core::service::InstanceView,
+        view: &localith_core::service::InstanceView,
         theme: &Theme,
         window: &mut Window,
         cx: &mut Context<Self>,

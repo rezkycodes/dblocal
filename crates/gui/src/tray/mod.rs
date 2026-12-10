@@ -13,11 +13,11 @@
 //!
 //! The platform-neutral rules that turn an [`InstanceView`] list into native
 //! menu rows, status-dot pixels and action ids live in [`spec`] and are
-//! exercised on Linux by `cargo test -p dblocal-gui --lib`.
+//! exercised on Linux by `cargo test -p localith-gui --lib`.
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::InstanceView;
-use dblocal_core::strings;
+use localith_core::model::InstanceStatus;
+use localith_core::service::InstanceView;
+use localith_core::strings;
 
 use crate::format;
 
@@ -69,7 +69,7 @@ pub struct TrayMenuEntry {
 pub struct TrayMenuModel {
     /// Instance rows, in the same engine-group order the dock uses.
     pub instances: Vec<TrayMenuEntry>,
-    /// "Open DBLocal".
+    /// "Open Localith".
     pub open: TrayMenuEntry,
     /// "Quit".
     pub quit: TrayMenuEntry,

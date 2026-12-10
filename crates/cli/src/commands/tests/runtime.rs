@@ -1,8 +1,8 @@
 //! `runtime list` and `runtime remove` (`F-RTM-04`), against the mock service.
 
-use dblocal_core::model::InstanceStatus;
-use dblocal_core::service::DblService;
-use dblocal_core::service::mock::MockService;
+use localith_core::model::InstanceStatus;
+use localith_core::service::DblService;
+use localith_core::service::mock::MockService;
 
 use crate::cli::{Command, EXIT_BAD_ARGS, EXIT_GENERAL, EXIT_NOT_FOUND, EXIT_OK, RuntimeCommand};
 
@@ -30,7 +30,7 @@ fn used() -> MockService {
     svc.seed_instance(
         super::spec(
             "app",
-            dblocal_core::model::EngineKey::Postgresql,
+            localith_core::model::EngineKey::Postgresql,
             "17.4",
             5432,
         ),
@@ -101,7 +101,7 @@ fn remove_yes_on_an_unused_runtime_removes_it() {
     assert_eq!(left.len(), 1);
     assert!(
         left.iter()
-            .all(|rt| rt.engine() != dblocal_core::model::EngineKey::Valkey)
+            .all(|rt| rt.engine() != localith_core::model::EngineKey::Valkey)
     );
 }
 

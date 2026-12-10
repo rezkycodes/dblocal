@@ -7,8 +7,8 @@
 //! reduction out of `app.rs` keeps that file under its size cap; the behaviour is
 //! unchanged.
 
-use dblocal_core::model::InstanceId;
-use dblocal_core::strings;
+use localith_core::model::InstanceId;
+use localith_core::strings;
 use gpui_kit::{Context, SharedString};
 
 use super::Workspace;
@@ -171,7 +171,7 @@ impl Workspace {
         let reached_ready = matches!(
             &event,
             UiEvent::UpdateProgress {
-                progress: dblocal_core::update::UpdateProgress::ReadyToRestart { .. },
+                progress: localith_core::update::UpdateProgress::ReadyToRestart { .. },
                 ..
             }
         );
@@ -228,7 +228,7 @@ impl Workspace {
     /// "Restart now" once the stop has settled, and retire the "Saved"
     /// banner once the change is in effect (`F4`).
     fn after_status_change(&mut self, id: &InstanceId, cx: &mut Context<Self>) {
-        use dblocal_core::model::InstanceStatus;
+        use localith_core::model::InstanceStatus;
         self.admin.invalidate(id);
         if self.database_tab_visible(id) {
             self.reload_admin_bg(id, cx);

@@ -1,6 +1,6 @@
 //! Defence-in-depth Linux listening-socket loopback guard for RustFS.
 //!
-//! After RustFS reports ready, DBLocal inspects `/proc/<pid>/fd` socket inodes
+//! After RustFS reports ready, Localith inspects `/proc/<pid>/fd` socket inodes
 //! against `/proc/net/tcp` and `/proc/net/tcp6` (state `0A` = `TCP_LISTEN`).
 //! If any listening socket owned by the RustFS process binds anything other
 //! than `127.0.0.1` or `::1`, start fails and the server is stopped.

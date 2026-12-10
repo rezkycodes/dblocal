@@ -1,23 +1,23 @@
-//! W3-D real-binary e2e: the shipped `dblocal` binary driving a real Valkey.
+//! W3-D real-binary e2e: the shipped `localith` binary driving a real Valkey.
 //!
 //! Run it with:
 //!
 //! ```sh
-//! export CARGO_TARGET_DIR="$HOME/.cache/dblocal-target-gui"
-//! DBLOCAL_E2E=1 cargo xtask e2e
+//! export CARGO_TARGET_DIR="$HOME/.cache/localith-target-gui"
+//! LOCALITH_E2E=1 cargo xtask e2e
 //! ```
 //!
 //! or alone:
 //!
 //! ```sh
-//! DBLOCAL_E2E=1 cargo test -p dblocal-cli --test cli_e2e -- --ignored --nocapture
+//! LOCALITH_E2E=1 cargo test -p localith-cli --test cli_e2e -- --ignored --nocapture
 //! ```
 //!
 //! What is real: the binary, `LocalService`, the catalog, the HTTPS downloader,
-//! `valkey-server`, and the `redis` client that consumes `dblocal uri`.
+//! `valkey-server`, and the `redis` client that consumes `localith uri`.
 //!
 //! Substitutions, all documented in `docs/architecture/cli.md`:
-//! - `HOME` and `DBLOCAL_HOME` point into a temp directory;
+//! - `HOME` and `LOCALITH_HOME` point into a temp directory;
 //! - `DBUS_SESSION_BUS_ADDRESS` points at a nonexistent bus, so the keychain is
 //!   unavailable and the production `0600` file fallback is used (F-CRD-01 AC2);
 //! - the engine runtime may be copied from the process-external cache the core
@@ -47,18 +47,18 @@ const PORT_FIRST: u16 = 20_000;
 const PORT_LAST: u16 = 29_999;
 
 /// Prefix every e2e temp home uses (`cargo xtask e2e` scans for it).
-const HOME_PREFIX: &str = "dblocal-e2e-cli-";
+const HOME_PREFIX: &str = "localith-e2e-cli-";
 
 /// Line the follow test appends to the engine log.
 const APPENDED_LINE: &str = "cli-e2e: appended while following";
 
-/// Serializes the cases that repoint `HOME`/`DBLOCAL_HOME` for the process.
+/// Serializes the cases that repoint `HOME`/`LOCALITH_HOME` for the process.
 static HOME_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 struct Home {
     dir: TempDir,
     previous_home: Option<std::ffi::OsString>,
-    previous_dblocal: Option<std::ffi::OsString>,
+    previous_localith: Option<std::ffi::OsString>,
     previous_bus: Option<std::ffi::OsString>,
     /// Held for the whole test so the env-var window is exclusive.
     _guard: std::sync::MutexGuard<'static, ()>,
@@ -72,13 +72,13 @@ impl Home {
             .tempdir()
             .expect("temp home");
         let previous_home = std::env::var_os("HOME");
-        let previous_dblocal = std::env::var_os("DBLOCAL_HOME");
+        let previous_localith = std::env::var_os("LOCALITH_HOME");
         let previous_bus = std::env::var_os("DBUS_SESSION_BUS_ADDRESS");
         // SAFETY: `HOME_LOCK` makes this the only thread touching these vars,
         // and the guard restores them on drop.
         unsafe {
             std::env::set_var("HOME", dir.path());
-            std::env::set_var("DBLOCAL_HOME", dir.path());
+            std::env::set_var("LOCALITH_HOME", dir.path());
             // No session bus: the keychain reports Unsupported and the
             // production 0600 file fallback is used.
             std::env::set_var("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-bus");
@@ -86,7 +86,7 @@ impl Home {
         Self {
             dir,
             previous_home,
-            previous_dblocal,
+            previous_localith,
             previous_bus,
             _guard: guard,
         }
@@ -107,9 +107,9 @@ impl Drop for Home {
                 Some(v) => std::env::set_var("HOME", v),
                 None => std::env::remove_var("HOME"),
             }
-            match &self.previous_dblocal {
-                Some(v) => std::env::set_var("DBLOCAL_HOME", v),
-                None => std::env::remove_var("DBLOCAL_HOME"),
+            match &self.previous_localith {
+                Some(v) => std::env::set_var("LOCALITH_HOME", v),
+                None => std::env::remove_var("LOCALITH_HOME"),
             }
             match &self.previous_bus {
                 Some(v) => std::env::set_var("DBUS_SESSION_BUS_ADDRESS", v),
@@ -120,11 +120,11 @@ impl Drop for Home {
 }
 
 fn bin() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_dblocal"))
+    Command::new(env!("CARGO_BIN_EXE_localith"))
 }
 
 fn run(args: &[&str]) -> Output {
-    bin().args(args).output().expect("run dblocal")
+    bin().args(args).output().expect("run localith")
 }
 
 fn ok(out: &Output, what: &str) -> String {
@@ -139,8 +139,8 @@ fn ok(out: &Output, what: &str) -> String {
 }
 
 fn require_e2e() {
-    if std::env::var("DBLOCAL_E2E").ok().as_deref() != Some("1") {
-        panic!("cli_e2e needs DBLOCAL_E2E=1; run `DBLOCAL_E2E=1 cargo xtask e2e`");
+    if std::env::var("LOCALITH_E2E").ok().as_deref() != Some("1") {
+        panic!("cli_e2e needs LOCALITH_E2E=1; run `LOCALITH_E2E=1 cargo xtask e2e`");
     }
 }
 
@@ -270,9 +270,9 @@ fn wait_none_under(home: &Path, timeout: Duration) {
 /// Copies the Valkey runtime from the shared cache, like the core e2e does, so
 /// repeated runs skip a 46 MB download (`F-RTM-03` AC3).
 fn seed_cached_runtime(home: &Path, version: &str) -> bool {
-    let cache = std::env::var_os("DBLOCAL_E2E_RUNTIME_CACHE")
+    let cache = std::env::var_os("LOCALITH_E2E_RUNTIME_CACHE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("dblocal-e2e-runtime-cache"));
+        .unwrap_or_else(|| std::env::temp_dir().join("localith-e2e-runtime-cache"));
     let arch = if cfg!(target_arch = "aarch64") {
         "aarch64"
     } else {
@@ -330,7 +330,7 @@ fn symlink(_target: &Path, _link: &Path) -> std::io::Result<()> {
 }
 
 #[test]
-#[ignore = "e2e: network + a real Valkey engine; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + a real Valkey engine; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn cli_drives_a_real_valkey_from_create_to_archive() {
     require_e2e();
     let home = Home::new();
@@ -404,12 +404,12 @@ fn create_started(home: &Home, name: &str, port: u16) {
 
 /// `create --no-password` and `uri` on a real Valkey (`F-CRD-03`, W2-F2 item 10).
 ///
-/// In W3-D round 1 the reviewer saw both commands exit 3 (`DBL-1002`) on the
+/// In W3-D round 1 the reviewer saw both commands exit 3 (`LTH-1002`) on the
 /// shipped binary: `instance/read_ops.rs::connection_uri` demanded a stored
 /// credential that a no-password instance never has. This case pins the fixed
 /// shape end to end, on the binary, with the production `redis` client.
 #[test]
-#[ignore = "e2e: network + a real Valkey engine; run with DBLOCAL_E2E=1 cargo xtask e2e"]
+#[ignore = "e2e: network + a real Valkey engine; run with LOCALITH_E2E=1 cargo xtask e2e"]
 fn no_password_instance_end_to_end() {
     require_e2e();
     let home = Home::new();
@@ -593,7 +593,7 @@ fn delete_archives(home: &Home, port: u16, name: &str) {
     assert!(wait_tcp_gone(port, Duration::from_secs(20)));
 }
 
-/// Runs `dblocal logs <name> -f --lines <lines>`, lets `during` happen, then
+/// Runs `localith logs <name> -f --lines <lines>`, lets `during` happen, then
 /// SIGINTs after the follow has had a chance to tick, and returns stdout lines.
 ///
 /// The child is owned by [`Follower`], which SIGKILLs it on drop, so a panicking

@@ -26,7 +26,7 @@ archive. Everything else asks it for a verified runtime directory.
 
 `run_install` is the single path all three install entry points take:
 
-1. Create the downloads directory (inside `~/.dblocal/downloads`).
+1. Create the downloads directory (inside `~/.localith/downloads`).
 2. **Free-space preflight** — require `size_bytes * 3` (`.part` + extracted tree + final runtime
    can coexist). Fails with an error that names the exact bytes needed and available.
 3. **Download** to `<artifact-id>.part`, hashing as bytes arrive.
@@ -118,7 +118,7 @@ still apply to every host dialled through the proxy.
   bypassed.
 - Redirects are limited to `MAX_REDIRECTS = 5` via a custom `reqwest::redirect::Policy`; more hops
   is an error, not a silent truncation.
-- The user agent is `dblocal/<CARGO_PKG_VERSION>` — the app name and version, nothing that
+- The user agent is `localith/<CARGO_PKG_VERSION>` — the app name and version, nothing that
   identifies the machine, the OS user, or the instance.
 - `UrlPolicy::AllowLoopbackHttp(TestOnlyLoopback)` exists only in test builds. It admits `http://`
   only when the host is `127.0.0.1`, `::1`, or `localhost`, and it cannot be constructed from
@@ -223,7 +223,7 @@ received zero requests.
 `CancellationToken` is a clonable `Arc<AtomicBool>`. `cancel()` sets it; the transfer loop checks it
 before every request and between chunks, and the backoff sleep polls it every 100 ms so cancelling
 during a retry wait is also prompt. On cancel the `.part` and `.etag` sidecar are removed and
-`DblError::Cancelled { operation: "download" }` (code `DBL-7001`) is returned.
+`DblError::Cancelled { operation: "download" }` (code `LTH-7001`) is returned.
 
 ## Test matrix (attack → outcome)
 
@@ -276,7 +276,7 @@ All tests run offline against an in-process TCP server on `127.0.0.1:0`.
 | Empty response body vs expected digest | `ChecksumMismatch`, `.part` deleted |
 | Cancel mid-stream | `Cancelled`, `.part` and `.etag` deleted |
 | Cancel before start | `Cancelled`, zero HTTP requests |
-| HTTP 404 | typed `Network` error (code `DBL-3002`) |
+| HTTP 404 | typed `Network` error (code `LTH-3002`) |
 | Transient 5xx twice, then 200 | retried, succeeds, exactly 3 requests |
 | Connection dropped on first attempt | retried, succeeds |
 | Persistent 500 with `max_retries = 2` | `Network` after 3 attempts |
@@ -308,7 +308,7 @@ All tests run offline against an in-process TCP server on `127.0.0.1:0`.
 
 ## Notes and deviations
 
-- The `downloads/` directory sits directly under the DBLocal root (`DblPaths::downloads_dir()`). It shares the runtimes filesystem, which is what makes the
+- The `downloads/` directory sits directly under the Localith root (`DblPaths::downloads_dir()`). It shares the runtimes filesystem, which is what makes the
   free-space check meaningful.
 - Extraction runs on `tokio::task::spawn_blocking`; decompression is CPU-bound and must not stall
   the async runtime (PRD §9 rule 2).

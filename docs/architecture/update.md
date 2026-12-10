@@ -34,7 +34,7 @@ when to apply.
 | `apply` | Executes Linux AppImage/portable-tarball plan steps (one source of truth). Windows/macOS are plan-only/refused at apply time in this module. |
 | `smoke_check` | Runs `--version` with a 10s timeout and requires the expected version token. |
 | `cleanup_backup` | Removes leftover `.old` backup after a successful start (CLI/GUI wiring). |
-| `windows_helper_command` | Builds `dblocal --apply-update ...` args (CLI wires the mode). |
+| `windows_helper_command` | Builds `localith --apply-update ...` args (CLI wires the mode). |
 
 ## Update check
 
@@ -58,10 +58,10 @@ Rules:
   a `checksums.txt`/`sha256sums.txt` asset.
 - Release notes are sanitized to plain text and bounded to 8 KiB.
 - Malformed JSON, oversize body, and invalid repo format return
-  `UpdateError::Malformed` (`DBL-8002`).
+  `UpdateError::Malformed` (`LTH-8002`).
 - HTTP 403/429 rate-limit responses return `UpdateError::RateLimited`
-  (`DBL-8003`).
-- Other transport/status failures return `UpdateError::Network` (`DBL-8004`).
+  (`LTH-8003`).
+- Other transport/status failures return `UpdateError::Network` (`LTH-8004`).
 
 Asset selection prefers AppImage over tarball on Linux, zip over msi on
 Windows, dmg over tarball on macOS. Names are validated to reject path
@@ -72,7 +72,7 @@ traversal/control characters.
 `download_update` is the production path. It validates URLs before any request,
 downloads checksums to a fixed staging name, parses and validates the checksum
 entry for the selected asset, downloads the asset to a fixed staging name
-(`dblocal-update.bin`), and verifies SHA-256 before returning.
+(`localith-update.bin`), and verifies SHA-256 before returning.
 
 `download_and_verify` remains available as the low-level primitive used by
 `download_update` and tests.
@@ -97,7 +97,7 @@ entry for the selected asset, downloads the asset to a fixed staging name
 lines, rejects invalid hashes, extra fields, unsafe names (`..`, `/`, `\`),
 and duplicate entries for the same name. Hashes are normalized to lowercase
 before comparison. `verify_sha256_file` compares digests in constant time and
-deletes the file on mismatch (`DBL-8006`).
+deletes the file on mismatch (`LTH-8006`).
 
 ## Install kind
 
@@ -119,17 +119,17 @@ Rules:
   `*/target/release/` match anywhere in the path. Linux executables must also
   be writable by the current user (probed with `nix::unistd::access(.., W_OK)`,
   which creates nothing in the install directory) and look like a portable
-  `dblocal` binary; otherwise `Unknown`.
+  `localith` binary; otherwise `Unknown`.
 - Windows MSI is detected for `\Program Files`, `\Program Files (x86)`, and
-  `\AppData\Local\DBLocal` (per-user MSI install location from
-  `packaging/msi/dblocal.wxs`). A zip unpacked there is classified MSI/refused,
+  `\AppData\Local\Localith` (per-user MSI install location from
+  `packaging/msi/localith.wxs`). A zip unpacked there is classified MSI/refused,
   which is the safe direction.
 - macOS `.app` bundle ancestry is recognised as `MacApp`; other macOS paths are
   `Unknown`.
 - DistPackage and Homebrew are refused with package-manager hints.
 
 Self-update allowed: AppImage, PortableTarball, WindowsZip, MacApp.
-Self-update refused: WindowsMsi, DistPackage, Homebrew, Unknown (`DBL-8008`).
+Self-update refused: WindowsMsi, DistPackage, Homebrew, Unknown (`LTH-8008`).
 
 ## Install plan / apply
 
@@ -160,7 +160,7 @@ the helper.
 5. Atomically `rename(temp, target)` over the live file. No delete-then-rename
    window for restore.
 6. Run smoke check (`--version`, 10s timeout, version token match). On smoke
-   failure, restore backup and return `DBL-8010`.
+   failure, restore backup and return `LTH-8010`.
 
 `restore_backup` renames a temp copy over the target (no delete-first window).
 `cleanup_backup` removes the `.old` backup and is intended for "next successful
@@ -174,17 +174,17 @@ not executed here.
 
 | Code | Meaning |
 |---|---|
-| `DBL-8001` | No newer release / up-to-date sentinel code (reserved). |
-| `DBL-8002` | Malformed release metadata / invalid repo / bad version. |
-| `DBL-8003` | GitHub API rate limited. |
-| `DBL-8004` | Network failure / disallowed URL / bad status. |
-| `DBL-8005` | Checksums metadata missing or invalid. |
-| `DBL-8006` | SHA-256 verification failed; download deleted. |
-| `DBL-8007` | Downgrade refused. |
-| `DBL-8008` | Install kind cannot self-update. |
-| `DBL-8009` | No matching asset for platform. |
-| `DBL-8010` | Apply/smoke-check failure; rollback attempted. |
-| `DBL-8011` | Release source (GitHub repository) missing or not public (HTTP 404, or 403 that is not a rate limit). Distinct from `DBL-8004`: the request reached GitHub. |
+| `LTH-8001` | No newer release / up-to-date sentinel code (reserved). |
+| `LTH-8002` | Malformed release metadata / invalid repo / bad version. |
+| `LTH-8003` | GitHub API rate limited. |
+| `LTH-8004` | Network failure / disallowed URL / bad status. |
+| `LTH-8005` | Checksums metadata missing or invalid. |
+| `LTH-8006` | SHA-256 verification failed; download deleted. |
+| `LTH-8007` | Downgrade refused. |
+| `LTH-8008` | Install kind cannot self-update. |
+| `LTH-8009` | No matching asset for platform. |
+| `LTH-8010` | Apply/smoke-check failure; rollback attempted. |
+| `LTH-8011` | Release source (GitHub repository) missing or not public (HTTP 404, or 403 that is not a rate limit). Distinct from `LTH-8004`: the request reached GitHub. |
 
 ## Security invariants
 
@@ -221,7 +221,7 @@ not executed here.
 
 A relaunch after an in-app update is this app replacing itself. Every restart
 path (`execute_restart`, the MSI helper, the zip helper) passes the new binary
-`--restart` (`dblocal_core::single_instance::RESTART_ARG`); the guard
+`--restart` (`localith_core::single_instance::RESTART_ARG`); the guard
 (`docs/architecture/single-instance.md`) then waits for the exiting parent to
 release the per-data-home lock and becomes the single app. A launch that finds a
 running app whose on-disk binary is newer shows a "restart required" notice and

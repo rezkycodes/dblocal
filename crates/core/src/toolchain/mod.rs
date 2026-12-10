@@ -11,7 +11,7 @@
 //! * [`registry`] — the `active.json` choice, plus the install scan that is the
 //!   source of truth for "installed";
 //! * [`shim`] — the generated launchers in `<data>/bin`;
-//! * [`php_ini`] — the typed PHP settings rendered to a DBLocal-managed `conf.d`;
+//! * [`php_ini`] — the typed PHP settings rendered to a Localith-managed `conf.d`;
 //! * [`path`] — the consent-gated PATH block and the doctor checks.
 //!
 //! Nothing here starts a background thread or timer: every operation is driven by

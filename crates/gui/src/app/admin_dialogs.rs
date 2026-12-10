@@ -7,9 +7,9 @@
 //! fixed. Nothing here holds a secret after the dialog closes: the value lives
 //! in [`SecretDialog`] and is dropped with it.
 
-use dblocal_core::model::InstanceId;
-use dblocal_core::secret::SecretString;
-use dblocal_core::strings;
+use localith_core::model::InstanceId;
+use localith_core::secret::SecretString;
+use localith_core::strings;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
 use gpui_kit::component::input::{Input, InputState};

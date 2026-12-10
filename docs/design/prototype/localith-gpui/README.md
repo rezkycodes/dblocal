@@ -1,10 +1,10 @@
-# DBLocal — UI prototype (GPUI Kit)
+# Localith — UI prototype (GPUI Kit)
 
-A DBLocal design implementation with **[GPUI Kit](https://gpui-kit.com/docs/) 0.10** (Zed's GPUI + `gpui-component`), dark theme based on **#15161d**.
+A Localith design implementation with **[GPUI Kit](https://gpui-kit.com/docs/) 0.10** (Zed's GPUI + `gpui-component`), dark theme based on **#15161d**.
 
 > Status: **UI prototype**. All instance data is in-memory sample data.
 > Start/Stop, runtime downloads and database creation are simulated — there is no
-> real engine process yet. The `dblocal-core` layer from the PRD (catalog, download
+> real engine process yet. The `localith-core` layer from the PRD (catalog, download
 > + SHA-256, EngineAdapter, state.db) follows and will replace `src/model.rs`.
 
 ## What you can try
@@ -56,15 +56,15 @@ cargo run --release
 The first build compiles GPUI and takes a few minutes; later builds are fast.
 
 Ready-to-use binaries for three OSes can be built automatically: push this repo to GitHub and
-the `.github/workflows/build.yml` workflow produces `dblocal-linux-x86_64`,
-`dblocal-macos-arm64` and `dblocal-windows-x86_64.exe` artifacts under the *Actions* tab.
+the `.github/workflows/build.yml` workflow produces `localith-linux-x86_64`,
+`localith-macos-arm64` and `localith-windows-x86_64.exe` artifacts under the *Actions* tab.
 
 ## Structure
 
 ```
-dblocal-gpui/
+localith-gpui/
 ├─ Cargo.toml                # gpui-kit = "=0.10.0" (pinned, pre-1.0)
-├─ themes/dblocal.json       # "DBLocal Dark" theme (#15161d) for the gpui-kit components
+├─ themes/localith.json       # "Localith Dark" theme (#15161d) for the gpui-kit components
 ├─ src/
 │  ├─ main.rs                # bootstrap: application(), init, theme, keybindings, window
 │  ├─ assets.rs              # bundled icons + extra Lucide icons (icon_assets!)
@@ -81,7 +81,7 @@ dblocal-gpui/
 
 ## Changing the theme colours
 
-Every component colour lives in `themes/dblocal.json` (keys follow the gpui-kit theme
+Every component colour lives in `themes/localith.json` (keys follow the gpui-kit theme
 schema). Colours for our own elements live in `src/theme.rs` → `tokens`.
 Keep the text contrast ratio at 4.5:1 or better (F-PLH-02).
 
@@ -89,7 +89,7 @@ Keep the text contrast ratio at 4.5:1 or better (F-PLH-02).
 
 - Tray/menubar and the Quit dialog (F-TRY) — GPUI has no tray API yet; this is spike F-SPK-04.
 - The `Ctrl+K` command palette, the light theme, deleting an instance, Settings › Storage.
-- Real engine integration (`dblocal-core`).
+- Real engine integration (`localith-core`).
 
 ## License
 

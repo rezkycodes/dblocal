@@ -5,7 +5,7 @@
 //! * [`render_path_consent`] — explicit consent before modifying shell startup
 //!   files or the Windows user `Path`, showing the exact lines and target files.
 
-use dblocal_core::strings;
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::label::Label;

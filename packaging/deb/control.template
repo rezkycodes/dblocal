@@ -1,14 +1,14 @@
-Package: dblocal
+Package: localith
 Version: __VERSION__
 Section: devel
 Priority: optional
 Architecture: __ARCH__
 Depends: __DEPENDS__
 Recommends: __RECOMMENDS__
-Maintainer: DBLocal Contributors <noreply@commandcode.ai>
-Homepage: https://github.com/rezkycodes/dblocal
+Maintainer: Localith Contributors <noreply@commandcode.ai>
+Homepage: https://github.com/rezkycodes/localith
 Description: Local database server manager
- DBLocal installs and runs local PostgreSQL, MySQL, MariaDB, and Valkey
+ Localith installs and runs local PostgreSQL, MySQL, MariaDB, and Valkey
  servers side by side with no containers and no sudo. It also runs Redis and
- RustFS object storage. It keeps engine data under ~/.dblocal and never
+ RustFS object storage. It keeps engine data under ~/.localith and never
  exposes database ports beyond localhost.

@@ -77,7 +77,7 @@ async fn run_refresh(inner: &Arc<Inner>, force: bool) -> super::helpers::OpResul
 /// download path can be exercised for an engine the test supplies itself.
 ///
 /// This runs before any store write or spawn, so a user on an unsupported
-/// platform gets one typed `DBL-6001` and nothing is downloaded or started.
+/// platform gets one typed `LTH-6001` and nothing is downloaded or started.
 pub(crate) fn ensure_engine_supported(inner: &Inner, engine: EngineKey) -> Result<()> {
     if inner
         .runtime_sources
@@ -166,7 +166,7 @@ pub(crate) fn source_for(inner: &Inner, spec: &InstanceSpec) -> Result<RuntimeSo
 /// second RustFS create re-download and then collide with the existing
 /// directory. It requires the same files extraction verified, so an incomplete
 /// tree is not treated as installed — and because extraction refuses to write
-/// over an existing final directory (`DBL-1003`), the installer then refuses to
+/// over an existing final directory (`LTH-1003`), the installer then refuses to
 /// overwrite it rather than silently repairing it. The app never produces such a
 /// tree: extraction verifies the expected binaries in a staging directory and
 /// only then renames it into place.

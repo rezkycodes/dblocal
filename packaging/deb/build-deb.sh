@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Build a .deb package from a prebuilt DBLocal release binary (F-PKG-04).
+# Build a .deb package from a prebuilt Localith release binary (F-PKG-04).
 #
 # Usage:
 #   packaging/deb/build-deb.sh [--version <ver>] [--arch <dpkg-arch>] [--output <dir>]
 #
 # Inputs (env or flags):
-#   DBLOCAL_BIN   Path to prebuilt release binary
-#                 (default: $HOME/.cache/dblocal-target-gui/release/dblocal)
+#   LOCALITH_BIN   Path to prebuilt release binary
+#                 (default: $HOME/.cache/localith-target-gui/release/localith)
 #
-# The script does NOT compile DBLocal. It packages a prebuilt binary.
+# The script does NOT compile Localith. It packages a prebuilt binary.
 # It does NOT install the resulting package on this machine.
 set -euo pipefail
 
@@ -50,11 +50,11 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-DBLOCAL_BIN="${DBLOCAL_BIN:-$HOME/.cache/dblocal-target-gui/release/dblocal}"
+LOCALITH_BIN="${LOCALITH_BIN:-$HOME/.cache/localith-target-gui/release/localith}"
 
 # F2: explicit --version is validated; untagged default becomes 0.0.0~git<hash>.
 # F1: prerelease '-' maps to '~' in the package version only (tag/name unchanged).
-dblocal_version_default_or_validate "$VERSION_INPUT" "$repo_root" VERSION_RAW VERSION_PKG VERSION_SNAPSHOT
+localith_version_default_or_validate "$VERSION_INPUT" "$repo_root" VERSION_RAW VERSION_PKG VERSION_SNAPSHOT
 if [ "$VERSION_SNAPSHOT" = "1" ]; then
   echo "info: snapshot build; package version $VERSION_PKG (raw: $VERSION_RAW)" >&2
 fi
@@ -71,13 +71,13 @@ if [ -z "$ARCH" ]; then
   fi
 fi
 
-if [ ! -f "$DBLOCAL_BIN" ]; then
-  echo "error: prebuilt binary not found: $DBLOCAL_BIN" >&2
-  echo "Set DBLOCAL_BIN to a prebuilt release binary. This script does not compile DBLocal." >&2
+if [ ! -f "$LOCALITH_BIN" ]; then
+  echo "error: prebuilt binary not found: $LOCALITH_BIN" >&2
+  echo "Set LOCALITH_BIN to a prebuilt release binary. This script does not compile Localith." >&2
   exit 1
 fi
-if [ ! -x "$DBLOCAL_BIN" ]; then
-  echo "error: DBLOCAL_BIN is not executable: $DBLOCAL_BIN" >&2
+if [ ! -x "$LOCALITH_BIN" ]; then
+  echo "error: LOCALITH_BIN is not executable: $LOCALITH_BIN" >&2
   exit 1
 fi
 
@@ -111,8 +111,8 @@ case "$ARCH" in
     ;;
 esac
 
-GLIBC_FLOOR="$(dblocal_glibc_floor "$DBLOCAL_BIN")"
-echo "info: computed libc floor from $DBLOCAL_BIN: GLIBC_${GLIBC_FLOOR} -> Depends libc6 (>= ${GLIBC_FLOOR})" >&2
+GLIBC_FLOOR="$(localith_glibc_floor "$LOCALITH_BIN")"
+echo "info: computed libc floor from $LOCALITH_BIN: GLIBC_${GLIBC_FLOOR} -> Depends libc6 (>= ${GLIBC_FLOOR})" >&2
 
 derive_deb_depends() {
   local bin="$1" glibc_floor="$2"
@@ -172,7 +172,7 @@ derive_deb_depends() {
   printf '%s' "${joined%, }"
 }
 
-DEPENDS="$(derive_deb_depends "$DBLOCAL_BIN" "$GLIBC_FLOOR")"
+DEPENDS="$(derive_deb_depends "$LOCALITH_BIN" "$GLIBC_FLOOR")"
 RECOMMENDS="libvulkan1, libwayland-client0, libegl1"
 
 workdir="$(mktemp -d)"
@@ -185,15 +185,15 @@ install -d -m 0755 \
   "$pkgroot/usr/bin" \
   "$pkgroot/usr/share/applications" \
   "$pkgroot/usr/share/icons/hicolor/scalable/apps" \
-  "$pkgroot/usr/share/doc/dblocal"
+  "$pkgroot/usr/share/doc/localith"
 
-install -m 0755 "$DBLOCAL_BIN" "$pkgroot/usr/bin/dblocal"
-install -m 0644 "$repo_root/packaging/linux/dev.dblocal.DBLocal.desktop" "$pkgroot/usr/share/applications/dev.dblocal.DBLocal.desktop"
-install -m 0644 "$repo_root/packaging/linux/dblocal.svg" "$pkgroot/usr/share/icons/hicolor/scalable/apps/dblocal.svg"
+install -m 0755 "$LOCALITH_BIN" "$pkgroot/usr/bin/localith"
+install -m 0644 "$repo_root/packaging/linux/dev.localith.Localith.desktop" "$pkgroot/usr/share/applications/dev.localith.Localith.desktop"
+install -m 0644 "$repo_root/packaging/linux/localith.svg" "$pkgroot/usr/share/icons/hicolor/scalable/apps/localith.svg"
 for icon_size in 16 24 32 48 64 128 256 512; do
   install -d -m 0755 "$pkgroot/usr/share/icons/hicolor/${icon_size}x${icon_size}/apps"
-  install -m 0644 "$repo_root/packaging/icons/png/dblocal-${icon_size}.png" \
-    "$pkgroot/usr/share/icons/hicolor/${icon_size}x${icon_size}/apps/dblocal.png"
+  install -m 0644 "$repo_root/packaging/icons/png/localith-${icon_size}.png" \
+    "$pkgroot/usr/share/icons/hicolor/${icon_size}x${icon_size}/apps/localith.png"
 done
 
 sed \
@@ -212,48 +212,48 @@ install -m 0755 "$script_dir/postrm" "$pkgroot/DEBIAN/postrm"
 # Debian copyright file: includes GPL-3.0-only notice and points at the full
 # license text shipped in the same package (COPYING). Third-party notices are
 # referenced; the full third-party notice file is shipped when present.
-cat > "$pkgroot/usr/share/doc/dblocal/copyright" <<EOF
+cat > "$pkgroot/usr/share/doc/localith/copyright" <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: DBLocal
-Upstream-Contact: DBLocal Contributors <noreply@commandcode.ai>
-Source: https://github.com/rezkycodes/dblocal
+Upstream-Name: Localith
+Upstream-Contact: Localith Contributors <noreply@commandcode.ai>
+Source: https://github.com/rezkycodes/localith
 
 Files: *
-Copyright: 2026 DBLocal Contributors
+Copyright: 2026 Localith Contributors
 License: GPL-3.0-only
 
 License: GPL-3.0-only
- DBLocal is free software: you can redistribute it and/or modify it under the
+ Localith is free software: you can redistribute it and/or modify it under the
  terms of the GNU General Public License version 3 as published by the Free
  Software Foundation.
  .
- DBLocal is distributed in the hope that it will be useful, but WITHOUT ANY
+ Localith is distributed in the hope that it will be useful, but WITHOUT ANY
  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
  A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  .
  On Debian systems, the complete text of the GNU General Public License version
  3 can be found in /usr/share/common-licenses/GPL-3. A copy of the GPL-3.0-only
- license text is also included in /usr/share/doc/dblocal/COPYING.gz.
+ license text is also included in /usr/share/doc/localith/COPYING.gz.
 EOF
 
-gzip -9 -n -c "$repo_root/COPYING" > "$pkgroot/usr/share/doc/dblocal/COPYING.gz"
+gzip -9 -n -c "$repo_root/COPYING" > "$pkgroot/usr/share/doc/localith/COPYING.gz"
 
 if [ -f "$repo_root/docs/release/LICENSE-RING-AWSLC-NOTES.md" ]; then
   gzip -9 -n -c "$repo_root/docs/release/LICENSE-RING-AWSLC-NOTES.md" \
-    > "$pkgroot/usr/share/doc/dblocal/LICENSE-RING-AWSLC-NOTES.md.gz"
+    > "$pkgroot/usr/share/doc/localith/LICENSE-RING-AWSLC-NOTES.md.gz"
 fi
 
-cat > "$pkgroot/usr/share/doc/dblocal/changelog.Debian" <<EOF
-dblocal ($VERSION_PKG) unstable; urgency=medium
+cat > "$pkgroot/usr/share/doc/localith/changelog.Debian" <<EOF
+localith ($VERSION_PKG) unstable; urgency=medium
 
   * Automated package build.
 
- -- DBLocal Contributors <noreply@commandcode.ai>  $(date -R)
+ -- Localith Contributors <noreply@commandcode.ai>  $(date -R)
 EOF
-gzip -9 -n -f "$pkgroot/usr/share/doc/dblocal/changelog.Debian"
+gzip -9 -n -f "$pkgroot/usr/share/doc/localith/changelog.Debian"
 
 mkdir -p "$OUTPUT"
-out_file="$OUTPUT/dblocal_${VERSION_PKG}_${ARCH}.deb"
+out_file="$OUTPUT/localith_${VERSION_PKG}_${ARCH}.deb"
 dpkg-deb --build --root-owner-group "$pkgroot" "$out_file" >/dev/null
 
 echo "wrote $out_file"

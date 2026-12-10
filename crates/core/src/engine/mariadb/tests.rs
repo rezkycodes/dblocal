@@ -14,7 +14,7 @@ fn init_ctx(auth: AuthMode, password: Option<&str>) -> InitContext {
     InitContext {
         instance_name: "mdb-test".into(),
         runtime_dir: PathBuf::from("/opt/mariadb"),
-        data_dir: PathBuf::from("/tmp/dblocal/instances/mdb/data"),
+        data_dir: PathBuf::from("/tmp/localith/instances/mdb/data"),
         port: Port::new(3307).expect("port"),
         superuser: "root".into(),
         auth,
@@ -26,9 +26,9 @@ fn run_ctx(auth: AuthMode, password: Option<&str>) -> RunContext {
     RunContext {
         instance_name: "mdb-test".into(),
         runtime_dir: PathBuf::from("/opt/mariadb"),
-        data_dir: PathBuf::from("/tmp/dblocal/instances/mdb/data"),
-        logs_dir: PathBuf::from("/tmp/dblocal/instances/mdb/logs"),
-        run_dir: PathBuf::from("/tmp/dblocal/instances/mdb/run"),
+        data_dir: PathBuf::from("/tmp/localith/instances/mdb/data"),
+        logs_dir: PathBuf::from("/tmp/localith/instances/mdb/logs"),
+        run_dir: PathBuf::from("/tmp/localith/instances/mdb/run"),
         port: Port::new(3307).expect("port"),
         extra_port: None,
         superuser: "root".into(),
@@ -46,13 +46,13 @@ fn config_renders_required_settings_and_no_password() {
     let text = conf.expose();
     assert!(text.contains("[mysqld]"));
     assert!(text.contains("basedir=/opt/mariadb"));
-    assert!(text.contains("datadir=/tmp/dblocal/instances/mdb/data"));
+    assert!(text.contains("datadir=/tmp/localith/instances/mdb/data"));
     assert!(text.contains("bind-address=127.0.0.1"));
     assert!(text.contains("port=3307"));
     assert!(text.contains("socket="));
     assert!(text.contains("pid-file="));
     assert!(text.contains("log-error="));
-    assert!(text.contains("tmpdir=/tmp/dblocal/instances/mdb/run/tmp"));
+    assert!(text.contains("tmpdir=/tmp/localith/instances/mdb/run/tmp"));
     assert!(text.contains("skip-name-resolve"));
     assert!(!text.contains("0.0.0.0"));
     assert!(!text.contains("s3cret"));
@@ -61,22 +61,22 @@ fn config_renders_required_settings_and_no_password() {
 
 #[test]
 fn config_paths_are_derived_from_instance_layout() {
-    let data = Path::new("/home/u/.dblocal/instances/app/data");
+    let data = Path::new("/home/u/.localith/instances/app/data");
     assert_eq!(
         socket_path(data, 3307),
-        PathBuf::from("/home/u/.dblocal/instances/app/run/mariadb-3307.sock")
+        PathBuf::from("/home/u/.localith/instances/app/run/mariadb-3307.sock")
     );
     assert_eq!(
         pidfile_path(data),
-        PathBuf::from("/home/u/.dblocal/instances/app/data/mariadbd.pid")
+        PathBuf::from("/home/u/.localith/instances/app/data/mariadbd.pid")
     );
     assert_eq!(
         log_error_path(data),
-        PathBuf::from("/home/u/.dblocal/instances/app/logs/mariadb.log")
+        PathBuf::from("/home/u/.localith/instances/app/logs/mariadb.log")
     );
     assert_eq!(
         config_path(data),
-        PathBuf::from("/home/u/.dblocal/instances/app/data/my.cnf")
+        PathBuf::from("/home/u/.localith/instances/app/data/my.cnf")
     );
 }
 
@@ -271,7 +271,7 @@ fn diagnose_binary_missing() {
     // itself is the stable diagnosis marker).
     assert_eq!(
         diagnose_failure_text(
-            "/home/rezkycodes/.cache/dblocal-e2e-tmp/.tmphJmyQV/mariadb-11.4.14-linux-systemd-x86_64/bin/mariadbd: /home/rezkycodes/.cache/dblocal-e2e-tmp/.tmphJmyQV/libshim/libcrypt.so.1: version `GLIBC_2.2.5' not found (required by /home/rezkycodes/.cache/dblocal-e2e-tmp/.tmphJmyQV/mariadb-11.4.14-linux-systemd-x86_64/bin/mariadbd)"
+            "/home/rezkycodes/.cache/localith-e2e-tmp/.tmphJmyQV/mariadb-11.4.14-linux-systemd-x86_64/bin/mariadbd: /home/rezkycodes/.cache/localith-e2e-tmp/.tmphJmyQV/libshim/libcrypt.so.1: version `GLIBC_2.2.5' not found (required by /home/rezkycodes/.cache/localith-e2e-tmp/.tmphJmyQV/mariadb-11.4.14-linux-systemd-x86_64/bin/mariadbd)"
         ),
         StartFailure::BinaryMissing
     );
@@ -456,7 +456,7 @@ fn bootstrap_command_skips_networking() {
     // The bootstrap server runs before the password exists; binding the
     // instance TCP port would make initialize depend on that port being free.
     let ctx = init_ctx(AuthMode::Password, Some("pw"));
-    let init_file = PathBuf::from("/tmp/dblocal/instances/mdb/run/.mariadb-init.sql");
+    let init_file = PathBuf::from("/tmp/localith/instances/mdb/run/.mariadb-init.sql");
     let args: Vec<String> = build_bootstrap_command(&ctx, &init_file)
         .get_args()
         .map(|a| a.to_string_lossy().into_owned())
@@ -585,8 +585,8 @@ fn path_arg_matches_via_canonicalize() {
 
 #[test]
 fn same_executable_rejects_different_name() {
-    let expected = PathBuf::from("/no/such/dblocal/bin/mariadbd");
-    let other = PathBuf::from("/no/such/dblocal/bin/mysqld");
+    let expected = PathBuf::from("/no/such/localith/bin/mariadbd");
+    let other = PathBuf::from("/no/such/localith/bin/mysqld");
     assert!(!same_executable(&other, &expected));
 }
 

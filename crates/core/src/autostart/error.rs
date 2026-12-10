@@ -1,4 +1,4 @@
-//! Module-local errors for autostart (DBL-8500-8599).
+//! Module-local errors for autostart (LTH-8500-8599).
 //!
 //! `docs/architecture/error-codes.md` reserves 8500-8599 for "packaging and
 //! autostart helpers"; this module therefore owns its own enum instead of
@@ -14,17 +14,17 @@ use super::messages;
 pub const CODE_RANGE: std::ops::RangeInclusive<u16> = 8500..=8599;
 
 /// No usable login mechanism on this platform.
-pub const CODE_UNSUPPORTED: &str = "DBL-8500";
+pub const CODE_UNSUPPORTED: &str = "LTH-8500";
 /// Writing or removing a login-item file failed.
-pub const CODE_WRITE_FAILED: &str = "DBL-8501";
+pub const CODE_WRITE_FAILED: &str = "LTH-8501";
 /// A helper command (`systemctl --user`, `launchctl`, `reg`) failed.
-pub const CODE_COMMAND_FAILED: &str = "DBL-8502";
+pub const CODE_COMMAND_FAILED: &str = "LTH-8502";
 /// The executable path cannot be used as a login command.
-pub const CODE_INVALID_EXE: &str = "DBL-8503";
+pub const CODE_INVALID_EXE: &str = "LTH-8503";
 /// The login-item state could not be read.
-pub const CODE_STATUS_FAILED: &str = "DBL-8504";
+pub const CODE_STATUS_FAILED: &str = "LTH-8504";
 /// Starting the flagged instances could not be scheduled.
-pub const CODE_PLAN_FAILED: &str = "DBL-8505";
+pub const CODE_PLAN_FAILED: &str = "LTH-8505";
 
 /// Errors produced by the autostart backends and the instance plan.
 #[derive(Clone, PartialEq, Eq)]
@@ -144,7 +144,7 @@ mod tests {
         vec![
             AutostartError::Unsupported { reason: "no bus" },
             AutostartError::WriteFailed {
-                path: "~/.config/systemd/user/dblocal.service".to_owned(),
+                path: "~/.config/systemd/user/localith.service".to_owned(),
             },
             AutostartError::CommandFailed {
                 program: "systemctl",
@@ -168,7 +168,7 @@ mod tests {
         for err in all_variants() {
             let code = err.code();
             let number: u16 = code
-                .strip_prefix("DBL-")
+                .strip_prefix("LTH-")
                 .expect("prefix")
                 .parse()
                 .expect("digits");

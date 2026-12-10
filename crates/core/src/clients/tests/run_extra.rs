@@ -35,7 +35,7 @@ fn launcher_scripts(dir: &std::path::Path) -> Vec<PathBuf> {
         .filter(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with("dblocal-open-"))
+                .is_some_and(|n| n.starts_with("localith-open-"))
         })
         .collect()
 }
@@ -59,7 +59,7 @@ fn system_spawner_runs_with_temp_file_and_env() {
     )
     .unwrap();
     let temp = TempFile::new(
-        "dblocal-open-test-run-extra.sh".to_owned(),
+        "localith-open-test-run-extra.sh".to_owned(),
         SecretString::from("#!/bin/sh\nexit 0\n"),
         0o600,
     );
@@ -82,7 +82,7 @@ fn spawn_of_missing_program_removes_the_script_and_is_typed() {
     let dir = tempfile::tempdir().unwrap();
     let launcher_dir = secure_dir(&dir.path().join("launcher"));
     let temp = TempFile::new(
-        "dblocal-open-spawn-fail.sh".to_owned(),
+        "localith-open-spawn-fail.sh".to_owned(),
         SecretString::from("#!/bin/sh\nexit 0\n"),
         0o600,
     );
@@ -113,7 +113,7 @@ fn default_launcher_dir_is_used_and_cleans_up() {
     let out = tempfile::tempdir().unwrap();
     let target = out.path().join("ran.txt");
     let temp = TempFile::new(
-        "dblocal-open-default-dir-test.sh".to_owned(),
+        "localith-open-default-dir-test.sh".to_owned(),
         SecretString::from(format!(
             "#!/bin/sh\nexit 0 >/dev/null; : > {}\n",
             target.display()
@@ -145,7 +145,7 @@ fn script_placeholder_is_substituted_from_the_injected_dir() {
     .unwrap();
     let out = dir.path().join("ran.txt");
     let temp = TempFile::new(
-        "dblocal-open-sub.sh".to_owned(),
+        "localith-open-sub.sh".to_owned(),
         SecretString::from(format!("#!/bin/sh\necho yes > {}\n", out.display())),
         0o600,
     );

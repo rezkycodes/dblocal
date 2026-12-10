@@ -15,7 +15,7 @@ impl PackageOwnership for FixedOwnership {
 #[test]
 fn unknown_is_not_self_updatable() {
     let kind = InstallKind::Unknown {
-        exe_path: PathBuf::from("/tmp/dblocal"),
+        exe_path: PathBuf::from("/tmp/localith"),
         reason: "test".to_owned(),
     };
     assert!(!kind.can_self_update());
@@ -25,7 +25,7 @@ fn unknown_is_not_self_updatable() {
 #[test]
 fn dist_package_is_not_self_updatable() {
     let kind = InstallKind::DistPackage {
-        exe_path: PathBuf::from("/usr/bin/dblocal"),
+        exe_path: PathBuf::from("/usr/bin/localith"),
         hint: PackageManagerHint::Dpkg,
     };
     assert!(!kind.can_self_update());
@@ -41,7 +41,7 @@ fn dist_package_is_not_self_updatable() {
 #[test]
 fn homebrew_is_not_self_updatable() {
     let kind = InstallKind::Homebrew {
-        exe_path: PathBuf::from("/opt/homebrew/bin/dblocal"),
+        exe_path: PathBuf::from("/opt/homebrew/bin/localith"),
     };
     assert!(!kind.can_self_update());
     assert_eq!(
@@ -53,7 +53,7 @@ fn homebrew_is_not_self_updatable() {
 #[test]
 fn appimage_is_self_updatable() {
     let kind = InstallKind::AppImage {
-        appimage_path: PathBuf::from("/home/u/DBLocal.AppImage"),
+        appimage_path: PathBuf::from("/home/u/Localith.AppImage"),
     };
     assert!(kind.can_self_update());
 }
@@ -61,7 +61,7 @@ fn appimage_is_self_updatable() {
 #[test]
 fn portable_tarball_is_self_updatable() {
     let kind = InstallKind::PortableTarball {
-        exe_path: PathBuf::from("/home/u/bin/dblocal"),
+        exe_path: PathBuf::from("/home/u/bin/localith"),
     };
     assert!(kind.can_self_update());
 }
@@ -69,7 +69,7 @@ fn portable_tarball_is_self_updatable() {
 #[test]
 fn detect_uses_package_ownership_trait() {
     let kind = detect_install_kind_with(
-        PathBuf::from("/usr/bin/dblocal"),
+        PathBuf::from("/usr/bin/localith"),
         &FixedOwnership(Some(PackageManagerHint::Rpm)),
     )
     .expect("detect");
@@ -80,7 +80,7 @@ fn detect_uses_package_ownership_trait() {
 #[test]
 fn detect_homebrew_path() {
     let kind = detect_install_kind_with(
-        PathBuf::from("/opt/homebrew/bin/dblocal"),
+        PathBuf::from("/opt/homebrew/bin/localith"),
         &FixedOwnership(None),
     )
     .expect("detect");
@@ -89,7 +89,7 @@ fn detect_homebrew_path() {
 
 #[test]
 fn windows_msi_path_detected() {
-    let kind = detect_from_path(Path::new("C:\\Program Files\\DBLocal\\dblocal.exe"));
+    let kind = detect_from_path(Path::new("C:\\Program Files\\Localith\\localith.exe"));
     if cfg!(windows) {
         assert!(matches!(kind, InstallKind::WindowsMsi { .. }));
     } else {
@@ -100,10 +100,10 @@ fn windows_msi_path_detected() {
 
 #[test]
 fn mac_app_bundle_path_detected() {
-    let path = Path::new("/Applications/DBLocal.app/Contents/MacOS/dblocal");
+    let path = Path::new("/Applications/Localith.app/Contents/MacOS/localith");
     assert_eq!(
         mac_app_bundle_path(path),
-        Some(PathBuf::from("/Applications/DBLocal.app"))
+        Some(PathBuf::from("/Applications/Localith.app"))
     );
 }
 
@@ -127,7 +127,7 @@ fn detect_from_path_linux_is_portable() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    let exe = dir.path().join("dblocal");
+    let exe = dir.path().join("localith");
     std::fs::write(&exe, b"x").unwrap();
     let kind = detect_from_path(&exe);
     assert!(matches!(kind, InstallKind::PortableTarball { .. }));
@@ -136,7 +136,7 @@ fn detect_from_path_linux_is_portable() {
 #[test]
 fn detect_install_kind_with_ownership_fallback() {
     let kind =
-        detect_install_kind_with(PathBuf::from("/opt/custom/dblocal"), &FixedOwnership(None))
+        detect_install_kind_with(PathBuf::from("/opt/custom/localith"), &FixedOwnership(None))
             .unwrap();
     if cfg!(target_os = "linux") {
         assert!(matches!(kind, InstallKind::Unknown { .. }));
@@ -195,12 +195,12 @@ fn install_kind_path_accessors() {
 #[test]
 fn detect_from_path_windows_branch_via_direct_call() {
     // On non-Windows hosts, detect_windows still returns a deterministic kind.
-    let kind = detect_windows(Path::new("C:\\Users\\me\\Downloads\\dblocal.exe"));
+    let kind = detect_windows(Path::new("C:\\Users\\me\\Downloads\\localith.exe"));
     assert!(matches!(kind, InstallKind::WindowsZip { .. }));
-    let kind = detect_windows(Path::new("C:\\Program Files\\DBLocal\\dblocal.exe"));
+    let kind = detect_windows(Path::new("C:\\Program Files\\Localith\\localith.exe"));
     assert!(matches!(kind, InstallKind::WindowsMsi { .. }));
     let kind = detect_windows(Path::new(
-        "C:\\Users\\me\\AppData\\Local\\DBLocal\\dblocal.exe",
+        "C:\\Users\\me\\AppData\\Local\\Localith\\localith.exe",
     ));
     assert!(matches!(kind, InstallKind::WindowsMsi { .. }));
 }
@@ -211,10 +211,10 @@ fn detect_linux_deny_list_paths() {
         return;
     }
     for path in [
-        "/home/u/.cargo/bin/dblocal",
-        "/nix/store/abc-dblocal/bin/dblocal",
-        "/home/u/src/dblocal/target/debug/dblocal",
-        "/snap/dblocal/current/bin/dblocal",
+        "/home/u/.cargo/bin/localith",
+        "/nix/store/abc-localith/bin/localith",
+        "/home/u/src/localith/target/debug/localith",
+        "/snap/localith/current/bin/localith",
     ] {
         assert!(
             linux_deny_reason(Path::new(path)).is_some(),
@@ -228,12 +228,12 @@ fn detect_linux_deny_list_paths() {
 #[test]
 fn each_managed_prefix_is_denied_at_the_start_of_the_path() {
     for (path, prefix) in [
-        ("/usr/local/bin/dblocal", "/usr/"),
-        ("/usr/bin/dblocal", "/usr/"),
-        ("/opt/dblocal/dblocal", "/opt/"),
-        ("/app/dblocal", "/app/"),
-        ("/snap/dblocal/current/bin/dblocal", "/snap/"),
-        ("/nix/store/abc-dblocal/bin/dblocal", "/nix/store/"),
+        ("/usr/local/bin/localith", "/usr/"),
+        ("/usr/bin/localith", "/usr/"),
+        ("/opt/localith/localith", "/opt/"),
+        ("/app/localith", "/app/"),
+        ("/snap/localith/current/bin/localith", "/snap/"),
+        ("/nix/store/abc-localith/bin/localith", "/nix/store/"),
     ] {
         assert_eq!(
             path_rule_deny_reason(Path::new(path)),
@@ -246,10 +246,10 @@ fn each_managed_prefix_is_denied_at_the_start_of_the_path() {
 #[test]
 fn each_build_tooling_suffix_is_denied_anywhere() {
     for (path, suffix) in [
-        ("/home/u/.cargo/bin/dblocal", "/.cargo/bin/"),
-        ("/home/u/src/dblocal/target/debug/dblocal", "/target/debug/"),
+        ("/home/u/.cargo/bin/localith", "/.cargo/bin/"),
+        ("/home/u/src/localith/target/debug/localith", "/target/debug/"),
         (
-            "/home/u/src/dblocal/target/release/dblocal",
+            "/home/u/src/localith/target/release/localith",
             "/target/release/",
         ),
     ] {
@@ -263,7 +263,7 @@ fn each_build_tooling_suffix_is_denied_anywhere() {
 
 #[test]
 fn user_owned_prefixes_are_not_treated_as_managed_locations() {
-    for path in ["/home/u/opt/dblocal/dblocal", "/home/u/work/app/dblocal"] {
+    for path in ["/home/u/opt/localith/localith", "/home/u/work/app/localith"] {
         assert_eq!(
             path_rule_deny_reason(Path::new(path)),
             None,
@@ -279,7 +279,7 @@ fn user_owned_prefix_trees_stay_portable_and_self_updatable() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    for relative in ["opt/dblocal/dblocal", "work/app/dblocal"] {
+    for relative in ["opt/localith/localith", "work/app/localith"] {
         let exe = dir.path().join(relative);
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         std::fs::write(&exe, b"x").unwrap();
@@ -309,7 +309,7 @@ fn unwritable_directory_is_denied() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    let exe = dir.path().join("dblocal");
+    let exe = dir.path().join("localith");
     std::fs::write(&exe, b"x").unwrap();
     let original = std::fs::metadata(dir.path()).unwrap().permissions();
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
@@ -324,7 +324,7 @@ fn unwritable_directory_is_denied() {
 
 #[test]
 fn managed_prefix_reaches_the_unknown_refusal_message() {
-    let kind = detect_from_path(Path::new("/usr/local/bin/dblocal"));
+    let kind = detect_from_path(Path::new("/usr/local/bin/localith"));
     if cfg!(target_os = "linux") {
         match kind {
             InstallKind::Unknown { reason, .. } => {
@@ -342,7 +342,7 @@ fn detection_does_not_write_into_the_install_directory() {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    let exe = dir.path().join("dblocal");
+    let exe = dir.path().join("localith");
     std::fs::write(&exe, b"x").unwrap();
     let listing = |p: &Path| {
         let mut names: Vec<String> = std::fs::read_dir(p)
@@ -360,13 +360,13 @@ fn detection_does_not_write_into_the_install_directory() {
 
 #[test]
 fn detect_macos_unknown_when_not_in_bundle() {
-    let kind = detect_macos(Path::new("/usr/local/bin/dblocal"));
+    let kind = detect_macos(Path::new("/usr/local/bin/localith"));
     assert!(matches!(kind, InstallKind::Unknown { .. }));
 }
 
 #[test]
 fn detect_package_manager_on_linux_path_does_not_panic() {
-    let _ = detect_package_manager(Path::new("/definitely/not/owned/dblocal"));
+    let _ = detect_package_manager(Path::new("/definitely/not/owned/localith"));
 }
 
 #[test]
@@ -382,9 +382,9 @@ fn detect_from_env_with_appimage() {
     let dir = tempfile::tempdir().unwrap();
     let appdir = dir.path().join("appdir");
     std::fs::create_dir_all(appdir.join("usr/bin")).unwrap();
-    let exe = appdir.join("usr/bin/dblocal");
+    let exe = appdir.join("usr/bin/localith");
     std::fs::write(&exe, b"x").unwrap();
-    let appimage = dir.path().join("DBLocal.AppImage");
+    let appimage = dir.path().join("Localith.AppImage");
     std::fs::write(&appimage, b"app").unwrap();
     let kind = detect_from_env_with(&exe, |k| match k {
         "APPIMAGE" => Some(appimage.to_string_lossy().to_string()),
@@ -399,7 +399,7 @@ fn detect_from_env_rejects_foreign_appimage() {
     let dir = tempfile::tempdir().unwrap();
     let foreign = dir.path().join("Other.AppImage");
     std::fs::write(&foreign, b"other").unwrap();
-    let kind = detect_from_env_with(Path::new("/usr/local/bin/dblocal"), |k| match k {
+    let kind = detect_from_env_with(Path::new("/usr/local/bin/localith"), |k| match k {
         "APPIMAGE" => Some(foreign.to_string_lossy().to_string()),
         _ => None,
     });
@@ -408,26 +408,26 @@ fn detect_from_env_rejects_foreign_appimage() {
 
 #[test]
 fn detect_from_env_with_homebrew() {
-    let kind = detect_from_env_with(Path::new("/opt/homebrew/bin/dblocal"), |_| None);
+    let kind = detect_from_env_with(Path::new("/opt/homebrew/bin/localith"), |_| None);
     assert!(matches!(kind, Some(InstallKind::Homebrew { .. })));
 }
 
 #[test]
 fn detect_from_env_with_none() {
-    let kind = detect_from_env_with(Path::new("/tmp/dblocal"), |_| None);
+    let kind = detect_from_env_with(Path::new("/tmp/localith"), |_| None);
     assert!(kind.is_none());
 }
 
 #[test]
 fn is_per_user_windows_msi_handles_mixed_separators() {
     assert!(is_per_user_windows_msi(Path::new(
-        r"C:\Users\runneradmin\AppData\Local\Temp\.tmp123\AppData/Local/DBLocal\dblocal.exe"
+        r"C:\Users\runneradmin\AppData\Local\Temp\.tmp123\AppData/Local/Localith\localith.exe"
     )));
     assert!(is_per_user_windows_msi(Path::new(
-        r"C:\Users\alice\AppData\Local\DBLocal\dblocal.exe"
+        r"C:\Users\alice\AppData\Local\Localith\localith.exe"
     )));
     assert!(!is_per_user_windows_msi(Path::new(
-        r"C:\Program Files\DBLocal\dblocal.exe"
+        r"C:\Program Files\Localith\localith.exe"
     )));
 }
 
@@ -436,24 +436,24 @@ fn is_per_user_windows_msi_handles_mixed_separators() {
 #[cfg(unix)]
 #[test]
 fn real_exe_path_strips_the_deleted_suffix() {
-    let path = Path::new("/home/me/.local/bin/dblocal");
-    let deleted = PathBuf::from("/home/me/.local/bin/dblocal (deleted)");
+    let path = Path::new("/home/me/.local/bin/localith");
+    let deleted = PathBuf::from("/home/me/.local/bin/localith (deleted)");
     assert_eq!(real_exe_path(&deleted), path);
     // A path without the marker is returned unchanged.
     assert_eq!(real_exe_path(path), path);
     // A path that merely contains "(deleted)" but does not end with it is kept.
-    let middle = PathBuf::from("/x/(deleted)/dblocal");
+    let middle = PathBuf::from("/x/(deleted)/localith");
     assert_eq!(real_exe_path(&middle), middle);
 }
 
 /// Detection from the stripped path recognises the real portable install, and a
 /// literal `... (deleted)` path would not be a portable install (its file name
-/// does not end in `dblocal`).
+/// does not end in `localith`).
 #[cfg(unix)]
 #[test]
 fn a_deleted_marker_path_is_detected_only_after_stripping() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let exe = dir.path().join("dblocal");
+    let exe = dir.path().join("localith");
     std::fs::write(&exe, b"x").expect("file");
     let real = real_exe_path(&PathBuf::from(format!("{} (deleted)", exe.display())));
     assert_eq!(real, exe);

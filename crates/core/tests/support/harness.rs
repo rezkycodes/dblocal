@@ -12,16 +12,16 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use dblocal_core::error::Result;
-use dblocal_core::model::{
+use localith_core::error::Result;
+use localith_core::model::{
     CredentialBackend, CredentialRef, DeleteMode, EngineKey, Instance, InstanceId, InstanceSpec,
     InstanceStatus, Port,
 };
-use dblocal_core::paths::DblPaths;
-use dblocal_core::secret::SecretString;
-use dblocal_core::secrets::{BackendKind, FileBackend, SecretBackend};
-use dblocal_core::service::{DblService, InstanceView, LocalService, ServiceOptions, UriFormat};
-use dblocal_core::store::Store;
+use localith_core::paths::DblPaths;
+use localith_core::secret::SecretString;
+use localith_core::secrets::{BackendKind, FileBackend, SecretBackend};
+use localith_core::service::{DblService, InstanceView, LocalService, ServiceOptions, UriFormat};
+use localith_core::store::Store;
 
 use super::env::TempHome;
 use super::events::{Events, OpRun};
@@ -40,7 +40,7 @@ impl FileOnlySecrets {
     }
 }
 
-impl dblocal_core::service::SecretAccess for FileOnlySecrets {
+impl localith_core::service::SecretAccess for FileOnlySecrets {
     fn set(&self, reference: &CredentialRef, secret: &SecretString) -> Result<BackendKind> {
         self.file.set(reference, secret)?;
         Ok(CredentialBackend::File)
@@ -53,7 +53,7 @@ impl dblocal_core::service::SecretAccess for FileOnlySecrets {
     fn delete(&self, reference: &CredentialRef) -> Result<()> {
         match self.file.delete(reference) {
             Ok(()) => Ok(()),
-            Err(dblocal_core::DblError::NotFound { .. }) => Ok(()),
+            Err(localith_core::DblError::NotFound { .. }) => Ok(()),
             Err(err) => Err(err),
         }
     }
@@ -268,11 +268,11 @@ pub fn newest_spec(
 ) -> InstanceSpec {
     let version = newest_version(service, engine);
     InstanceSpec::new(
-        dblocal_core::model::InstanceName::new(name).expect("instance name"),
+        localith_core::model::InstanceName::new(name).expect("instance name"),
         engine,
         version,
         Some(Port::new(port).expect("port")),
-        dblocal_core::model::AuthMode::Password,
+        localith_core::model::AuthMode::Password,
     )
     .expect("spec")
 }

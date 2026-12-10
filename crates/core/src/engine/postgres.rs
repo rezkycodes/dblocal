@@ -27,7 +27,7 @@ const UNIX_SOCKET_PATH_LIMIT: usize = 107;
 
 /// How PostgreSQL will expose a unix-domain socket for one instance.
 ///
-/// DBLocal always connects over TCP loopback, so the unix socket is optional. On
+/// Localith always connects over TCP loopback, so the unix socket is optional. On
 /// a deep home path the full `<dir>/.s.PGSQL.<port>` path can exceed the kernel's
 /// 107-byte `sun_path` limit; rather than failing instance creation we disable
 /// it and stay TCP-only (C-09).
@@ -364,7 +364,7 @@ pub fn log_path(ctx: &RunContext) -> PathBuf {
 /// that same file, which is harmless. On Windows `pg_ctl -l` makes `cmd.exe`
 /// open the file again with `>>`, and that open is refused with "The process
 /// cannot access the file because it is being used by another process" while our
-/// handle is open, so the start failed with `DBL-4001`. Windows therefore relies
+/// handle is open, so the start failed with `LTH-4001`. Windows therefore relies
 /// on the inherited handles alone.
 fn pg_ctl_start_args(ctx: &RunContext, windows: bool) -> Vec<std::ffi::OsString> {
     let mut args: Vec<std::ffi::OsString> = vec!["-D".into(), ctx.data_dir.clone().into()];
@@ -461,7 +461,7 @@ fn write_pwfile(data_dir: &Path, password: Option<&SecretString>) -> Result<Path
     fs::create_dir_all(base).map_err(|e| DblError::Engine {
         reason: format!("cannot create password file directory: {e}"),
     })?;
-    let path = base.join(".dblocal-pwfile");
+    let path = base.join(".localith-pwfile");
     let mut opts = OpenOptions::new();
     opts.write(true).create_new(true);
     #[cfg(unix)]
@@ -492,8 +492,8 @@ fn write_pwfile(data_dir: &Path, password: Option<&SecretString>) -> Result<Path
     Ok(path)
 }
 
-const MANAGED_BEGIN: &str = "# DBLocal managed settings";
-const MANAGED_END: &str = "# DBLocal managed settings end";
+const MANAGED_BEGIN: &str = "# Localith managed settings";
+const MANAGED_END: &str = "# Localith managed settings end";
 
 fn managed_block(port: u16, socket_plan: &SocketDir) -> String {
     let mut block = String::new();
@@ -509,7 +509,7 @@ fn managed_block(port: u16, socket_plan: &SocketDir) -> String {
     block
 }
 
-/// Appends the DBLocal-managed settings block after initdb has written its base config.
+/// Appends the Localith-managed settings block after initdb has written its base config.
 ///
 /// Public for integration-style tests that need a real initdb-shaped config file.
 pub fn configure_after_init(ctx: &InitContext, socket_plan: &SocketDir) -> Result<()> {
@@ -526,7 +526,7 @@ pub fn configure_after_init(ctx: &InitContext, socket_plan: &SocketDir) -> Resul
     write_private_config_atomic(&conf, &contents)
 }
 
-/// Rewrites the DBLocal-managed port/socket settings in `postgresql.conf`.
+/// Rewrites the Localith-managed port/socket settings in `postgresql.conf`.
 ///
 /// Atomic: writes a temp file in the same directory, fsyncs it, then renames.
 /// Other settings and comments are preserved. If the managed block is missing

@@ -7,13 +7,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use dblocal_core::error::Result;
-use dblocal_core::model::{
+use localith_core::error::Result;
+use localith_core::model::{
     ArchivedData, AuthMode, DeleteMode, EngineKey, InstanceId, InstanceName, InstanceSpec,
     InstanceStatus, Port, Runtime,
 };
-use dblocal_core::secret::SecretString;
-use dblocal_core::service::{
+use localith_core::secret::SecretString;
+use localith_core::service::{
     CatalogView, DblService, InstanceView, OperationId, ServiceEvent, UriFormat,
 };
 use gpui_kit::TestAppContext;
@@ -40,7 +40,7 @@ impl SlowService {
             AuthMode::Password,
         )
         .expect("spec");
-        let inst = dblocal_core::model::Instance::new(
+        let inst = localith_core::model::Instance::new(
             &spec,
             InstanceId::new(),
             InstanceStatus::Stopped,
@@ -69,7 +69,7 @@ impl DblService for SlowService {
     fn catalog(&self) -> Result<CatalogView> {
         self.bump();
         Ok(CatalogView {
-            status: dblocal_core::model::CatalogStatus::Fresh,
+            status: localith_core::model::CatalogStatus::Fresh,
             banner: None,
             engines: Vec::new(),
         })
@@ -166,14 +166,14 @@ fn startup_refresh_catalog_does_not_block_instance_list(cx: &mut TestAppContext)
         list_calls: Arc<AtomicUsize>,
     }
 
-    impl dblocal_core::service::DblService for RefreshSlowService {
-        fn list_instances(&self) -> dblocal_core::Result<Vec<dblocal_core::service::InstanceView>> {
+    impl localith_core::service::DblService for RefreshSlowService {
+        fn list_instances(&self) -> localith_core::Result<Vec<localith_core::service::InstanceView>> {
             self.list_calls.fetch_add(1, Ordering::SeqCst);
             Ok(vec![])
         }
-        fn catalog(&self) -> dblocal_core::Result<dblocal_core::service::CatalogView> {
-            Ok(dblocal_core::service::CatalogView {
-                status: dblocal_core::model::CatalogStatus::Fresh,
+        fn catalog(&self) -> localith_core::Result<localith_core::service::CatalogView> {
+            Ok(localith_core::service::CatalogView {
+                status: localith_core::model::CatalogStatus::Fresh,
                 banner: None,
                 engines: Vec::new(),
             })
@@ -181,110 +181,110 @@ fn startup_refresh_catalog_does_not_block_instance_list(cx: &mut TestAppContext)
         fn refresh_catalog(
             &self,
             _force: bool,
-        ) -> dblocal_core::Result<dblocal_core::service::OperationId> {
+        ) -> localith_core::Result<localith_core::service::OperationId> {
             self.refresh_started.store(true, Ordering::SeqCst);
             std::thread::sleep(Duration::from_secs(2));
             self.refresh_done.store(true, Ordering::SeqCst);
-            Ok(dblocal_core::service::OperationId::new("op-refresh"))
+            Ok(localith_core::service::OperationId::new("op-refresh"))
         }
         fn validate_spec(
             &self,
-            _spec: &dblocal_core::model::InstanceSpec,
-        ) -> dblocal_core::Result<()> {
+            _spec: &localith_core::model::InstanceSpec,
+        ) -> localith_core::Result<()> {
             Ok(())
         }
         fn suggest_port(
             &self,
-            _engine: dblocal_core::model::EngineKey,
-        ) -> dblocal_core::Result<dblocal_core::model::Port> {
-            dblocal_core::model::Port::new(5433)
+            _engine: localith_core::model::EngineKey,
+        ) -> localith_core::Result<localith_core::model::Port> {
+            localith_core::model::Port::new(5433)
         }
         fn create_instance(
             &self,
-            _spec: dblocal_core::model::InstanceSpec,
-        ) -> dblocal_core::Result<dblocal_core::service::OperationId> {
-            Ok(dblocal_core::service::OperationId::new("op"))
+            _spec: localith_core::model::InstanceSpec,
+        ) -> localith_core::Result<localith_core::service::OperationId> {
+            Ok(localith_core::service::OperationId::new("op"))
         }
         fn start_instance(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-        ) -> dblocal_core::Result<dblocal_core::service::OperationId> {
-            Ok(dblocal_core::service::OperationId::new("op"))
+            _id: &localith_core::model::InstanceId,
+        ) -> localith_core::Result<localith_core::service::OperationId> {
+            Ok(localith_core::service::OperationId::new("op"))
         }
         fn stop_instance(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-        ) -> dblocal_core::Result<dblocal_core::service::OperationId> {
-            Ok(dblocal_core::service::OperationId::new("op"))
+            _id: &localith_core::model::InstanceId,
+        ) -> localith_core::Result<localith_core::service::OperationId> {
+            Ok(localith_core::service::OperationId::new("op"))
         }
         fn delete_instance(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-            _mode: dblocal_core::model::DeleteMode,
-        ) -> dblocal_core::Result<dblocal_core::service::OperationId> {
-            Ok(dblocal_core::service::OperationId::new("op"))
+            _id: &localith_core::model::InstanceId,
+            _mode: localith_core::model::DeleteMode,
+        ) -> localith_core::Result<localith_core::service::OperationId> {
+            Ok(localith_core::service::OperationId::new("op"))
         }
         fn change_port(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-            _port: dblocal_core::model::Port,
-        ) -> dblocal_core::Result<()> {
+            _id: &localith_core::model::InstanceId,
+            _port: localith_core::model::Port,
+        ) -> localith_core::Result<()> {
             Ok(())
         }
-        fn data_size(&self, _id: &dblocal_core::model::InstanceId) -> dblocal_core::Result<u64> {
+        fn data_size(&self, _id: &localith_core::model::InstanceId) -> localith_core::Result<u64> {
             Ok(0)
         }
         fn set_autostart(
             &self,
-            _id: &dblocal_core::model::InstanceId,
+            _id: &localith_core::model::InstanceId,
             _enabled: bool,
-        ) -> dblocal_core::Result<()> {
+        ) -> localith_core::Result<()> {
             Ok(())
         }
         fn cancel_operation(
             &self,
-            _id: &dblocal_core::service::OperationId,
-        ) -> dblocal_core::Result<()> {
+            _id: &localith_core::service::OperationId,
+        ) -> localith_core::Result<()> {
             Ok(())
         }
         fn connection_uri(
             &self,
-            _id: &dblocal_core::model::InstanceId,
-            _format: dblocal_core::service::UriFormat,
-        ) -> dblocal_core::Result<dblocal_core::secret::SecretString> {
-            Ok(dblocal_core::secret::SecretString::new(
+            _id: &localith_core::model::InstanceId,
+            _format: localith_core::service::UriFormat,
+        ) -> localith_core::Result<localith_core::secret::SecretString> {
+            Ok(localith_core::secret::SecretString::new(
                 "postgres://localhost",
             ))
         }
         fn tail_logs(
             &self,
-            _id: &dblocal_core::model::InstanceId,
+            _id: &localith_core::model::InstanceId,
             _lines: usize,
-        ) -> dblocal_core::Result<Vec<String>> {
+        ) -> localith_core::Result<Vec<String>> {
             Ok(vec![])
         }
         fn watch_logs(
             &self,
-            _id: &dblocal_core::model::InstanceId,
+            _id: &localith_core::model::InstanceId,
             _watch: bool,
-        ) -> dblocal_core::Result<()> {
+        ) -> localith_core::Result<()> {
             Ok(())
         }
-        fn list_runtimes(&self) -> dblocal_core::Result<Vec<dblocal_core::model::Runtime>> {
+        fn list_runtimes(&self) -> localith_core::Result<Vec<localith_core::model::Runtime>> {
             Ok(vec![])
         }
-        fn remove_runtime(&self, _id: &str) -> dblocal_core::Result<()> {
+        fn remove_runtime(&self, _id: &str) -> localith_core::Result<()> {
             Ok(())
         }
-        fn list_archives(&self) -> dblocal_core::Result<Vec<dblocal_core::model::ArchivedData>> {
+        fn list_archives(&self) -> localith_core::Result<Vec<localith_core::model::ArchivedData>> {
             Ok(vec![])
         }
-        fn purge_archive(&self, _id: &str) -> dblocal_core::Result<()> {
+        fn purge_archive(&self, _id: &str) -> localith_core::Result<()> {
             Ok(())
         }
         fn subscribe(
             &self,
-        ) -> tokio::sync::broadcast::Receiver<dblocal_core::service::ServiceEvent> {
+        ) -> tokio::sync::broadcast::Receiver<localith_core::service::ServiceEvent> {
             let (_tx, rx) = tokio::sync::broadcast::channel(1);
             rx
         }
@@ -297,7 +297,7 @@ fn startup_refresh_catalog_does_not_block_instance_list(cx: &mut TestAppContext)
         refresh_done: Arc::new(AtomicBool::new(false)),
         list_calls: Arc::new(AtomicUsize::new(0)),
     };
-    let svc_arc: Arc<dyn dblocal_core::service::DblService> = Arc::new(svc.clone());
+    let svc_arc: Arc<dyn localith_core::service::DblService> = Arc::new(svc.clone());
     let (view, cx2) = cx.add_window_view(|window, cx| Workspace::new_preview(svc_arc, window, cx));
     cx2.run_until_parked();
     // Trigger startup_load; instances should be applied before refresh returns.

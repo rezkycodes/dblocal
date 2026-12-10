@@ -126,7 +126,7 @@ pub const UI_SETTINGS_INSTALL_KIND: &str = "How it was installed";
 /// Settings updates: the check is in flight.
 pub const UI_SETTINGS_CHECKING: &str = "Checking…";
 /// Settings updates: no newer release.
-pub const UI_SETTINGS_UP_TO_DATE: &str = "DBLocal is up to date.";
+pub const UI_SETTINGS_UP_TO_DATE: &str = "Localith is up to date.";
 /// Settings updates: a newer release, with its version.
 pub const UI_SETTINGS_AVAILABLE: &str = "Version {version} is available.";
 /// Settings updates: install action.
@@ -134,14 +134,14 @@ pub const UI_SETTINGS_INSTALL: &str = "Install";
 /// Settings updates: install is in flight.
 pub const UI_SETTINGS_INSTALLING: &str = "Installing…";
 /// Settings updates: the update was applied.
-pub const UI_SETTINGS_INSTALLED: &str = "Update installed. Restart DBLocal.";
+pub const UI_SETTINGS_INSTALLED: &str = "Update installed. Restart Localith.";
 /// Settings section heading: run at login.
 pub const UI_SETTINGS_AUTOSTART: &str = "Run at login";
 /// Settings autostart: explanation of what turning it on does (F-AUT-01 AC1).
 pub const UI_SETTINGS_AUTOSTART_BODY: &str =
-    "DBLocal registers as a login item for this user: no sudo, no system service.";
+    "Localith registers as a login item for this user: no sudo, no system service.";
 /// Settings autostart: switch label.
-pub const UI_SETTINGS_AUTOSTART_SWITCH: &str = "Run DBLocal at login";
+pub const UI_SETTINGS_AUTOSTART_SWITCH: &str = "Run Localith at login";
 /// Settings autostart: the item is registered.
 pub const UI_SETTINGS_AUTOSTART_ON: &str = "Registered for login.";
 /// Settings autostart: the item is not registered.

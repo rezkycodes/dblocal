@@ -3,8 +3,8 @@
 //! Every string the user can see lives here. Workers append to this module;
 //! nothing else in the crate hardcodes a user-facing sentence.
 
-/// Environment variable that relocates the whole `~/.dblocal` tree.
-pub const ENV_DBLOCAL_HOME: &str = "DBLOCAL_HOME";
+/// Environment variable that relocates the whole `~/.localith` tree.
+pub const ENV_LOCALITH_HOME: &str = "LOCALITH_HOME";
 
 // --- Error messages, one per `DblError` variant -------------------------------
 
@@ -29,7 +29,7 @@ pub const ERR_IO: &str = "Could not read or write the file.";
 /// `DblError::Network`.
 pub const ERR_NETWORK: &str = "The network connection failed. Check your connection and try again.";
 /// `DblError::Storage`.
-pub const ERR_STORAGE: &str = "Could not access the local DBLocal database.";
+pub const ERR_STORAGE: &str = "Could not access the local Localith database.";
 /// `DblError::Engine`.
 pub const ERR_ENGINE: &str = "The database engine failed to run. See the log for details.";
 /// `DblError::Secret`.
@@ -46,7 +46,7 @@ pub const ERR_RUNTIME_IN_USE: &str =
 /// [`crate::DblError::RuntimeBusy`].
 pub const ERR_RUNTIME_BUSY: &str = "This engine runtime is being installed or removed by another operation. Try again when it finishes.";
 /// [`crate::DblError::UnsafeRuntimePath`].
-pub const ERR_UNSAFE_RUNTIME_PATH: &str = "This engine runtime points outside its DBLocal folder or through a link, so nothing was removed. Remove it by hand.";
+pub const ERR_UNSAFE_RUNTIME_PATH: &str = "This engine runtime points outside its Localith folder or through a link, so nothing was removed. Remove it by hand.";
 /// [`crate::DblError::RuntimeRemoval`].
 pub const ERR_RUNTIME_REMOVAL: &str =
     "Could not remove the engine runtime. Close any program that uses its files, then try again.";
@@ -111,11 +111,11 @@ pub const HINT_REINSTALL_RUNTIME: &str = "Reinstall the runtime";
 // --- UI chrome ---------------------------------------------------------------
 
 /// App name shown in the title bar.
-pub const APP_NAME: &str = "DBLocal";
+pub const APP_NAME: &str = "Localith";
 /// Title bar button to create a new instance.
 pub const UI_NEW_INSTANCE: &str = "New instance";
 /// Welcome heading when no tab is open.
-pub const UI_WELCOME_TITLE: &str = "Welcome to DBLocal";
+pub const UI_WELCOME_TITLE: &str = "Welcome to Localith";
 /// Welcome subtitle.
 pub const UI_WELCOME_SUBTITLE: &str = "Create your first local database instance to get started.";
 /// Call to action on the welcome screen.
@@ -141,7 +141,7 @@ pub const UI_STAT_VERSION: &str = "Version";
 /// Overview stat strip: status tile.
 pub const UI_STAT_STATUS: &str = "Status";
 /// Settings dialog subtitle.
-pub const UI_SETTINGS_SUBTITLE: &str = "Updates and how DBLocal starts with your session";
+pub const UI_SETTINGS_SUBTITLE: &str = "Updates and how Localith starts with your session";
 /// Instances panel header.
 pub const UI_INSTANCES: &str = "INSTANCES";
 /// Overview tab label.
@@ -352,7 +352,7 @@ pub const UI_PALETTE_REASON_BUSY: &str = "busy, wait for it to finish";
 
 /// Validation: the chosen port is below the allowed minimum.
 pub const UI_VALIDATE_PORT_LOW: &str =
-    "Ports below 1024 require privileges; DBLocal never asks for sudo.";
+    "Ports below 1024 require privileges; Localith never asks for sudo.";
 /// Validation: instance name is invalid.
 pub const UI_VALIDATE_NAME: &str = "The name must be 2-31 characters: lowercase letters, digits or hyphens, starting with a letter or digit.";
 
@@ -373,12 +373,12 @@ pub fn validate_port_taken(port: u16, name: &str) -> String {
 
 /// Vulkan pre-flight headline.
 pub const VULKAN_HEADLINE: &str =
-    "DBLocal cannot start because Vulkan is not available on this system.";
+    "Localith cannot start because Vulkan is not available on this system.";
 /// Vulkan pre-flight detected-reason prefix.
 pub const VULKAN_DETECTED: &str = "Detected";
 /// Vulkan pre-flight explanation.
 pub const VULKAN_WHY: &str =
-    "Reason: the DBLocal interface uses GPUI, which requires a Vulkan driver/ICD.";
+    "Reason: the Localith interface uses GPUI, which requires a Vulkan driver/ICD.";
 /// Vulkan pre-flight fix heading.
 pub const VULKAN_FIX_HEADING: &str = "How to fix it (install a Vulkan driver for your GPU):";
 /// Vulkan pre-flight verification heading.
@@ -386,7 +386,7 @@ pub const VULKAN_VERIFY: &str = "Verify after installing";
 /// Vulkan pre-flight help link prefix.
 pub const VULKAN_MORE_HELP: &str = "More help";
 /// Vulkan pre-flight closing hint.
-pub const VULKAN_HINT: &str = "If the driver is installed but DBLocal still fails, make sure an ICD JSON file exists in \
+pub const VULKAN_HINT: &str = "If the driver is installed but Localith still fails, make sure an ICD JSON file exists in \
      /usr/share/vulkan/icd.d and that VK_ICD_FILENAMES/VK_DRIVER_FILES do not point at a wrong path.";
 /// Vulkan pre-flight exit-code line prefix.
 pub const VULKAN_EXIT_CODE: &str = "Exit code";
@@ -397,7 +397,7 @@ pub const VULKAN_EXIT_CODE: &str = "Exit code";
 ///
 /// Every freshness word names the catalog explicitly: the title bar also
 /// carries the app-update icon, so a bare "Up to date" reads as a claim about
-/// DBLocal itself (`F-PKG-05`).
+/// Localith itself (`F-PKG-05`).
 pub const CATALOG_FRESH_LABEL: &str = "Catalog up to date";
 /// Catalog freshness: stale.
 pub const CATALOG_STALE_LABEL: &str = "Catalog outdated";
@@ -533,7 +533,7 @@ pub const UI_LOGS_FOLLOW_HINT: &str = "Follow new lines";
 /// One-click fix heading for a port conflict (F-PRT-02 AC1).
 pub const UI_DIAGNOSIS_PORT_HEADING: &str = "Port {port} is already in use";
 /// Explanation under the port-conflict heading.
-pub const UI_DIAGNOSIS_PORT_BODY: &str = "Binding 127.0.0.1:{port} failed before the engine was started. A process outside DBLocal holds the port. The nearest free port is {suggested}.";
+pub const UI_DIAGNOSIS_PORT_BODY: &str = "Binding 127.0.0.1:{port} failed before the engine was started. A process outside Localith holds the port. The nearest free port is {suggested}.";
 /// One-click fix action: move to the next port and start (F-PRT-02 AC2).
 pub const UI_DIAGNOSIS_MOVE_AND_START: &str = "Move to {port} and start";
 /// Report-issue action for an unrecognised failure (F-LOG-02 AC2).
@@ -586,9 +586,9 @@ pub const UI_DATABASES_INVALID_NAME: &str =
 pub const UI_DATABASES_USERS: &str = "Users and privileges";
 /// Databases tab: new user action.
 pub const UI_DATABASES_NEW_USER: &str = "New user";
-/// Databases tab: the boundary note that DBLocal manages servers, not data.
+/// Databases tab: the boundary note that Localith manages servers, not data.
 pub const UI_DATABASES_BOUNDARY: &str =
-    "DBLocal manages the server, not the data. To browse tables, open the instance in your client.";
+    "Localith manages the server, not the data. To browse tables, open the instance in your client.";
 /// Databases tab: superuser password card heading.
 pub const UI_DATABASES_PASSWORD_HEADING: &str = "Superuser password";
 /// Databases tab: superuser password card body.
@@ -649,9 +649,9 @@ pub const UI_CREATE_NO_PASSWORD: &str = "Allow connections without a password";
 /// The full warning under the no-password option (F-CRD-03 AC1).
 pub const UI_CREATE_NO_PASSWORD_WARNING: &str = "Other processes and users on this machine can connect without credentials. This cannot be changed after creation.";
 /// One-line licence note shown where MongoDB is offered (it is SSPL, and
-/// DBLocal downloads it from mongodb.com on the user's request rather than
+/// Localith downloads it from mongodb.com on the user's request rather than
 /// redistributing it).
-pub const UI_MONGODB_LICENSE_NOTE: &str = "MongoDB Community Server is licensed under the SSPL; DBLocal downloads it from mongodb.com on your request.";
+pub const UI_MONGODB_LICENSE_NOTE: &str = "MongoDB Community Server is licensed under the SSPL; Localith downloads it from mongodb.com on your request.";
 /// Public licence URL the note links to.
 pub const URL_MONGODB_SSPL: &str = "https://www.mongodb.com/licensing/server-side-public-license";
 
@@ -668,9 +668,9 @@ pub fn create_download_badge(size: &str) -> String {
 // --- Theme and appearance ----------------------------------------------------
 
 /// Label of the dark theme in a picker.
-pub const UI_THEME_DARK: &str = "DBLocal Dark";
+pub const UI_THEME_DARK: &str = "Localith Dark";
 /// Label of the light theme in a picker.
-pub const UI_THEME_LIGHT: &str = "DBLocal Light";
+pub const UI_THEME_LIGHT: &str = "Localith Light";
 
 // --- Delete dialog confirmations (D-18) -------------------------------------
 
@@ -710,13 +710,13 @@ pub const UI_WINDOW_CLOSE: &str = "Close window";
 // --- Tray and quit (F-TRY-01, F-TRY-02) ------------------------------------
 
 /// Tray menu item that brings the main window to the front.
-pub const UI_TRAY_OPEN: &str = "Open DBLocal";
+pub const UI_TRAY_OPEN: &str = "Open Localith";
 /// Tray menu item that quits the app.
 pub const UI_TRAY_QUIT: &str = "Quit";
 /// Status-bar note shown once when no tray host is available.
 pub const UI_TRAY_UNAVAILABLE_NOTE: &str = "The tray is not available in this desktop environment.";
 /// Quit dialog heading.
-pub const UI_QUIT_TITLE: &str = "Quit DBLocal?";
+pub const UI_QUIT_TITLE: &str = "Quit Localith?";
 /// Quit dialog body shown when instances are still running.
 pub const UI_QUIT_BODY: &str =
     "Some instances are still running. Choose what should happen when you quit.";
@@ -733,9 +733,9 @@ pub const UI_QUIT_STOPPING: &str = "Stopping instances...";
 /// Neutral status-bar note while a background service call is in flight.
 pub const UI_PENDING: &str = "Loading...";
 /// Startup failure window title.
-pub const UI_STARTUP_FAILED_TITLE: &str = "DBLocal could not start";
+pub const UI_STARTUP_FAILED_TITLE: &str = "Localith could not start";
 /// Startup failure window fallback body.
-pub const UI_STARTUP_FAILED_BODY: &str = "DBLocal could not read or prepare its local data.";
+pub const UI_STARTUP_FAILED_BODY: &str = "Localith could not read or prepare its local data.";
 
 mod admin;
 pub use admin::*;

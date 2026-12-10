@@ -6,7 +6,7 @@
 //! native traffic lights. The tray seam is here too: `tray_available` stays
 //! `false` until Wave 2 wires it, and the status bar says so.
 
-use dblocal_core::strings;
+use localith_core::strings;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants;
@@ -80,7 +80,7 @@ pub(super) fn client_window_controls_width(window: &Window) -> f32 {
     TITLE_BAR_HEIGHT.as_f32() * count as f32
 }
 
-/// Renders the DBLocal title-bar content row inside `TitleBar`'s `bar` slot.
+/// Renders the Localith title-bar content row inside `TitleBar`'s `bar` slot.
 ///
 /// `gpui-component`'s `TitleBar` places our child inside an internal `bar` flex
 /// item (`flex_1` + `flex_shrink_0` + `flex_basis: 0`) before `WindowControls`
@@ -121,8 +121,8 @@ pub(super) fn render_content_for_controls(
     };
     let freshness = format::catalog_freshness_word(workspace.catalog().status);
     let freshness_colour = match workspace.catalog().status {
-        dblocal_core::model::CatalogStatus::Fresh => theme.success,
-        dblocal_core::model::CatalogStatus::Stale => theme.warning,
+        localith_core::model::CatalogStatus::Fresh => theme.success,
+        localith_core::model::CatalogStatus::Stale => theme.warning,
         _ => theme.danger,
     };
 
@@ -248,7 +248,7 @@ fn search_button(
 
 /// `/ [icon] Engine / ● instance` for the selected tab, DBDelve style.
 fn breadcrumb(
-    view: &dblocal_core::service::InstanceView,
+    view: &localith_core::service::InstanceView,
     theme: &gpui_kit::component::Theme,
 ) -> impl IntoElement {
     let muted = theme.muted_foreground;
@@ -296,7 +296,7 @@ fn breadcrumb(
 
 /// `/ [icon] Toolchains / <Tool>` when a toolchain page is open.
 fn toolchain_breadcrumb(
-    tool: dblocal_core::toolchain::ToolId,
+    tool: localith_core::toolchain::ToolId,
     theme: &gpui_kit::component::Theme,
 ) -> impl IntoElement {
     let muted = theme.muted_foreground;

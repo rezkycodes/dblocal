@@ -1,10 +1,10 @@
 {
-  "name": "DBLocal",
+  "name": "Localith",
   "author": "rezkycodes",
   "themes": [
     {
       "is_default": false,
-      "name": "DBLocal Dark",
+      "name": "Localith Dark",
       "mode": "dark",
       "radius": 6,
       "radius.lg": 10,
