@@ -230,7 +230,7 @@ impl Workspace {
                     .child(
                         Label::new(key)
                             .id(SharedString::from(format!("env-key-{index}")))
-                            .text_color(theme.primary),
+                            .text_color(theme.link),
                     )
                     .child(
                         Label::new(format!("={}", row.value))

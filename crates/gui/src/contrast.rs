@@ -324,7 +324,7 @@ fn tinted_pairs(theme_name: &str, colors: &HashMap<String, String>) -> Vec<Check
                 "danger" => "danger.background",
                 "warning" => "warning.background",
                 "info" => "info.background",
-                "primary" => "primary.background",
+                "primary" => "link.foreground",
                 _ => continue,
             }
         };
@@ -520,7 +520,7 @@ pub(crate) fn plane_pairs(theme_name: &str, colors: &HashMap<String, String>) ->
         "danger.background",
         "warning.background",
         "info.background",
-        "primary.background",
+        "link.foreground",
     ];
     let parse = |key: &str| colors.get(key).and_then(|hex| Rgb::parse(hex));
     let (Some(text), Some(page)) = (parse("foreground"), parse("background")) else {
@@ -623,7 +623,7 @@ pub(crate) fn derived_pairs(
         "danger.background",
         "warning.background",
         "info.background",
-        "primary.background",
+        "link.foreground",
     ];
     let mut out = Vec::new();
     for text_key in DERIVED_TEXT {
