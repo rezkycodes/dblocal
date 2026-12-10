@@ -64,6 +64,29 @@ pub fn merged_theme_set() -> String {
     .to_string()
 }
 
+/// Bundled Inter and JetBrains Mono TTF fonts (SIL OFL 1.1; see
+/// `crates/gui/assets/fonts/*-OFL-LICENSE.txt`).
+const BUNDLED_FONTS: [&[u8]; 7] = [
+    include_bytes!("../assets/fonts/Inter-Regular.ttf"),
+    include_bytes!("../assets/fonts/Inter-Medium.ttf"),
+    include_bytes!("../assets/fonts/Inter-SemiBold.ttf"),
+    include_bytes!("../assets/fonts/Inter-Bold.ttf"),
+    include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
+    include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf"),
+    include_bytes!("../assets/fonts/JetBrainsMono-SemiBold.ttf"),
+];
+
+/// Registers the bundled Inter and JetBrains Mono fonts with GPUI.
+fn register_bundled_fonts(cx: &mut App) {
+    let fonts: Vec<std::borrow::Cow<'static, [u8]>> = BUNDLED_FONTS
+        .iter()
+        .map(|bytes| std::borrow::Cow::Borrowed(*bytes))
+        .collect();
+    if let Err(err) = cx.text_system().add_fonts(fonts) {
+        tracing::warn!("could not register bundled fonts: {err}");
+    }
+}
+
 /// Registers both themes and selects the one matching the system appearance.
 ///
 /// `F-PLH-02` AC1: the app follows the system appearance. `LOCALITH_THEME` is an
@@ -71,6 +94,7 @@ pub fn merged_theme_set() -> String {
 /// can be forced in a test or a screenshot run without touching the user's real
 /// desktop theme, and it is documented in `docs/architecture/gui.md`.
 pub fn init(cx: &mut App) {
+    register_bundled_fonts(cx);
     let set = merged_theme_set();
     if let Err(err) = ThemeRegistry::global_mut(cx).load_themes_from_str(&set) {
         tracing::error!("could not register the Localith themes: {err}");
@@ -118,7 +142,8 @@ pub fn apply_from_environment_or_system(cx: &mut App) {
 /// `.SystemUIFont` resolves to it, which is not the intended Linux look.
 /// Naming an installed desktop family explicitly avoids that silent
 /// substitution while still following a system font.
-pub const UI_FONT_STACK: [&str; 8] = [
+pub const UI_FONT_STACK: [&str; 9] = [
+    "Inter",
     "Adwaita Sans",
     "Cantarell",
     "Noto Sans",
@@ -131,9 +156,9 @@ pub const UI_FONT_STACK: [&str; 8] = [
 
 /// The monospace stack used for logs, URIs and ports.
 pub const MONO_FONT_STACK: [&str; 7] = [
+    "JetBrains Mono",
     "Adwaita Mono",
     "Noto Sans Mono",
-    "JetBrains Mono",
     "Source Code Pro",
     "DejaVu Sans Mono",
     "Liberation Mono",
@@ -148,26 +173,17 @@ pub fn first_installed(stack: &[&str], installed: &[String]) -> Option<SharedStr
         .map(|family| SharedString::from((*family).to_owned()))
 }
 
-/// Sets explicit UI and mono families from the installed fonts on Linux.
-///
-/// Windows and macOS keep their native system font.
+/// Sets explicit UI (`Inter`) and monospace (`JetBrains Mono`) families from
+/// the bundled fonts, falling back to the host stack if unavailable.
 fn apply_explicit_fonts(cx: &mut App) {
-    if !cfg!(target_os = "linux") {
-        return;
-    }
     let installed = cx.text_system().all_font_names();
-    if installed.is_empty() {
-        return;
-    }
-    let ui = first_installed(&UI_FONT_STACK, &installed);
-    let mono = first_installed(&MONO_FONT_STACK, &installed);
+    let ui =
+        first_installed(&UI_FONT_STACK, &installed).unwrap_or_else(|| SharedString::from("Inter"));
+    let mono = first_installed(&MONO_FONT_STACK, &installed)
+        .unwrap_or_else(|| SharedString::from("JetBrains Mono"));
     Theme::update(cx, |theme| {
-        if let Some(ui) = ui {
-            theme.font_family = ui;
-        }
-        if let Some(mono) = mono {
-            theme.mono_font_family = mono;
-        }
+        theme.font_family = ui;
+        theme.mono_font_family = mono;
     });
 }
 
@@ -377,35 +393,31 @@ mod tests {
     }
 
     #[test]
-    fn the_planes_follow_the_dbdelve_ladder_in_both_themes() {
-        // Chrome is the furthest plane, the page one step up, the card plane
-        // the brightest of the three; the overlay is brighter than all of them
-        // on dark and as bright as the card plane on light.
+    fn the_planes_follow_the_localith_palette_in_both_themes() {
         let merged = merged_theme_set();
         let value: serde_json::Value = serde_json::from_str(&merged).expect("valid json");
         let themes = value["themes"].as_array().expect("themes");
         let dark = &themes[0]["colors"];
-        assert_eq!(dark["sidebar.background"], "#191b1c");
-        assert_eq!(dark["background"], "#232426");
-        assert_eq!(dark["group_box.background"], "#2d2e30");
-        assert_eq!(dark["popover.background"], "#393b3d");
-        assert_eq!(dark["secondary.background"], "#414244");
+        assert_eq!(dark["background"], "#17191c");
+        assert_eq!(dark["sidebar.background"], "#1c1f22");
+        assert_eq!(dark["group_box.background"], "#25292e");
+        assert_eq!(dark["primary.background"], "#e56b32");
+        assert_eq!(dark["primary.foreground"], "#17191c");
         let light = &themes[1]["colors"];
-        assert_eq!(light["sidebar.background"], "#e9ebee");
-        assert_eq!(light["background"], "#f4f6f8");
+        assert_eq!(light["background"], "#f2f1ed");
+        assert_eq!(light["sidebar.background"], "#e8e6e1");
         assert_eq!(light["group_box.background"], "#ffffff");
-        assert_eq!(light["secondary.background"], "#e3e5e7");
+        assert_eq!(light["primary.background"], "#e56b32");
+        assert_eq!(light["primary.foreground"], "#17191c");
     }
 
     #[test]
-    fn lines_and_states_are_washes_not_solid_greys() {
+    fn borders_match_localith_palette() {
         let merged = merged_theme_set();
         let value: serde_json::Value = serde_json::from_str(&merged).expect("valid json");
         let themes = value["themes"].as_array().expect("themes");
-        assert_eq!(themes[0]["colors"]["border"], "#ffffff17");
-        assert_eq!(themes[0]["colors"]["input.border"], "#ffffff29");
-        assert_eq!(themes[1]["colors"]["border"], "#0000001f");
-        assert_eq!(themes[1]["colors"]["input.border"], "#00000033");
+        assert_eq!(themes[0]["colors"]["border"], "#363b42");
+        assert_eq!(themes[1]["colors"]["border"], "#d5d2cb");
     }
 
     #[test]

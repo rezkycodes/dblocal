@@ -295,7 +295,7 @@ impl Workspace {
                     .py(px(6.))
                     .gap_1p5()
                     .items_center()
-                    .child(icon(IconName::Info, 12.0, theme.primary))
+                    .child(icon(IconName::Info, 12.0, theme.link))
                     .child(
                         Label::new(strings::UI_CONFIG_CHANGED_OUTSIDE)
                             .id(SharedString::from(config_action_id(
@@ -303,7 +303,7 @@ impl Workspace {
                                 &view.id,
                             )))
                             .text_xs()
-                            .text_color(theme.primary),
+                            .text_color(theme.link),
                     ),
             );
         }
@@ -362,7 +362,7 @@ impl Workspace {
                                 &setting.key,
                             )))
                             .font_family(mono.clone())
-                            .when(changed, |this| this.text_color(theme.primary)),
+                            .when(changed, |this| this.text_color(theme.link)),
                     )
                     .when(!setting.readonly && setting.restart_required, |this| {
                         this.child(
