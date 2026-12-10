@@ -302,16 +302,19 @@ fn spec_aggregate_icon_follows_the_aggregate_status() {
         view("pg-bad", EngineKey::Postgresql, InstanceStatus::Failed),
     ];
     let model = TrayMenuModel::from_views(&failed);
-    let built = spec::build(&model, &failed);
+    let built = spec::build_for_platform(&model, &failed, false);
+    assert_eq!(built.icon.size, icon::WINDOWS_TRAY_SIZE);
+    assert!(!built.icon.is_template);
     assert_eq!(
-        built.icon_rgba.len(),
-        (TRAY_ICON_SIZE * TRAY_ICON_SIZE * 4) as usize
+        built.icon.rgba.len(),
+        (icon::WINDOWS_TRAY_SIZE * icon::WINDOWS_TRAY_SIZE * 4) as usize
     );
-    let center = (TRAY_ICON_SIZE / 2 * TRAY_ICON_SIZE + TRAY_ICON_SIZE / 2) as usize * 4;
+    let g = icon::badge_geometry(icon::WINDOWS_TRAY_SIZE);
+    let badge_px = ((g.cy as u32 * icon::WINDOWS_TRAY_SIZE + g.cx as u32) * 4) as usize;
     assert_eq!(
-        &built.icon_rgba[center..center + 4],
+        &built.icon.rgba[badge_px..badge_px + 4],
         &[0xe0, 0x6c, 0x75, 0xff],
-        "any failed instance makes the aggregate icon red"
+        "any failed instance puts the red alert badge on the app icon"
     );
 
     let idle = vec![view(
@@ -320,12 +323,169 @@ fn spec_aggregate_icon_follows_the_aggregate_status() {
         InstanceStatus::Stopped,
     )];
     let idle_model = TrayMenuModel::from_views(&idle);
-    let idle_built = spec::build(&idle_model, &idle);
-    assert_eq!(
-        &idle_built.icon_rgba[center..center + 4],
-        &[0x8a, 0x8f, 0x98, 0xff],
-        "nothing running makes the aggregate icon grey"
+    let idle_built = spec::build_for_platform(&idle_model, &idle, false);
+    assert_eq!(idle_built.icon.size, icon::WINDOWS_TRAY_SIZE);
+    assert!(
+        idle_built
+            .icon
+            .rgba
+            .chunks_exact(4)
+            .all(|px| px[0] == px[1] && px[1] == px[2]),
+        "nothing running makes the aggregate app icon desaturated grayscale"
     );
+    assert_ne!(built.icon.rgba, idle_built.icon.rgba);
+}
+
+#[test]
+fn tray_icon_variant_maps_every_status() {
+    use icon::TrayIconVariant;
+
+    assert_eq!(
+        TrayIconVariant::from_status(InstanceStatus::Stopped),
+        TrayIconVariant::Stopped
+    );
+    assert_eq!(
+        TrayIconVariant::from_status(InstanceStatus::Failed),
+        TrayIconVariant::Failed
+    );
+    for active in [
+        InstanceStatus::Running,
+        InstanceStatus::Starting,
+        InstanceStatus::Stopping,
+        InstanceStatus::Provisioning,
+        InstanceStatus::Initializing,
+        InstanceStatus::Deleting,
+    ] {
+        assert_eq!(
+            TrayIconVariant::from_status(active),
+            TrayIconVariant::Running,
+            "{active:?} must map to the active running variant"
+        );
+    }
+
+    let views = vec![
+        view("pg-off", EngineKey::Postgresql, InstanceStatus::Stopped),
+        view("pg-run", EngineKey::Postgresql, InstanceStatus::Running),
+    ];
+    assert_eq!(
+        TrayIconVariant::from_views(&views),
+        TrayIconVariant::Running
+    );
+    assert_eq!(TrayIconVariant::from_views(&[]), TrayIconVariant::Stopped);
+}
+
+#[test]
+fn linux_tray_pixmaps_cover_standard_and_hidpi_sizes_per_status() {
+    let running = icon::linux_tray_pixmaps(InstanceStatus::Running);
+    let stopped = icon::linux_tray_pixmaps(InstanceStatus::Stopped);
+    let failed = icon::linux_tray_pixmaps(InstanceStatus::Failed);
+
+    let sizes: Vec<u32> = running.iter().map(|p| p.size).collect();
+    assert_eq!(sizes, vec![22, 24, 32, 44, 48, 64]);
+    assert_eq!(stopped.len(), running.len());
+    assert_eq!(failed.len(), running.len());
+
+    for idx in 0..running.len() {
+        let size = running[idx].size;
+        let expected_len = (size * size * 4) as usize;
+        assert_eq!(running[idx].rgba.len(), expected_len);
+        assert_eq!(stopped[idx].rgba.len(), expected_len);
+        assert_eq!(failed[idx].rgba.len(), expected_len);
+
+        // Running, stopped, and failed icons must be visually distinct at every size.
+        assert_ne!(running[idx].rgba, stopped[idx].rgba);
+        assert_ne!(running[idx].rgba, failed[idx].rgba);
+        assert_ne!(stopped[idx].rgba, failed[idx].rgba);
+
+        // Running preserves colour saturation (Oxide Orange pixels have R > B + 80).
+        assert!(
+            running[idx]
+                .rgba
+                .chunks_exact(4)
+                .any(|px| px[3] > 200 && px[0] > px[2].saturating_add(80)),
+            "size {size} running icon must preserve Localith brand colour"
+        );
+
+        // Stopped is desaturated and dimmed compared to running.
+        let running_alpha: u64 = running[idx]
+            .rgba
+            .chunks_exact(4)
+            .map(|p| u64::from(p[3]))
+            .sum();
+        let stopped_alpha: u64 = stopped[idx]
+            .rgba
+            .chunks_exact(4)
+            .map(|p| u64::from(p[3]))
+            .sum();
+        assert!(
+            stopped_alpha < running_alpha,
+            "size {size} stopped icon must be dimmed relative to running"
+        );
+
+        // ARGB conversion rotates [r, g, b, a] -> [a, r, g, b] for every pixel.
+        let argb = running[idx].to_argb();
+        assert_eq!(argb.len(), expected_len);
+        let g = icon::badge_geometry(size);
+        let badge_px = ((g.cy as u32 * size + g.cx as u32) * 4) as usize;
+        assert_eq!(
+            &running[idx].rgba[badge_px..badge_px + 4],
+            &[0x59, 0xa8, 0x69, 0xff]
+        );
+        assert_eq!(&argb[badge_px..badge_px + 4], &[0xff, 0x59, 0xa8, 0x69]);
+    }
+}
+
+#[test]
+fn macos_tray_icon_uses_template_for_running_and_stopped_and_colour_for_failed() {
+    let running = icon::macos_tray_icon(InstanceStatus::Running);
+    let stopped = icon::macos_tray_icon(InstanceStatus::Stopped);
+    let failed = icon::macos_tray_icon(InstanceStatus::Failed);
+
+    for item in [&running, &stopped, &failed] {
+        assert_eq!(item.size, icon::MACOS_TRAY_SIZE);
+        assert_eq!(
+            item.rgba.len(),
+            (icon::MACOS_TRAY_SIZE * icon::MACOS_TRAY_SIZE * 4) as usize
+        );
+    }
+
+    assert!(
+        running.is_template,
+        "running macOS icon should be a template"
+    );
+    assert!(
+        stopped.is_template,
+        "stopped macOS icon should be a template"
+    );
+    assert!(
+        !failed.is_template,
+        "failed macOS icon should use colour so the red alert stands out"
+    );
+
+    // Running template has higher total opacity and a solid bottom-right dot.
+    let g = icon::badge_geometry(icon::MACOS_TRAY_SIZE);
+    let badge_px = ((g.cy as u32 * icon::MACOS_TRAY_SIZE + g.cx as u32) * 4) as usize;
+    assert_eq!(running.rgba[badge_px + 3], 0xff);
+    assert_eq!(stopped.rgba[badge_px + 3], 0x00);
+
+    let running_alpha: u64 = running.rgba.chunks_exact(4).map(|p| u64::from(p[3])).sum();
+    let stopped_alpha: u64 = stopped.rgba.chunks_exact(4).map(|p| u64::from(p[3])).sum();
+    assert!(
+        stopped_alpha * 2 < running_alpha,
+        "stopped macOS template must be noticeably dimmed"
+    );
+
+    // Failed macOS icon carries the red alert badge in full colour.
+    assert_eq!(
+        &failed.rgba[badge_px..badge_px + 4],
+        &[0xe0, 0x6c, 0x75, 0xff]
+    );
+}
+
+#[test]
+fn base_app_icon_fallback_scaler_handles_arbitrary_and_zero_sizes() {
+    assert_eq!(icon::base_app_icon_rgba(16).len(), 16 * 16 * 4);
+    assert!(icon::base_app_icon_rgba(0).is_empty());
 }
 
 #[test]

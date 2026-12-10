@@ -34,11 +34,14 @@ impl Tray for LocalithTray {
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         let model = self.model.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let status = aggregate_tray_status(&self.model_views(&model));
-        vec![ksni::Icon {
-            width: TRAY_ICON_SIZE as i32,
-            height: TRAY_ICON_SIZE as i32,
-            data: status_dot_argb(status, TRAY_ICON_SIZE),
-        }]
+        icon::linux_tray_pixmaps(status)
+            .into_iter()
+            .map(|pixmap| ksni::Icon {
+                width: pixmap.size as i32,
+                height: pixmap.size as i32,
+                data: pixmap.to_argb(),
+            })
+            .collect()
     }
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
@@ -199,41 +202,56 @@ mod glue_tests {
     }
 
     /// The D-Bus-facing accessors answer from the model, with an empty
-    /// `icon_name` so the host prefers the pixmap (R8).
+    /// `icon_name` so the host prefers the multi-resolution app-icon pixmaps.
     #[test]
     fn the_glue_reports_title_icon_and_tooltip() {
         let (tray, _rx) = tray_with(vec![sample(InstanceStatus::Running)]);
         assert_eq!(tray.id(), "localith");
         assert_eq!(tray.title(), strings::APP_NAME);
         assert_eq!(tray.icon_name(), "");
-        let pixmap = tray.icon_pixmap();
-        assert_eq!(pixmap.len(), 1);
+        let pixmaps = tray.icon_pixmap();
+        let sizes: Vec<u32> = pixmaps.iter().map(|p| p.width as u32).collect();
+        assert_eq!(sizes, icon::LINUX_TRAY_SIZES);
+        for p in &pixmaps {
+            assert_eq!(p.width, p.height);
+            assert_eq!(p.data.len(), (p.width * p.height * 4) as usize);
+        }
+        let g = icon::badge_geometry(22);
+        let badge_px = ((g.cy as u32 * 22 + g.cx as u32) * 4) as usize;
         assert_eq!(
-            (pixmap[0].width, pixmap[0].height),
-            (TRAY_ICON_SIZE as i32, TRAY_ICON_SIZE as i32)
-        );
-        let center = (11 * TRAY_ICON_SIZE + 11) as usize * 4;
-        assert_eq!(
-            &pixmap[0].data[center..center + 4],
+            &pixmaps[0].data[badge_px..badge_px + 4],
             &[0xff, 0x59, 0xa8, 0x69],
-            "a running aggregate must be the green dot"
+            "running aggregate pixmap must carry the Runtime Green badge"
         );
         assert_eq!(tray.tool_tip().title, strings::APP_NAME);
     }
 
-    /// The aggregate icon is grey with nothing running and red with a failure.
+    /// The aggregate icon switches between dimmed idle, green-badged running,
+    /// and red-badged failed variants across all Linux SNI sizes.
     #[test]
     fn the_glue_icon_follows_the_aggregate() {
         let (idle, _) = tray_with(vec![sample(InstanceStatus::Stopped)]);
-        let grey = idle.icon_pixmap();
-        let center = (11 * TRAY_ICON_SIZE + 11) as usize * 4;
-        assert_eq!(&grey[0].data[center..center + 4], &[0xff, 0x8a, 0x8f, 0x98]);
+        let idle_maps = idle.icon_pixmap();
+        assert_eq!(idle_maps.len(), icon::LINUX_TRAY_SIZES.len());
+        // Every pixel of the idle app icon is desaturated grayscale (R == G == B).
+        for px in idle_maps[0].data.chunks_exact(4) {
+            assert_eq!(px[1], px[2]);
+            assert_eq!(px[2], px[3]);
+        }
+
         let (failing, _) = tray_with(vec![
             sample(InstanceStatus::Running),
             sample(InstanceStatus::Failed),
         ]);
-        let red = failing.icon_pixmap();
-        assert_eq!(&red[0].data[center..center + 4], &[0xff, 0xe0, 0x6c, 0x75]);
+        let failed_maps = failing.icon_pixmap();
+        let g = icon::badge_geometry(22);
+        let badge_px = ((g.cy as u32 * 22 + g.cx as u32) * 4) as usize;
+        assert_eq!(
+            &failed_maps[0].data[badge_px..badge_px + 4],
+            &[0xff, 0xe0, 0x6c, 0x75],
+            "failed aggregate pixmap must carry the red alert badge"
+        );
+        assert_ne!(idle_maps[0].data, failed_maps[0].data);
     }
 
     /// Every menu entry carries icon data, and activating one sends its action.

@@ -14,9 +14,10 @@ use std::collections::BTreeMap;
 
 use localith_core::service::InstanceView;
 
+use super::icon::{DesktopTrayIcon, desktop_tray_icon};
 use super::{
-    MENU_ICON_SIZE, TRAY_ICON_SIZE, TrayAction, TrayMenuEntry, TrayMenuModel,
-    aggregate_tray_status, status_dot_rgba_bytes, status_from_tray_label,
+    MENU_ICON_SIZE, TrayAction, TrayMenuEntry, TrayMenuModel, aggregate_tray_status,
+    status_dot_rgba_bytes, status_from_tray_label,
 };
 
 /// What a native menu row is.
@@ -48,15 +49,27 @@ pub struct MenuRow {
 pub struct TraySpec {
     /// Rows in menu order: instances, a separator, "Open Localith", "Quit".
     pub rows: Vec<MenuRow>,
-    /// RGBA8 aggregate tray icon (`TRAY_ICON_SIZE` square).
-    pub icon_rgba: Vec<u8>,
+    /// Platform-appropriate aggregate tray icon (Windows colour / macOS template).
+    pub icon: DesktopTrayIcon,
 }
 
-/// Builds the native menu spec from the tray model and the instance views.
+/// Builds the native menu spec for the current target platform.
 ///
 /// The row order matches the Linux menu: grouped instances, a separator (only
 /// when there is at least one instance), then "Open Localith" and "Quit".
 pub fn build(model: &TrayMenuModel, views: &[InstanceView]) -> TraySpec {
+    build_for_platform(model, views, cfg!(target_os = "macos"))
+}
+
+/// Builds the native menu spec for an explicit platform choice (`is_macos`).
+///
+/// Exposed so unit tests on Linux can exercise both Windows and macOS icon
+/// selection (including template-image toggling on macOS).
+pub fn build_for_platform(
+    model: &TrayMenuModel,
+    views: &[InstanceView],
+    is_macos: bool,
+) -> TraySpec {
     let mut rows: Vec<MenuRow> = model.instances.iter().map(item_row).collect();
     if !rows.is_empty() {
         rows.push(separator_row());
@@ -65,7 +78,7 @@ pub fn build(model: &TrayMenuModel, views: &[InstanceView]) -> TraySpec {
     rows.push(item_row(&model.quit));
     TraySpec {
         rows,
-        icon_rgba: status_dot_rgba_bytes(aggregate_tray_status(views), TRAY_ICON_SIZE),
+        icon: desktop_tray_icon(aggregate_tray_status(views), is_macos),
     }
 }
 

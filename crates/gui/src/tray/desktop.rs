@@ -45,10 +45,9 @@ use localith_core::service::InstanceView;
 use tray_icon::menu::{IconMenuItem, Menu, PredefinedMenuItem};
 use tray_icon::{TrayIcon, TrayIconBuilder};
 
+use super::icon::DesktopTrayIcon;
 use super::spec::{self, MenuRow, MenuRowKind, TraySpec};
-use super::{
-    MENU_ICON_SIZE, TRAY_ICON_SIZE, TrayAction, TrayBackend, TrayHandle, TrayMenuModel, TrayStartup,
-};
+use super::{MENU_ICON_SIZE, TrayAction, TrayBackend, TrayHandle, TrayMenuModel, TrayStartup};
 
 thread_local! {
     /// The live OS tray object, valid only on the thread that created it.
@@ -67,12 +66,11 @@ struct UiTray {
 impl UiTray {
     fn build(spec: &TraySpec) -> Result<Self, tray_icon::Error> {
         let menu = menu_from_spec(spec);
-        let icon = TrayIconBuilder::new()
+        let builder = TrayIconBuilder::new()
             .with_id("localith")
             .with_tooltip(localith_core::strings::APP_NAME)
-            .with_menu(Box::new(menu.clone()))
-            .with_icon(tray_icon_from_rgba(&spec.icon_rgba, TRAY_ICON_SIZE)?)
-            .build()?;
+            .with_menu(Box::new(menu.clone()));
+        let icon = apply_builder_icon(builder, &spec.icon)?.build()?;
         Ok(Self { icon, menu })
     }
 
@@ -80,15 +78,44 @@ impl UiTray {
     fn apply(&mut self, spec: &TraySpec) {
         let menu = menu_from_spec(spec);
         self.icon.set_menu(Some(Box::new(menu.clone())));
-        match tray_icon_from_rgba(&spec.icon_rgba, TRAY_ICON_SIZE) {
-            Ok(icon) => {
-                if let Err(err) = self.icon.set_icon(Some(icon)) {
-                    tracing::warn!("tray icon update failed: {err}");
-                }
-            }
+        match tray_icon_from_rgba(&spec.icon.rgba, spec.icon.size) {
+            Ok(icon) => apply_live_icon(&self.icon, icon, spec.icon.is_template),
             Err(err) => tracing::warn!("tray icon bytes rejected: {err}"),
         }
         self.menu = menu;
+    }
+}
+
+/// Attaches the initial icon to `TrayIconBuilder`, using macOS template mode when requested.
+fn apply_builder_icon(
+    builder: TrayIconBuilder,
+    spec_icon: &DesktopTrayIcon,
+) -> Result<TrayIconBuilder, tray_icon::Error> {
+    let icon = tray_icon_from_rgba(&spec_icon.rgba, spec_icon.size)?;
+    #[cfg(target_os = "macos")]
+    {
+        if spec_icon.is_template {
+            return Ok(builder.with_icon_templated(icon));
+        }
+    }
+    Ok(builder.with_icon(icon))
+}
+
+/// Updates the live tray icon, toggling macOS template mode as status changes.
+fn apply_live_icon(tray: &TrayIcon, icon: tray_icon::Icon, is_template: bool) {
+    #[cfg(target_os = "macos")]
+    let res = if is_template {
+        tray.set_icon_templated(Some(icon))
+    } else {
+        tray.set_icon(Some(icon))
+    };
+    #[cfg(not(target_os = "macos"))]
+    let res = {
+        let _ = is_template;
+        tray.set_icon(Some(icon))
+    };
+    if let Err(err) = res {
+        tracing::warn!("tray icon update failed: {err}");
     }
 }
 

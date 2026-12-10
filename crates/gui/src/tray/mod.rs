@@ -21,6 +21,7 @@ use localith_core::strings;
 
 use crate::format;
 
+pub mod icon;
 pub mod spec;
 
 #[cfg(target_os = "linux")]
